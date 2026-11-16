@@ -10,6 +10,7 @@ import { Permission } from '@/app.config';
 import LoadingSpinner from '@components/LoadingSpinner/LoadingSpinner.vue';
 import LicenseCard from '@/components/LicenseCard/LicenseCard.vue';
 import PrivilegeCard from '@/components/PrivilegeCard/PrivilegeCard.vue';
+import PrivilegeStateMap from '@components/PrivilegeStateMap/PrivilegeStateMap.vue';
 import PracticeStates from '@/components/Licensee/PracticeStates/PracticeStates.vue';
 import MilitaryAffiliationInfoBlock from '@components/MilitaryAffiliationInfoBlock/MilitaryAffiliationInfoBlock.vue';
 import CollapseCaretButton from '@components/CollapseCaretButton/CollapseCaretButton.vue';
@@ -31,6 +32,7 @@ import { dataApi } from '@network/data.api';
         LoadingSpinner,
         LicenseCard,
         PrivilegeCard,
+        PrivilegeStateMap,
         PracticeStates,
         CollapseCaretButton,
         AlertTriangleIcon,

@@ -24,6 +24,7 @@
     "click-outside-vue3": "^4.0.1",
     "core-js": "^3.50.0",
     "country-codes-flags-phone-codes": "^1.1.1",
+    "d3-geo": "3.1.2",
     "joi": "^18.3.2",
     "joi-password": "^4.3.0",
     "libphonenumber-js": "^1.13.11",
@@ -35,6 +36,8 @@
     "qrcode": "^1.5.4",
     "register-service-worker": "^1.7.1",
     "text-encoding-shim": "^1.0.5",
+    "topojson-client": "3.1.0",
+    "us-atlas": "3.0.1",
     "uuid": "^14.0.1",
     "vue": "^3.5.41",
     "vue-facing-decorator": "^3.0.4",
@@ -111,7 +114,8 @@
     "@vue/cli-plugin-unit-mocha/mocha/nanoid": "^3.1.31",
     "@vue/cli-plugin-eslint/**/cross-spawn": "^6.0.6",
     "joi-password/joi": "^18.3.2",
-    "follow-redirects": "^1.16.2"
+    "follow-redirects": "^1.16.2",
+    "fast-xml-parser": "^5.12.1"
   },
   "gitHooks": {
     "pre-commit": "lint-staged"

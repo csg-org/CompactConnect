@@ -186,6 +186,10 @@
                     </div>
                     <CollapseCaretButton @toggleCollapse="togglePrivsCollapsed" />
                 </div>
+                <PrivilegeStateMap
+                    v-if="!isPrivsCollapsed"
+                    :privileges="licenseePrivileges"
+                />
                 <div v-if="!isPrivsCollapsed && $isAppModePsyPact" class="privilege-list-container">
                     <PracticeStates :licensee="licensee" />
                 </div>

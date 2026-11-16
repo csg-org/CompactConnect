@@ -622,6 +622,8 @@
         "providerPracticeStatesSelf": "Dónde puedes practicar",
         "providerNoPracticeStates": "No hay estados disponibles para practicar",
         "privileges": "Privilegios",
+        "privilegeMapHasPrivilege": "Tiene un privilegio",
+        "privilegeMapNoPrivilege": "Sin privilegio",
         "privilege": "Privilegio",
         "privilegeState": "Estado privilegiado",
         "privilegeSummary": "Resumen de privilegios",

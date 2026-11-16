@@ -650,6 +650,8 @@
         "providerNoPracticeStates": "No states available to practice",
         "obtainPrivileges": "Obtain Privileges",
         "privileges": "Privileges",
+        "privilegeMapHasPrivilege": "Holds a privilege",
+        "privilegeMapNoPrivilege": "No privilege",
         "privilege": "Privilege",
         "privilegeState": "Privilege state",
         "privilegePurchased": "Privilege purchased",

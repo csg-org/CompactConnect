@@ -11,6 +11,7 @@ import { FormInput } from '@/models/FormInput/FormInput.model';
 import HomeStateBlock from '@/components/HomeStateBlock/HomeStateBlock.vue';
 import LicenseCard from '@/components/LicenseCard/LicenseCard.vue';
 import PrivilegeCard from '@/components/PrivilegeCard/PrivilegeCard.vue';
+import PrivilegeStateMap from '@components/PrivilegeStateMap/PrivilegeStateMap.vue';
 import PracticeStates from '@/components/Licensee/PracticeStates/PracticeStates.vue';
 import InputButton from '@components/Forms/InputButton/InputButton.vue';
 import InputSubmit from '@components/Forms/InputSubmit/InputSubmit.vue';
@@ -30,6 +31,7 @@ import InfoCircle from '@/components/Icons/InfoCircle/InfoCircle.vue';
         HomeStateBlock,
         LicenseCard,
         PrivilegeCard,
+        PrivilegeStateMap,
         PracticeStates,
         InputButton,
         InputSubmit,

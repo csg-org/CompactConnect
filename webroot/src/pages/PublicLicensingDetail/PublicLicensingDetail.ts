@@ -9,6 +9,7 @@ import { Component, Vue } from 'vue-facing-decorator';
 import LoadingSpinner from '@components/LoadingSpinner/LoadingSpinner.vue';
 import LicenseCard from '@/components/LicenseCard/LicenseCard.vue';
 import PrivilegeCard from '@/components/PrivilegeCard/PrivilegeCard.vue';
+import PrivilegeStateMap from '@components/PrivilegeStateMap/PrivilegeStateMap.vue';
 import PracticeStates from '@/components/Licensee/PracticeStates/PracticeStates.vue';
 import CollapseCaretButton from '@components/CollapseCaretButton/CollapseCaretButton.vue';
 import ExpirationExplanationIcon from '@components/Icons/ExpirationExplanationIcon/ExpirationExplanationIcon.vue';
@@ -26,6 +27,7 @@ import { LicenseHistoryItem } from '@models/LicenseHistoryItem/LicenseHistoryIte
         AlertCircleIcon,
         LicenseCard,
         PrivilegeCard,
+        PrivilegeStateMap,
         PracticeStates,
         CollapseCaretButton,
         ExpirationExplanationIcon
