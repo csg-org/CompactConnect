@@ -14,14 +14,12 @@ import {
 import { geoIdentity, geoMercator, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
 import atlasJson from 'us-atlas/states-albers-10m.json';
-import en from '@/locales/en.json';
-import es from '@/locales/es.json';
 import { License } from '@models/License/License.model';
 import { State } from '@models/State/State.model';
 import territoriesJson from './territories.json';
 
 // Territory outlines are Natural Earth 10m admin-0 map units (public domain).
-// Each inset uses the largest island so the shape stays readable beside its name.
+// Each inset uses the largest island so the shape stays readable.
 const FIPS_TO_ABBREV: Record<string, string> = {
     '01': 'al',
     '02': 'ak',
@@ -78,26 +76,36 @@ const FIPS_TO_ABBREV: Record<string, string> = {
 
 const CALLOUT_ABBREVS = ['vt', 'nh', 'ma', 'ri', 'ct', 'nj', 'de', 'md', 'dc'];
 const LABEL_NUDGE: Record<string, { x: number; y: number }> = {
-    hi: { x: 28, y: 8 },
+    fl: { x: 16, y: 0 },
+    hi: { x: 18, y: 15 },
     mi: { x: 6, y: 38 },
 };
-const CALLOUT_LABEL_X = 1008;
+const CALLOUT_BADGE_X = 1000;
+const CALLOUT_BADGE_WIDTH = 38;
+const CALLOUT_BADGE_HEIGHT = 24;
+const CALLOUT_BADGE_RADIUS = 5;
 const CALLOUT_START_Y = 118;
-const CALLOUT_LINE_HEIGHT = 22;
+const CALLOUT_LINE_HEIGHT = 32;
 const INTERNAL_FONT = 14;
 const SMALL_FONT = 11;
 const TERRITORY_ORIGIN_X = -40;
 const TERRITORY_ORIGIN_Y = 648;
 const TERRITORY_BOX_WIDTH = 54;
 const TERRITORY_BOX_HEIGHT = 58;
-const TERRITORY_LABEL_GAP = 8;
-const TERRITORY_SLOT_GAP = 36;
-const TERRITORY_FONT = 13;
-const MAP_VIEW_BOX = '-80 -8 1420 744';
+const TERRITORY_BADGE_GAP = 6;
+const TERRITORY_SLOT_GAP = 22;
+const MAP_VIEW_BOX = '-80 -8 1420 730';
 
 interface MapFeature {
     id?: string | number;
     geometry: unknown;
+}
+
+interface CalloutShape {
+    abbrev: string;
+    d: string;
+    cx: number;
+    cy: number;
 }
 
 interface MapShape {
@@ -112,32 +120,12 @@ interface MapShape {
     leaderY1: number;
     leaderX2: number;
     leaderY2: number;
+    badgeX: number;
+    badgeY: number;
+    badgeWidth: number;
+    badgeHeight: number;
+    badgeRadius: number;
 }
-
-interface CalloutShape {
-    abbrev: string;
-    d: string;
-    cx: number;
-    cy: number;
-}
-
-const localeStateLists = [en.common.states, es.common.states];
-
-const longestName = (abbrev: string): string => {
-    const upper = abbrev.toUpperCase();
-    let longest = upper;
-
-    localeStateLists.forEach((list) => {
-        const match = list.find((item) => item.abbrev === upper);
-        const full = match?.full || '';
-
-        if (full.length > longest.length) {
-            longest = full;
-        }
-    });
-
-    return longest;
-};
 
 const textWidth = (name: string, fontSize: number): number => name.length * fontSize * 0.56;
 
@@ -167,8 +155,7 @@ const buildStateShapes = (): MapShape[] => {
                 cy: centroid[1],
             });
         } else if (abbrev) {
-            const name = longestName(abbrev);
-            const fitsLarge = textWidth(name, INTERNAL_FONT) < (width * 0.9) && height > 24;
+            const fitsLarge = textWidth(abbrev.toUpperCase(), INTERNAL_FONT) < (width * 0.9) && height > 16;
             let fontSize = SMALL_FONT;
 
             if (fitsLarge) {
@@ -189,6 +176,11 @@ const buildStateShapes = (): MapShape[] => {
                 leaderY1: 0,
                 leaderX2: 0,
                 leaderY2: 0,
+                badgeX: 0,
+                badgeY: 0,
+                badgeWidth: 0,
+                badgeHeight: 0,
+                badgeRadius: 0,
             });
         }
     });
@@ -204,15 +196,20 @@ const buildStateShapes = (): MapShape[] => {
         shapes.push({
             abbrev: item.abbrev,
             d: item.d,
-            labelX: CALLOUT_LABEL_X,
+            labelX: CALLOUT_BADGE_X + (CALLOUT_BADGE_WIDTH / 2),
             labelY,
-            textAnchor: 'start',
+            textAnchor: 'middle',
             fontSize: INTERNAL_FONT,
             hasLeader: true,
             leaderX1: item.cx,
             leaderY1: item.cy,
-            leaderX2: CALLOUT_LABEL_X - 8,
+            leaderX2: CALLOUT_BADGE_X,
             leaderY2: labelY,
+            badgeX: CALLOUT_BADGE_X,
+            badgeY: labelY - (CALLOUT_BADGE_HEIGHT / 2),
+            badgeWidth: CALLOUT_BADGE_WIDTH,
+            badgeHeight: CALLOUT_BADGE_HEIGHT,
+            badgeRadius: CALLOUT_BADGE_RADIUS,
         });
     });
 
@@ -225,7 +222,6 @@ const buildTerritoryShapes = (): Array<MapShape> => {
     let originX = TERRITORY_ORIGIN_X;
 
     collection.features.forEach((item) => {
-        const name = longestName(item.properties.abbrev);
         const projection = geoMercator().fitExtent(
             [
                 [originX, TERRITORY_ORIGIN_Y],
@@ -233,22 +229,31 @@ const buildTerritoryShapes = (): Array<MapShape> => {
             ],
             item as never
         );
-        const outline = geoPath(projection)(item as never) || '';
+        const draw = geoPath(projection);
+        const outline = draw(item as never) || '';
+        const bounds = draw.bounds(item as never);
+        const labelY = (bounds[0][1] + bounds[1][1]) / 2;
+        const badgeX = bounds[1][0] + TERRITORY_BADGE_GAP;
 
         shapes.push({
             abbrev: item.properties.abbrev,
             d: outline,
-            labelX: originX + TERRITORY_BOX_WIDTH + TERRITORY_LABEL_GAP,
-            labelY: TERRITORY_ORIGIN_Y + (TERRITORY_BOX_HEIGHT / 2),
-            textAnchor: 'start',
-            fontSize: TERRITORY_FONT,
-            hasLeader: false,
+            labelX: badgeX + (CALLOUT_BADGE_WIDTH / 2),
+            labelY,
+            textAnchor: 'middle',
+            fontSize: INTERNAL_FONT,
+            hasLeader: true,
             leaderX1: 0,
             leaderY1: 0,
             leaderX2: 0,
             leaderY2: 0,
+            badgeX,
+            badgeY: labelY - (CALLOUT_BADGE_HEIGHT / 2),
+            badgeWidth: CALLOUT_BADGE_WIDTH,
+            badgeHeight: CALLOUT_BADGE_HEIGHT,
+            badgeRadius: CALLOUT_BADGE_RADIUS,
         });
-        originX += TERRITORY_BOX_WIDTH + TERRITORY_LABEL_GAP + textWidth(name, TERRITORY_FONT) + TERRITORY_SLOT_GAP;
+        originX += TERRITORY_BOX_WIDTH + TERRITORY_BADGE_GAP + CALLOUT_BADGE_WIDTH + TERRITORY_SLOT_GAP;
     });
 
     return shapes;
@@ -277,6 +282,10 @@ class PrivilegeStateMap extends Vue {
         return this.shapes.filter((shape) => shape.hasLeader);
     }
 
+    get leaderLineShapes(): Array<MapShape> {
+        return this.leaderShapes.filter((shape) => CALLOUT_ABBREVS.includes(shape.abbrev));
+    }
+
     get privilegeAbbrevs(): Set<string> {
         const abbrevs = (this.privileges || [])
             .map((privilege) => (privilege?.issueState?.abbrev || '').toLowerCase())
@@ -288,10 +297,18 @@ class PrivilegeStateMap extends Vue {
     //
     // Methods
     //
-    nameFor(abbrev: string): string {
+    labelFor(abbrev: string): string {
         const state = new State({ abbrev });
+        const upper = (state.abbrev || '').toUpperCase();
+        const states = state.$tm('common.states') || [];
+        const match = states.find((item) => item.abbrev === upper);
+        let label = upper;
 
-        return state.name();
+        if (match?.abbrev) {
+            label = match.abbrev;
+        }
+
+        return label;
     }
 
     fillClass(abbrev: string): string {
@@ -305,12 +322,28 @@ class PrivilegeStateMap extends Vue {
         return className;
     }
 
-    // Names drawn on a privilege fill are white. Leader and territory names sit on the page, so they stay dark.
+    badgeClass(abbrev: string): string {
+        const hasPrivilege = this.privilegeAbbrevs.has(abbrev);
+        let className = 'callout-badge no-privilege';
+
+        if (hasPrivilege) {
+            className = 'callout-badge has-privilege';
+        }
+
+        return className;
+    }
+
+    // Privilege fills and privilege callout badges use a light abbreviation. Other labels stay dark.
     labelClass(shape: MapShape): string {
-        const onPrivilegeFill = shape.textAnchor === 'middle' && this.privilegeAbbrevs.has(shape.abbrev);
+        const hasPrivilege = this.privilegeAbbrevs.has(shape.abbrev);
+        const onPrivilegeFill = !shape.hasLeader && shape.textAnchor === 'middle' && hasPrivilege;
         let className = 'label';
 
-        if (onPrivilegeFill) {
+        if (shape.hasLeader && hasPrivilege) {
+            className = 'label callout';
+        } else if (shape.hasLeader) {
+            className = 'label callout-inactive';
+        } else if (onPrivilegeFill) {
             className = 'label on-privilege';
         }
 

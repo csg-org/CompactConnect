@@ -43,14 +43,14 @@ describe('PrivilegeStateMap component', async () => {
         expect(wrapper.find('[data-abbrev="pr"]').classes()).to.include('has-privilege');
         expect(wrapper.find('[data-abbrev="ca"]').classes()).to.include('no-privilege');
     });
-    it('should show full names and leader lines for small states', async () => {
+    it('should show abbreviations, with leader lines for the small northeastern states', async () => {
         const wrapper = await mountShallow(PrivilegeStateMap);
         const labels = wrapper.findAll('text').map((label) => label.text());
 
-        expect(labels).to.include('Rhode Island');
-        expect(labels).to.include('American Samoa');
-        expect(labels).to.include('Northern Mariana Islands');
-        expect(wrapper.findAll('line').length).to.be.greaterThan(0);
+        expect(labels).to.include.members(['VT', 'RI', 'DC', 'AS', 'MP']);
+        expect(labels).to.not.include('Rhode Island');
+        expect(wrapper.findAll('line')).to.have.lengthOf(9);
+        expect(wrapper.findAll('.callout-badge')).to.have.lengthOf(14);
     });
     it('should hide the map from assistive technology', async () => {
         const wrapper = await mountShallow(PrivilegeStateMap);
@@ -59,24 +59,30 @@ describe('PrivilegeStateMap component', async () => {
         expect(wrapper.find('[role="img"]').exists()).to.equal(false);
         expect(wrapper.find('.map-summary').exists()).to.equal(false);
     });
-    it('should use a light name on a privilege state and a dark name off the shape', async () => {
+    it('should use a light abbreviation on a privilege fill and on a callout badge', async () => {
         const wrapper = await mountShallow(PrivilegeStateMap, {
             props: {
-                privileges: [privilegeIn('ne'), privilegeIn('ri'), privilegeIn('pr')],
+                privileges: [privilegeIn('ne'), privilegeIn('ri'), privilegeIn('pr'), privilegeIn('dc')],
             },
         });
         const label = (name: string) => wrapper.findAll('text').find((node) => node.text() === name);
 
-        expect(label('Nebraska')?.classes()).to.include('on-privilege');
-        expect(label('Rhode Island')?.classes()).to.not.include('on-privilege');
-        expect(label('Puerto Rico')?.classes()).to.not.include('on-privilege');
-        expect(label('California')?.classes()).to.not.include('on-privilege');
+        expect(label('NE')?.classes()).to.include('on-privilege');
+        expect(label('PR')?.classes()).to.include('callout');
+        expect(label('RI')?.classes()).to.include('callout');
+        expect(label('DC')?.classes()).to.include('callout');
+        expect(label('VT')?.classes()).to.include('callout-inactive');
+        expect(label('AS')?.classes()).to.include('callout-inactive');
+        expect(label('CA')?.classes()).to.not.include('on-privilege');
+        expect(wrapper.findAll('.callout-badge.has-privilege')).to.have.lengthOf(3);
+        expect(wrapper.findAll('.callout-badge.no-privilege').length).to.be.greaterThan(0);
     });
     it('should explain the two colors in a legend', async () => {
         const wrapper = await mountShallow(PrivilegeStateMap);
         const legend = wrapper.text();
 
-        expect(legend).to.include('Holds a privilege');
-        expect(legend).to.include('No privilege');
+        expect(legend).to.include('Compact practice');
+        expect(legend).to.include('No compact practice');
+        expect(legend).to.include('This map shows where a practitioner is authorized to practice under the compact.');
     });
 });
