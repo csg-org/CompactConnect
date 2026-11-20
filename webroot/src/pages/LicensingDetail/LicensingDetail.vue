@@ -172,7 +172,7 @@
                 </div>
             </div>
             <div class="privilege-section">
-                <div class="title-row">
+                <div v-if="!$isAppModeSocialWork" class="title-row">
                     <div class="title-info">
                         <div class="privilege-logo-container">
                             <img
