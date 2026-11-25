@@ -1,0 +1,56 @@
+//
+//  InputToggle.less
+//  CompactConnect
+//
+//  Created by InspiringApps on 11/25/2026.
+//
+
+.input-toggle-container {
+    margin-bottom: 1rem;
+
+    &.no-margin {
+        margin-bottom: 0;
+    }
+
+    .toggle-options {
+        display: flex;
+    }
+
+    .toggle-option {
+        margin: 0;
+        padding: 0.4rem 1.2rem;
+        border: 1px solid @darkGrey;
+        color: @darkBlue;
+        font-weight: @fontWeightBold;
+        font-size: @fontSizeMedium;
+        line-height: 1.4;
+        background: @white;
+        cursor: pointer;
+
+        &:first-child {
+            border-radius: @borderRadiusSmall 0 0 @borderRadiusSmall;
+        }
+
+        &:last-child {
+            margin-left: -1px;
+            border-radius: 0 @borderRadiusSmall @borderRadiusSmall 0;
+        }
+
+        &.selected {
+            position: relative;
+            z-index: 1;
+            border-color: @primaryColor;
+            color: @white;
+            background: @primaryColor;
+        }
+
+        &:focus-visible {
+            outline: 2px solid @primaryColor;
+            outline-offset: 2px;
+        }
+
+        &:disabled {
+            cursor: default;
+        }
+    }
+}

@@ -64,8 +64,8 @@
                 </div>
             </div>
             <div class="privilege-section">
-                <div v-if="!$isAppModeSocialWork" class="title-row">
-                    <div class="title-info">
+                <div class="title-row">
+                    <div v-if="!$isAppModeSocialWork" class="title-info">
                         <div class="privilege-logo-container">
                             <img
                                 class="home-state-img"
@@ -78,14 +78,20 @@
                     </div>
                     <CollapseCaretButton @toggleCollapse="togglePrivsCollapsed" />
                 </div>
+                <div v-if="!isPrivsCollapsed" class="privilege-view-toggle">
+                    <InputToggle :formInput="privilegeViewInput" />
+                </div>
                 <PrivilegeStateMap
-                    v-if="!isPrivsCollapsed"
+                    v-if="!isPrivsCollapsed && !isPrivilegeListView"
                     :privileges="licenseePrivileges"
                 />
-                <div v-if="!isPrivsCollapsed && $isAppModePsyPact" class="privilege-list-container">
-                    <PracticeStates :licensee="licensee" />
+                <div v-if="!isPrivsCollapsed && isPrivilegeListView" class="privilege-list-container">
+                    <PracticeStates
+                        :licensee="licensee"
+                        :isPublicSearch="true"
+                    />
                 </div>
-                <div v-else-if="!isPrivsCollapsed" class="privilege-card-list-container">
+                <div v-if="!isPrivsCollapsed && !isPrivilegeListView" class="privilege-card-list-container">
                     <PrivilegeCard
                         v-for="(privilege, index) in licenseePrivileges"
                         :key="index"

@@ -12,6 +12,7 @@ import HomeStateBlock from '@/components/HomeStateBlock/HomeStateBlock.vue';
 import LicenseCard from '@/components/LicenseCard/LicenseCard.vue';
 import PrivilegeCard from '@/components/PrivilegeCard/PrivilegeCard.vue';
 import PrivilegeStateMap from '@components/PrivilegeStateMap/PrivilegeStateMap.vue';
+import InputToggle from '@components/Forms/InputToggle/InputToggle.vue';
 import PracticeStates from '@/components/Licensee/PracticeStates/PracticeStates.vue';
 import InputButton from '@components/Forms/InputButton/InputButton.vue';
 import InputSubmit from '@components/Forms/InputSubmit/InputSubmit.vue';
@@ -32,6 +33,7 @@ import InfoCircle from '@/components/Icons/InfoCircle/InfoCircle.vue';
         LicenseCard,
         PrivilegeCard,
         PrivilegeStateMap,
+        InputToggle,
         PracticeStates,
         InputButton,
         InputSubmit,
@@ -46,6 +48,7 @@ export default class LicenseeDashboard extends Vue {
     // Data
     //
     isPrivsCollapsed = false;
+    privilegeViewInput: FormInput = new FormInput();
     isPastPrivsCollapsed = false;
     isPurchaseUnavailableModalDisplayed = false;
     formData: any = {};
@@ -54,6 +57,7 @@ export default class LicenseeDashboard extends Vue {
     // Lifecycle
     //
     created() {
+        this.initPrivilegeViewInput();
         this.initFormInputs();
     }
 
@@ -131,6 +135,10 @@ export default class LicenseeDashboard extends Vue {
         return (this.$isAppModePsyPact) ? this.$t('licensing.providerPracticeStatesSelf') : this.$t('licensing.privileges');
     }
 
+    get isPrivilegeListView(): boolean {
+        return this.privilegeViewInput.value === 'list';
+    }
+
     //
     // Methods
     //
@@ -154,6 +162,23 @@ export default class LicenseeDashboard extends Vue {
 
     togglePrivsCollapsed() {
         this.isPrivsCollapsed = !this.isPrivsCollapsed;
+    }
+
+    initPrivilegeViewInput(): void {
+        const value = (this.$isAppModePsyPact) ? 'list' : 'map';
+
+        this.privilegeViewInput = new FormInput({
+            id: 'privilege-view',
+            name: 'privilegeView',
+            label: this.$t('licensing.privilegeViewLabel'),
+            shouldHideLabel: true,
+            shouldHideMargin: true,
+            value,
+            valueOptions: [
+                { value: 'map', name: this.$t('licensing.privilegeViewMap') },
+                { value: 'list', name: this.$t('licensing.privilegeViewList') },
+            ],
+        });
     }
 
     togglePastPrivsCollapsed() {

@@ -79,14 +79,17 @@
                 </div>
                 <CollapseCaretButton @toggleCollapse="togglePrivsCollapsed" />
             </div>
+            <div v-if="!isPrivsCollapsed" class="privilege-view-toggle">
+                <InputToggle :formInput="privilegeViewInput" />
+            </div>
             <PrivilegeStateMap
-                v-if="!isPrivsCollapsed"
+                v-if="!isPrivsCollapsed && !isPrivilegeListView"
                 :privileges="licenseePrivileges"
             />
-            <div v-if="!isPrivsCollapsed && $isAppModePsyPact" class="privilege-list-container">
+            <div v-if="!isPrivsCollapsed && isPrivilegeListView" class="privilege-list-container">
                 <PracticeStates :licensee="licensee" />
             </div>
-            <div v-else-if="!isPrivsCollapsed" class="privilege-card-list-container">
+            <div v-if="!isPrivsCollapsed && !isPrivilegeListView" class="privilege-card-list-container">
                 <PrivilegeCard
                     v-for="(privilege, index) in licenseePrivileges"
                     :key="index"

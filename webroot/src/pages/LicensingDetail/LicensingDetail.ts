@@ -11,6 +11,7 @@ import LoadingSpinner from '@components/LoadingSpinner/LoadingSpinner.vue';
 import LicenseCard from '@/components/LicenseCard/LicenseCard.vue';
 import PrivilegeCard from '@/components/PrivilegeCard/PrivilegeCard.vue';
 import PrivilegeStateMap from '@components/PrivilegeStateMap/PrivilegeStateMap.vue';
+import InputToggle from '@components/Forms/InputToggle/InputToggle.vue';
 import PracticeStates from '@/components/Licensee/PracticeStates/PracticeStates.vue';
 import MilitaryAffiliationInfoBlock from '@components/MilitaryAffiliationInfoBlock/MilitaryAffiliationInfoBlock.vue';
 import CollapseCaretButton from '@components/CollapseCaretButton/CollapseCaretButton.vue';
@@ -18,6 +19,7 @@ import AlertTriangleIcon from '@components/Icons/AlertTriangle/AlertTriangle.vue
 import AlertCircleIcon from '@components/Icons/AlertCircle/AlertCircle.vue';
 import LicenseIcon from '@components/Icons/LicenseIcon/LicenseIcon.vue';
 import ExpirationExplanationIcon from '@components/Icons/ExpirationExplanationIcon/ExpirationExplanationIcon.vue';
+import { FormInput } from '@models/FormInput/FormInput.model';
 import { CompactType } from '@models/Compact/Compact.model';
 import { StaffUser } from '@models/StaffUser/StaffUser.model';
 import { Licensee } from '@models/Licensee/Licensee.model';
@@ -33,6 +35,7 @@ import { dataApi } from '@network/data.api';
         LicenseCard,
         PrivilegeCard,
         PrivilegeStateMap,
+        InputToggle,
         PracticeStates,
         CollapseCaretButton,
         AlertTriangleIcon,
@@ -49,6 +52,7 @@ export default class LicensingDetail extends Vue {
     isPersonalInfoCollapsed = false;
     isLicensesCollapsed = false;
     isPrivsCollapsed = false;
+    privilegeViewInput: FormInput = new FormInput();
     isHistoryCollapsed = false;
     licenseeFullSsnLoading = false;
     licenseeFullSsn = '';
@@ -58,6 +62,7 @@ export default class LicensingDetail extends Vue {
     // Lifecycle
     //
     async created() {
+        this.initPrivilegeViewInput();
         await this.fetchLicenseeData();
 
         if (!this.licensee) {
@@ -209,6 +214,10 @@ export default class LicensingDetail extends Vue {
         return (this.$isAppModePsyPact) ? this.$t('licensing.providerPracticeStates') : this.$t('licensing.privileges');
     }
 
+    get isPrivilegeListView(): boolean {
+        return this.privilegeViewInput.value === 'list';
+    }
+
     get isLicenseeUnderInvestigation(): boolean {
         return this.licensee?.isUnderInvestigation() || false;
     }
@@ -259,6 +268,23 @@ export default class LicensingDetail extends Vue {
 
     togglePrivsCollapsed(): void {
         this.isPrivsCollapsed = !this.isPrivsCollapsed;
+    }
+
+    initPrivilegeViewInput(): void {
+        const value = (this.$isAppModePsyPact) ? 'list' : 'map';
+
+        this.privilegeViewInput = new FormInput({
+            id: 'privilege-view',
+            name: 'privilegeView',
+            label: this.$t('licensing.privilegeViewLabel'),
+            shouldHideLabel: true,
+            shouldHideMargin: true,
+            value,
+            valueOptions: [
+                { value: 'map', name: this.$t('licensing.privilegeViewMap') },
+                { value: 'list', name: this.$t('licensing.privilegeViewList') },
+            ],
+        });
     }
 
     toggleHistoryCollapsed(): void {
