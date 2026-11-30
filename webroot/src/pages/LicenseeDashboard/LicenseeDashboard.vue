@@ -65,7 +65,7 @@
             </div>
         </div>
         <div class="privilege-section">
-            <div v-if="!$isAppModeSocialWork" class="privilege-section-title-row">
+            <div class="privilege-section-title-row">
                 <div class="title-info">
                     <div class="privilege-logo-container">
                         <img
@@ -75,7 +75,7 @@
                         />
                     </div>
                     <div class="title-text">{{ licenseePrivilegesTitle }}</div>
-                    <ExpirationExplanationIcon v-if="!$isAppModePsyPact" />
+                    <ExpirationExplanationIcon v-if="!$isAppModePsyPact && !$isAppModeSocialWork" />
                 </div>
                 <CollapseCaretButton @toggleCollapse="togglePrivsCollapsed" />
             </div>

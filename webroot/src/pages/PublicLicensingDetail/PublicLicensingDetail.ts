@@ -117,7 +117,14 @@ export default class PublicLicensingDetail extends Vue {
     }
 
     get licenseePrivilegesTitle(): string {
-        return (this.$isAppModePsyPact) ? this.$t('licensing.providerPracticeStates') : this.$t('licensing.privileges');
+        const usesPracticeTitle = this.$isAppModePsyPact || this.$isAppModeSocialWork;
+        let title = this.$t('licensing.privileges');
+
+        if (usesPracticeTitle) {
+            title = this.$t('licensing.providerPracticeStates');
+        }
+
+        return title;
     }
 
     get isPrivilegeListView(): boolean {
