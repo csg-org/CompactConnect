@@ -1,7 +1,7 @@
 """Generate monthly cosmetology invoices.
 
 This follows the compact-connect transaction report split. This Lambda queries license
-uploads, writes one zip of per-state CSVs to S3, and asks the Node email service to
+uploads, writes one zipfile containing one invoice report per state to S3, and asks the Node email service to
 attach that zip. It does not send mail itself.
 """
 
