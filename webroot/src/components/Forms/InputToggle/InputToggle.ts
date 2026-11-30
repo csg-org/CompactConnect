@@ -63,7 +63,8 @@ class InputToggle extends mixins(MixinInput) {
 
     onKeydown(event: KeyboardEvent): void {
         const values = this.toggleOptions.map((option) => option.value);
-        const currentIndex = values.indexOf(this.formInput.value);
+        const selectedIndex = values.indexOf(this.formInput.value);
+        const currentIndex = (selectedIndex === -1) ? 0 : selectedIndex;
         let nextValue = '';
 
         if (values.length && (event.key === 'ArrowRight' || event.key === 'ArrowDown')) {

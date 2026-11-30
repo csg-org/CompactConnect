@@ -11,9 +11,9 @@ import { mountShallow } from '@tests/helpers/setup';
 import InputToggle from '@components/Forms/InputToggle/InputToggle.vue';
 import { FormInput } from '@models/FormInput/FormInput.model';
 
-const formInput = (): FormInput => new FormInput({
+const formInput = (value = 'map'): FormInput => new FormInput({
     label: 'View',
-    value: 'map',
+    value,
     valueOptions: [
         { value: 'map', name: 'Map view' },
         { value: 'list', name: 'List view' },
@@ -46,5 +46,38 @@ describe('InputToggle component', async () => {
         await options[1].trigger('click');
         expect(input.value).to.equal('list');
         expect(spy.calledWith('input', input)).to.equal(true);
+    });
+    it('should move off the focused first option in either direction when nothing is selected', async () => {
+        const rightInput = formInput('');
+        const leftInput = formInput('');
+        const rightWrapper = await mountShallow(InputToggle, {
+            props: {
+                formInput: rightInput,
+            },
+        });
+        const leftWrapper = await mountShallow(InputToggle, {
+            props: {
+                formInput: leftInput,
+            },
+        });
+
+        await rightWrapper.find('[role="radiogroup"]').trigger('keydown', { key: 'ArrowRight' });
+        await leftWrapper.find('[role="radiogroup"]').trigger('keydown', { key: 'ArrowLeft' });
+        expect(rightInput.value).to.equal('list');
+        expect(leftInput.value).to.equal('list');
+    });
+    it('should wrap arrow keys when an option is selected', async () => {
+        const input = formInput();
+        const wrapper = await mountShallow(InputToggle, {
+            props: {
+                formInput: input,
+            },
+        });
+        const group = wrapper.find('[role="radiogroup"]');
+
+        await group.trigger('keydown', { key: 'ArrowLeft' });
+        expect(input.value).to.equal('list');
+        await group.trigger('keydown', { key: 'ArrowRight' });
+        expect(input.value).to.equal('map');
     });
 });
