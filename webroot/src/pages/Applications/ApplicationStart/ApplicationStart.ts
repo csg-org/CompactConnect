@@ -62,8 +62,8 @@ class ApplicationStart extends mixins(MixinForm) {
     //
     // Data
     //
-    ePassportUrl = 'https://example.com';
-    ipcUrl = 'https://example.com';
+    ePassportUrl = 'https://www.psypro.org/';
+    ipcUrl = 'https://www.psypro.org/';
     isPageActive = true;
 
     //

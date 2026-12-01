@@ -112,7 +112,7 @@ describe('ApplicationStart page', async () => {
         expect(wrapper.find('.requirement-item.ipc').exists()).to.equal(false);
         expect(wrapper.find('.requirement-item.epassport .external-link').attributes('target')).to.equal('_blank');
         expect(wrapper.find('.requirement-item.epassport .external-link').attributes('href'))
-            .to.equal('https://example.com');
+            .to.equal('https://www.psypro.org/');
 
         component.formData.apit.value = false;
         component.formData.tap.value = true;
