@@ -172,7 +172,7 @@ class TestInvoiceReport(unittest.TestCase):
         self.assertEqual('2024-09-04', by_type['cosmetologist'][0]['uploadDate'])
         self.assertEqual('renewal', by_type['cosmetologist'][0]['category'])
 
-    def test_zip_contains_one_csv_per_state_for_that_license_type(self):
+    def test_invoice_zip_packs_csvs_correctly(self):
         alabama = invoice_report.state_invoice_csv(
             'Alabama',
             [
