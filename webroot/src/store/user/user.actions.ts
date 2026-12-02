@@ -76,6 +76,25 @@ export default {
     createLicenseeAccountFailure: ({ commit }, error: Error) => {
         commit(MutationTypes.CREATE_LICENSEE_ACCOUNT_FAILURE, error);
     },
+    // CREATE LICENSEE ACCOUNT (PSYPACT)
+    createLicenseeAccountPsypactRequest: async ({ commit, dispatch }, { data }: any) => {
+        commit(MutationTypes.CREATE_LICENSEE_ACCOUNT_REQUEST);
+        return dataApi.createLicenseeAccountPsypact(data).then((response) => {
+            dispatch('createLicenseeAccountPsypactSuccess');
+
+            return response;
+        }).catch((error) => {
+            dispatch('createLicenseeAccountPsypactFailure', error);
+
+            throw error;
+        });
+    },
+    createLicenseeAccountPsypactSuccess: ({ commit }) => {
+        commit(MutationTypes.CREATE_LICENSEE_ACCOUNT_SUCCESS);
+    },
+    createLicenseeAccountPsypactFailure: ({ commit }, error: Error) => {
+        commit(MutationTypes.CREATE_LICENSEE_ACCOUNT_FAILURE, error);
+    },
     // GET STAFF ACCOUNT
     getStaffAccountRequest: async ({ commit, dispatch }) => {
         commit(MutationTypes.GET_ACCOUNT_REQUEST);
@@ -125,6 +144,104 @@ export default {
     },
     getPrivilegeHistoryFailureLicensee: ({ commit }, error: Error) => {
         commit(MutationTypes.GET_PRIVILEGE_HISTORY_FAILURE, error);
+    },
+    // GET LICENSEE APPLICATIONS
+    getApplicationsRequestLicensee: async ({ commit, dispatch, state }) => {
+        const requestUserId = state.model?.id;
+
+        commit(MutationTypes.GET_APPLICATIONS_REQUEST);
+        return dataApi.getAuthenticatedLicenseeApplications().then(({ applications }) => {
+            if (state.model?.id !== requestUserId) {
+                return null;
+            }
+
+            dispatch('getApplicationsSuccessLicensee', applications);
+
+            return applications;
+        }).catch((error) => {
+            if (state.model?.id === requestUserId) {
+                dispatch('getApplicationsFailureLicensee', error);
+            }
+        });
+    },
+    // GET LICENSEE APPLICATIONS SUCCESS / FAIL HANDLERS
+    getApplicationsSuccessLicensee: ({ commit }, applications) => {
+        commit(MutationTypes.GET_APPLICATIONS_SUCCESS, applications);
+    },
+    getApplicationsFailureLicensee: ({ commit }, error: Error) => {
+        commit(MutationTypes.GET_APPLICATIONS_FAILURE, error);
+    },
+    // GET LICENSEE APPLICATION
+    getApplicationRequestLicensee: async ({ commit, dispatch, state }, { applicationId }) => {
+        const requestUserId = state.model?.id;
+
+        commit(MutationTypes.GET_APPLICATION_REQUEST);
+        return dataApi.getAuthenticatedLicenseeApplication(applicationId).then((application) => {
+            if (state.model?.id !== requestUserId) {
+                return null;
+            }
+
+            dispatch('getApplicationSuccessLicensee', application);
+
+            return application;
+        }).catch((error) => {
+            if (state.model?.id === requestUserId) {
+                dispatch('getApplicationFailureLicensee', error);
+            }
+        });
+    },
+    // GET LICENSEE APPLICATION SUCCESS / FAIL HANDLERS
+    getApplicationSuccessLicensee: ({ commit }, application) => {
+        commit(MutationTypes.GET_APPLICATION_SUCCESS, application);
+    },
+    getApplicationFailureLicensee: ({ commit }, error: Error) => {
+        commit(MutationTypes.GET_APPLICATION_FAILURE, error);
+    },
+    // CREATE LICENSEE APPLICATION
+    createApplicationRequestLicensee: async ({ commit, dispatch, state }, { data }) => {
+        const requestUserId = state.model?.id;
+
+        commit(MutationTypes.CREATE_APPLICATION_REQUEST);
+        return dataApi.createAuthenticatedLicenseeApplication(data).then((application) => {
+            const isRequestUserCurrent = state.model?.id === requestUserId;
+
+            if (isRequestUserCurrent) {
+                dispatch('createApplicationSuccessLicensee', application);
+            }
+
+            return (isRequestUserCurrent) ? application : null;
+        }).catch((error) => {
+            if (state.model?.id === requestUserId) {
+                dispatch('createApplicationFailureLicensee', error);
+
+                throw error;
+            }
+
+            return null;
+        });
+    },
+    createApplicationSuccessLicensee: ({ commit }, application) => {
+        commit(MutationTypes.CREATE_APPLICATION_SUCCESS, application);
+    },
+    createApplicationFailureLicensee: ({ commit }, error: Error) => {
+        commit(MutationTypes.CREATE_APPLICATION_FAILURE, error);
+    },
+    // GET APPLICATION CONFIG
+    getApplicationConfigRequest: async ({ commit, dispatch }, { compact }) => {
+        commit(MutationTypes.GET_APPLICATION_CONFIG_REQUEST);
+        return dataApi.getApplicationConfig(compact).then((applicationConfig) => {
+            dispatch('getApplicationConfigSuccess', applicationConfig);
+
+            return applicationConfig;
+        }).catch((error) => {
+            dispatch('getApplicationConfigFailure', error);
+        });
+    },
+    getApplicationConfigSuccess: ({ commit }, applicationConfig) => {
+        commit(MutationTypes.GET_APPLICATION_CONFIG_SUCCESS, applicationConfig);
+    },
+    getApplicationConfigFailure: ({ commit }, error: Error) => {
+        commit(MutationTypes.GET_APPLICATION_CONFIG_FAILURE, error);
     },
     // GET COMPACT STATES FOR USER
     getCompactStatesRequest: async ({ commit, dispatch, state }, { compact }) => {
