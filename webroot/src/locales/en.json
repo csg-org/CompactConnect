@@ -1462,6 +1462,9 @@
         "mockPopulate": "Mock Populate",
         "subscribe": "Subscribe",
         "status": "Status",
+        "view": "View",
+        "viewMap": "Map view",
+        "viewList": "List view",
         "statusOptions": [
             {
                 "name": "Not started",

@@ -15,6 +15,7 @@ import InputSelect from '@components/Forms/InputSelect/InputSelect.vue';
 import InputSelectMultiple from '@components/Forms/InputSelectMultiple/InputSelectMultiple.vue';
 import InputCheckbox from '@components/Forms/InputCheckbox/InputCheckbox.vue';
 import InputRadioGroup from '@components/Forms/InputRadioGroup/InputRadioGroup.vue';
+import InputToggle from '@components/Forms/InputToggle/InputToggle.vue';
 import InputDate from '@components/Forms/InputDate/InputDate.vue';
 import InputFile from '@components/Forms/InputFile/InputFile.vue';
 import InputPassword from '@components/Forms/InputPassword/InputPassword.vue';
@@ -38,6 +39,7 @@ const joiPassword = Joi.extend(joiPasswordExtendCore);
         InputSelectMultiple,
         InputCheckbox,
         InputRadioGroup,
+        InputToggle,
         InputDate,
         InputFile,
         InputPassword,
@@ -155,6 +157,17 @@ class ExampleForm extends mixins(MixinForm) {
                 placeholder: computed(() => this.$t('styleGuide.status')),
                 validation: Joi.string().required().messages(this.joiMessages.string),
                 valueOptions: this.statusOptions.map((option) => ({ ...option })),
+            }),
+            view: new FormInput({
+                id: 'view',
+                name: 'view',
+                label: computed(() => this.$t('styleGuide.view')),
+                validation: Joi.string().required().messages(this.joiMessages.string),
+                value: 'map',
+                valueOptions: [
+                    { value: 'map', name: computed(() => this.$t('styleGuide.viewMap')) },
+                    { value: 'list', name: computed(() => this.$t('styleGuide.viewList')) },
+                ],
             }),
             dob: new FormInput({
                 id: 'dob',
