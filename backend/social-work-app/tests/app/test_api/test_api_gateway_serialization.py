@@ -39,23 +39,25 @@ class TestApiGatewaySerialization(TestApi):
                 f'{logical_id} should depend on at least one peer in the chain, found {deps}',
             )
 
-        successors = {logical_id: [] for logical_id in logical_ids}
-        for logical_id, deps in predecessors.items():
-            for predecessor in deps:
-                successors[predecessor].append(logical_id)
-
-        # Walk from the unique root using any successor that still has unvisited nodes;
-        # every resource must be reachable (connected DAG rooted at one node).
-        visited = set()
-        queue = [roots[0]]
-        while queue:
-            current = queue.pop(0)
-            if current in visited:
-                continue
-            visited.add(current)
-            queue.extend(successors[current])
-
-        self.assertEqual(visited, logical_ids)
+        # Topological creation: exactly one resource may be ready at each step.
+        # A fork (B and C both depending only on A) leaves two ready and is rejected.
+        # Extra DependsOn edges back to earlier resources stay satisfied and do not
+        # make another resource ready early.
+        remaining = set(logical_ids)
+        created = set()
+        while remaining:
+            ready = [
+                logical_id
+                for logical_id in remaining
+                if all(dep in created for dep in predecessors[logical_id])
+            ]
+            self.assertEqual(
+                len(ready),
+                1,
+                f'Expected exactly one resource ready to create, found {sorted(ready) or "none (cycle)"}',
+            )
+            created.add(ready[0])
+            remaining.remove(ready[0])
 
     def _assert_stack_scaffolding_serialized(self, stack):
         template = Template.from_stack(stack)

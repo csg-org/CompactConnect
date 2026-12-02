@@ -165,10 +165,19 @@ def test_optional_license_fields_round_trip(*, client_id: str, client_secret: st
 
     license_record = _wait_for_license_record_in_dynamo(given_name=given_name, family_name=family_name)
     provider_id = license_record.get('providerId')
-    if not provider_id:
-        raise SmokeTestFailureException('Ingested license record is missing providerId')
+    try:
+        if not provider_id:
+            raise SmokeTestFailureException('Ingested license record is missing providerId')
 
-    _assert_optional_upload_fields(license_record, owner='DynamoDB license record after state API upload')
+        _assert_optional_upload_fields(license_record, owner='DynamoDB license record after state API upload')
+    except SmokeTestFailureException:
+        # The caller only cleans up an id this function returns. A failed field check
+        # would otherwise leave the ingested provider in the shared test account.
+        if provider_id:
+            logger.info(f'Cleaning up provider records for {provider_id} after failed validation')
+            cleanup_test_provider_records(provider_id, COMPACT)
+        raise
+
     logger.info(f'Optional license fields smoke test passed for provider {provider_id}')
     return provider_id
 
