@@ -155,11 +155,19 @@ class MixinApplicationSection extends mixins(MixinForm) {
     }
 
     get saveLabel(): string {
-        return (this.isFormLoading) ? this.$t('common.saving') : this.$t('common.save');
+        let label = this.$t('common.save');
+
+        if (this.isFormLoading) {
+            label = this.$t('common.saving');
+        } else if (this.isFormSuccessful) {
+            label = this.$t('common.saved');
+        }
+
+        return label;
     }
 
     get isSaveEnabled(): boolean {
-        return this.isEditable && !this.isFormLoading;
+        return this.isEditable && !this.isFormLoading && !this.isFormSuccessful;
     }
 
     get yesNoOptions(): Array<SelectOption> {
@@ -515,7 +523,6 @@ class MixinApplicationSection extends mixins(MixinForm) {
                     this.initFormInputs();
                     this.formRenderKey += 1;
                     await nextTick();
-                    this.updateFormSubmitSuccess(this.$t('application.sectionSaved'));
                     this.isFormSuccessful = true;
                 }
             } catch (err: any) {

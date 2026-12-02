@@ -51,7 +51,9 @@
                             <td class="license-number">{{ license.licenseNumber }}</td>
                             <td class="license-issued">{{ licenseIssueDate(license) }}</td>
                             <td class="license-status">
-                                {{ $t(`application.licenseStatusOptions.${license.status}`) }}
+                                <span class="license-status-pill" :class="license.status">
+                                    {{ $t(`application.licenseStatusOptions.${license.status}`) }}
+                                </span>
                             </td>
                             <td class="license-actions">
                                 <div v-if="isEditable" class="license-menu-container">
@@ -161,6 +163,7 @@
                 :closeOnBackgroundClick="true"
                 @close-modal="closeLicenseModal"
                 @keyup.esc="closeLicenseModal"
+                @keydown.tab="focusTrapLicenseModal($event)"
             >
                 <template v-slot:content>
                     <form class="license-form" novalidate @submit.prevent="saveLicense">

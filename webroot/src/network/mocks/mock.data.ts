@@ -3730,17 +3730,17 @@ export const applicantApplications = [
     },
 ];
 
-export const applicantAuthorizations = [
-    // This authorization is to allow the renewal workflow.
-    {
-        id: '1',
-        type: 'apit',
-        status: 'active',
-        issueDate: moment().subtract(11, 'months').format(serverDatetimeFormat),
-        renewalDate: null,
-        expireDate: moment().add(1, 'month').format(serverDatetimeFormat),
-    },
-    // If other authorizaion states are needed to test other workflows or to align with specific approved applications, add them below & comment out others as needed.
+export const applicantAuthorizations: Array<any> = [
+    // Uncomment to test the renewal workflow or active-authorization dashboard / start-page restrictions.
+    // {
+    //     id: '1',
+    //     type: 'apit',
+    //     status: 'active',
+    //     issueDate: moment().subtract(11, 'months').format(serverDatetimeFormat),
+    //     renewalDate: null,
+    //     expireDate: moment().add(1, 'month').format(serverDatetimeFormat),
+    // },
+    // If other authorization states are needed to test other workflows or to align with specific approved applications, add them below & comment out others as needed.
 ];
 
 export const applicationConfig = {

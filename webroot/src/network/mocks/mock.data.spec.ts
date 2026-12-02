@@ -93,12 +93,12 @@ describe('mock provider compact overlays', () => {
         const secondProvider = getMockProviderForCompact(sourceProvider, CompactType.PSYPACT);
 
         firstProvider.applications[0].status = 'mutated';
-        firstProvider.authorizations[0].status = 'mutated';
+        firstProvider.authorizations.push({ id: 'mutated', status: 'mutated' });
 
         expect(secondProvider.applications[0].status).to.not.equal('mutated');
-        expect(secondProvider.authorizations[0].status).to.not.equal('mutated');
+        expect(secondProvider.authorizations).to.have.length(applicantAuthorizations.length);
         expect(applicantApplications[0].status).to.not.equal('mutated');
-        expect(applicantAuthorizations[0].status).to.not.equal('mutated');
+        expect(applicantAuthorizations.some((authorization) => authorization.id === 'mutated')).to.equal(false);
     });
     it('should return the original provider when an overlay is not provided', () => {
         expect(applyProviderCompactOverlay(sourceProvider)).to.equal(sourceProvider);

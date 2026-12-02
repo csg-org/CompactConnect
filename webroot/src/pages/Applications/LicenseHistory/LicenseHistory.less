@@ -18,20 +18,43 @@
         width: 100%;
         margin-bottom: 1.6rem;
         border-collapse: collapse;
-        font-size: @fontSizeSmaller;
+        font-size: @fontSize;
 
         th {
             padding: 0.8rem 1rem 0.8rem 0;
             border-bottom: 1px solid @veryLightGrey;
             color: @fontColorLight;
-            font-weight: @fontWeightMedium;
-            font-size: @fontSizeSmall;
+            font-weight: @fontWeightBold;
+            font-size: @fontSizeSmaller;
             text-align: left;
+            text-transform: uppercase;
         }
 
         td {
             padding: 1.2rem 1rem 1.2rem 0;
             border-bottom: 1px solid @veryLightGrey;
+        }
+
+        .license-jurisdiction {
+            font-weight: @fontWeightBold;
+        }
+
+        .license-status-pill {
+            display: inline-block;
+            padding: 0.2rem 1rem;
+            border-radius: 999px;
+            font-weight: @fontWeightMedium;
+            font-size: @fontSize;
+
+            &.active {
+                color: @darkGreen;
+                background-color: @veryLightGreen;
+            }
+
+            &.inactive {
+                color: @veryDarkGrey;
+                background-color: @veryLightGrey;
+            }
         }
 
         .license-actions {
@@ -48,6 +71,7 @@
 
     .license-menu-toggle {
         display: flex;
+        flex-direction: column;
         gap: 0.3rem;
         align-items: center;
         justify-content: center;
@@ -91,7 +115,7 @@
         padding: 0.8rem 1.2rem;
         border: none;
         color: @fontColor;
-        font-size: @fontSizeSmaller;
+        font-size: @fontSize;
         text-align: left;
         background-color: transparent;
         cursor: pointer;

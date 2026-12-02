@@ -213,7 +213,25 @@ class LicenseHistory extends mixins(MixinApplicationSection) {
         this.initLicenseFormInputs(license);
         this.isLicenseModalOpen = true;
         await nextTick();
+        await nextTick();
         (document.getElementById('license-state') as HTMLElement)?.focus();
+    }
+
+    focusTrapLicenseModal(event: KeyboardEvent): void {
+        const firstTabIndex = (this.isMockPopulateEnabled)
+            ? (document.querySelector('.license-modal .mock-populate') as HTMLElement | null)
+            : (document.getElementById('license-state') as HTMLElement | null);
+        const lastTabIndex = document.getElementById('submit-license');
+
+        if (event.key === 'Tab' && firstTabIndex && lastTabIndex) {
+            if (event.shiftKey && document.activeElement === firstTabIndex) {
+                lastTabIndex.focus();
+                event.preventDefault();
+            } else if (!event.shiftKey && document.activeElement === lastTabIndex) {
+                firstTabIndex.focus();
+                event.preventDefault();
+            }
+        }
     }
 
     closeLicenseModal(): void {

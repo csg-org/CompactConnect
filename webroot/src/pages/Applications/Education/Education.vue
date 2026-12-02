@@ -106,7 +106,7 @@
                     />
                 </div>
                 <ul class="question-list">
-                    <ApplicationQuestionRow :formInput="formData.isProgramEquivalent" />
+                    <ApplicationQuestionRow :formInput="formData.isProgramEquivalent" class="section-continue" />
                     <ApplicationQuestionRow :formInput="formData.hasResidence" />
                 </ul>
             </section>
