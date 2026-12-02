@@ -109,6 +109,14 @@ describe('ApplicationSectionLayout component', async () => {
         expect(wrapper.find('.not-editable-message').exists()).to.equal(true);
         expect(wrapper.find('.save-button input').attributes('disabled')).to.not.equal(undefined);
     });
+    it('should disable section fields while a save is in progress', async () => {
+        const wrapper = await mountFull(ApplicationSectionLayout, {
+            props: { ...defaultProps, isFormLoading: true },
+            slots: { default: '<input class="slot-input" />' },
+        });
+
+        expect(wrapper.find('.section-fields').attributes('disabled')).to.equal('');
+    });
     it('should emit submit and continue events', async () => {
         const onSubmit = sinon.spy();
         const onContinue = sinon.spy();

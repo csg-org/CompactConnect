@@ -139,6 +139,14 @@
         }
     }
 
+    .section-fields {
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
     .section-footer {
         width: 100%;
         margin-top: auto;
@@ -148,21 +156,37 @@
 
         .section-footer-content {
             display: flex;
-            flex-wrap: wrap;
+            flex-direction: column;
             gap: 1.2rem;
-            align-items: flex-end;
-        }
+            align-items: stretch;
 
-        .save-button {
-            margin: 0;
-
-            :deep(.input-submit) {
-                min-width: 8rem;
+            @media @tabletWidth {
+                flex-direction: row;
+                align-items: flex-end;
             }
         }
 
+        .save-button,
         .continue-button {
+            width: 100%;
             margin: 0;
+
+            @media @tabletWidth {
+                width: auto;
+            }
+        }
+
+        .save-button :deep(.input-submit),
+        .continue-button :deep(.input-button) {
+            width: 100%;
+
+            @media @tabletWidth {
+                width: auto;
+            }
+        }
+
+        .save-button :deep(.input-submit) {
+            min-width: 8rem;
         }
     }
 }

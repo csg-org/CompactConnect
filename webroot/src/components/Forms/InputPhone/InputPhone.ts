@@ -124,9 +124,8 @@ class InputPhone extends mixins(MixinInput) {
 
             if (isAllowedCountry) {
                 this.formData.country.value = parsed.country;
+                displayValue = parsed.formatNational();
             }
-
-            displayValue = parsed.formatNational();
         } catch (e) {
             // Continue
         }

@@ -6,7 +6,7 @@
 //
 
 import { Component, mixins, toNative } from 'vue-facing-decorator';
-import { reactive, computed } from 'vue';
+import { reactive, computed, nextTick } from 'vue';
 import MixinApplicationSection, { SelectOption } from '@pages/Applications/_mixins/applicationSection.mixin';
 import ApplicationSectionLayout from '@components/ApplicationSectionLayout/ApplicationSectionLayout.vue';
 import InputText from '@components/Forms/InputText/InputText.vue';
@@ -291,9 +291,26 @@ class PersonalInformation extends mixins(MixinApplicationSection) {
         this.refreshLanguageOptions();
     }
 
-    removeLanguage(language: string): void {
-        this.formData.languages.value = this.selectedLanguages.filter((selected) => selected !== language);
+    async removeLanguage(language: string): Promise<void> {
+        const currentLanguages = [...this.selectedLanguages];
+        const removedIndex = currentLanguages.indexOf(language);
+        const remainingLanguages = currentLanguages.filter((selected) => selected !== language);
+        let focusTarget: HTMLElement | null = null;
+
+        this.formData.languages.value = remainingLanguages;
         this.refreshLanguageOptions();
+        await nextTick();
+
+        if (remainingLanguages.length) {
+            const nextIndex = Math.min(Math.max(removedIndex, 0), remainingLanguages.length - 1);
+            const nextLanguage = remainingLanguages[nextIndex];
+
+            focusTarget = this.$el.querySelector(`#remove-language-${String(nextLanguage)}`);
+        } else {
+            focusTarget = this.$el.querySelector('#language-select');
+        }
+
+        focusTarget?.focus();
     }
 
     mockPopulate(): void {

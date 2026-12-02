@@ -20,6 +20,7 @@
         :submitFormInput="formData.submit"
         :saveLabel="saveLabel"
         :isSaveEnabled="isSaveEnabled"
+        :isFormLoading="isFormLoading"
         :isSaveSuccessful="isFormSuccessful"
         :isMockPopulateEnabled="isMockPopulateEnabled"
         @submit="handleSubmit"

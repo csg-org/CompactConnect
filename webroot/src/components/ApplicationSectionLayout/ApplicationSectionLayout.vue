@@ -45,13 +45,15 @@
             @submit.prevent="submit"
         >
             <div class="section-content section-body">
-                <div v-if="isMockPopulateEnabled" class="mock-actions">
-                    <MockPopulate :isEnabled="isMockPopulateEnabled" @selected="mockPopulate" />
-                    <button type="button" class="text-like clear-form" @click="clearForm">
-                        {{ $t('common.clear') }}
-                    </button>
-                </div>
-                <slot></slot>
+                <fieldset class="section-fields" :disabled="isFormLoading">
+                    <div v-if="isMockPopulateEnabled" class="mock-actions">
+                        <MockPopulate :isEnabled="isMockPopulateEnabled" @selected="mockPopulate" />
+                        <button type="button" class="text-like clear-form" @click="clearForm">
+                            {{ $t('common.clear') }}
+                        </button>
+                    </div>
+                    <slot></slot>
+                </fieldset>
             </div>
             <div class="section-footer">
                 <div class="section-content section-footer-content">

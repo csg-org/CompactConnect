@@ -16,6 +16,7 @@ import { dataApi as mockDataApi } from '@network/mocks/mock.data.api';
 import store from '@store/index';
 import { nextTick } from 'vue';
 import { flushPromises } from '@vue/test-utils';
+import moment from 'moment';
 
 use(chaiMatchPattern);
 
@@ -117,6 +118,18 @@ describe('Education page', async () => {
         expect(formData.accreditingYear.errorMessage).to.equal('Must be a 4 digit year');
         expect(formData.isCompleted.errorMessage).to.equal('Required field');
         expect(formData.isProgramEquivalent.isValid).to.equal(true);
+    });
+    it('should reject a conferred date after today and accept today', async () => {
+        const wrapper = await mountPage('1', mountShallow);
+        const { validation } = wrapper.vm.formData.conferredDate;
+        const today = moment().format('MM/DD/YYYY');
+        const tomorrow = moment().add(1, 'day').format('MM/DD/YYYY');
+
+        expect(validation.validate(today).error).to.equal(undefined);
+        expect(validation.validate('05/20/2012').error).to.equal(undefined);
+        expect(validation.validate(tomorrow).error.message).to.equal('Date must be on or before today');
+        expect(validation.validate('2012-05-20').error.message)
+            .to.equal('Date must be of required format MM/DD/YYYY');
     });
     it('should display the needs attention banner with reviewer notes', async () => {
         const wrapper = await mountPage('4');

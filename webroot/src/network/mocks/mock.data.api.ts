@@ -884,24 +884,24 @@ export class DataApi {
     // Update Authenticated Licensee User application
     public updateAuthenticatedLicenseeApplication(data: any = {}) {
         const { id: applicationId, ...sectionUpdates } = JSON.parse(JSON.stringify(data));
-        const serverApplication = getMockApplications().find((application) => application.id === applicationId);
-
-        if (!serverApplication) {
-            return wait(500).then(() => { throw new Error('failed application update'); });
-        }
-
-        const updatedApplication = JSON.parse(JSON.stringify(serverApplication));
-
-        Object.keys(sectionUpdates).forEach((sectionKey) => {
-            updatedApplication[sectionKey] = {
-                ...updatedApplication[sectionKey],
-                ...sectionUpdates[sectionKey],
-                applicantStatus: 'complete', // The server determines section completeness
-            };
-        });
-        fillMockAttestationText(updatedApplication);
 
         return wait(500).then(() => {
+            const serverApplication = getMockApplications().find((application) => application.id === applicationId);
+
+            if (!serverApplication) {
+                throw new Error('failed application update');
+            }
+
+            const updatedApplication = JSON.parse(JSON.stringify(serverApplication));
+
+            Object.keys(sectionUpdates).forEach((sectionKey) => {
+                updatedApplication[sectionKey] = {
+                    ...updatedApplication[sectionKey],
+                    ...sectionUpdates[sectionKey],
+                    applicantStatus: 'complete', // The server determines section completeness
+                };
+            });
+            fillMockAttestationText(updatedApplication);
             updatedApplications[applicationId] = updatedApplication;
 
             return ApplicationSerializer.fromServer(JSON.parse(JSON.stringify(updatedApplication)));

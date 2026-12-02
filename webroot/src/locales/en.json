@@ -476,6 +476,7 @@
         "maxNumber": "Must be less than or equal to {max}",
         "invalidDate": "Invalid date",
         "invalidDateWithFormat": "Date must be of required format {format}",
+        "futureDate": "Date must be on or before today",
         "invalidCuidFormat": "Must be in format SWC-9999-99..."
     },
     "serverErrors": {

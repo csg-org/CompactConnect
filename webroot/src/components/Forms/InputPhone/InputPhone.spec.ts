@@ -82,6 +82,21 @@ describe('InputPhone component', async () => {
             'Must be a valid phone number, including area code, for the selected country'
         );
     });
+    it('should keep a disallowed country number in international form', async () => {
+        const internationalNumber = '+442079460958';
+        const wrapper = await mountFull(InputPhone, {
+            props: { formInput: createFormInput(internationalNumber) },
+        });
+        const input = wrapper.find('#phone');
+
+        expect((input.element as HTMLInputElement).value).to.equal(internationalNumber);
+        expect(wrapper.vm.formData.country.value).to.equal('US');
+
+        await input.trigger('blur');
+
+        expect((input.element as HTMLInputElement).value).to.equal(internationalNumber);
+        expect(wrapper.vm.formData.country.value).to.equal('US');
+    });
     it('should allow an empty optional number', async () => {
         const formInput = createFormInput('', Joi.string().allow(''));
         const wrapper = await mountFull(InputPhone, { props: { formInput }});

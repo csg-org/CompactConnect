@@ -65,6 +65,7 @@ class MixinApplicationSection extends mixins(MixinForm) {
     fetchedApplication: Application | null = null;
     isFormReady = false;
     isPageActive = true;
+    saveApplicationId = '';
     formRenderKey = 0;
     watchedFormKeys: Array<string> = [];
 
@@ -356,7 +357,7 @@ class MixinApplicationSection extends mixins(MixinForm) {
 
         if (files.length) {
             uploadedFiles = await this.$store.dispatch('user/uploadApplicationDocumentsRequest', {
-                applicationId: this.applicationId,
+                applicationId: this.saveApplicationId || this.applicationId,
                 files,
             });
         }
@@ -495,18 +496,21 @@ class MixinApplicationSection extends mixins(MixinForm) {
         this.validateAll({ asTouched: true });
 
         if (this.isFormValid && this.isSaveEnabled) {
+            const { applicationId } = this;
+
+            this.saveApplicationId = applicationId;
             this.startFormLoading();
 
             try {
                 const sectionData = await this.prepSectionRequestData();
                 const application = await this.$store.dispatch('user/updateApplicationRequestLicensee', {
                     data: {
-                        id: this.applicationId,
+                        id: applicationId,
                         [this.sectionKey]: sectionData,
                     },
                 });
 
-                if (application && this.isPageActive) {
+                if (application && this.isPageActive && applicationId === this.applicationId) {
                     this.fetchedApplication = application;
                     this.initFormInputs();
                     this.formRenderKey += 1;
@@ -515,10 +519,13 @@ class MixinApplicationSection extends mixins(MixinForm) {
                     this.isFormSuccessful = true;
                 }
             } catch (err: any) {
-                this.setError(err?.message || this.$t('serverErrors.networkError'));
+                if (this.isPageActive && applicationId === this.applicationId) {
+                    this.setError(err?.message || this.$t('serverErrors.networkError'));
+                }
+            } finally {
+                this.saveApplicationId = '';
+                this.endFormLoading();
             }
-
-            this.endFormLoading();
         }
     }
 

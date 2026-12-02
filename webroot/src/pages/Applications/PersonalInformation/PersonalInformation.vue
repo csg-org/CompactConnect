@@ -19,6 +19,7 @@
         :submitFormInput="formData.submit"
         :saveLabel="saveLabel"
         :isSaveEnabled="isSaveEnabled"
+        :isFormLoading="isFormLoading"
         :isSaveSuccessful="isFormSuccessful"
         :isMockPopulateEnabled="isMockPopulateEnabled"
         @submit="handleSubmit"
@@ -62,6 +63,7 @@
                             >
                                 {{ language.name }}
                                 <button
+                                    :id="`remove-language-${language.value}`"
                                     type="button"
                                     class="text-like remove-language"
                                     :aria-label="$t('application.removeLanguage', { language: language.name })"

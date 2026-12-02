@@ -311,19 +311,23 @@ class ConductHistory extends mixins(MixinApplicationSection) {
 
     async prepSectionRequestData(): Promise<object> {
         const { formValues, isConvicted } = this;
+        const attestations = this.prepAttestations([...this.attestations]);
+        const convictionEntries = [...this.convictionEntries];
+        const convictions = (isConvicted)
+            ? convictionEntries.map((entry) => ({
+                charge: formValues[`convictionCharge${entry.id}`],
+                location: formValues[`convictionLocation${entry.id}`],
+                date: formValues[`convictionDate${entry.id}`],
+                type: formValues[`convictionType${entry.id}`],
+            }))
+            : [];
+        const notes = this.valueOrNull(formValues.notes);
         const documents = await this.prepFiles(this.existingDocuments, formValues.documents);
 
         return {
-            attestations: this.prepAttestations(this.attestations),
-            convictions: (isConvicted)
-                ? this.convictionEntries.map((entry) => ({
-                    charge: formValues[`convictionCharge${entry.id}`],
-                    location: formValues[`convictionLocation${entry.id}`],
-                    date: formValues[`convictionDate${entry.id}`],
-                    type: formValues[`convictionType${entry.id}`],
-                }))
-                : [],
-            notes: this.valueOrNull(formValues.notes),
+            attestations,
+            convictions,
+            notes,
             documents,
         };
     }

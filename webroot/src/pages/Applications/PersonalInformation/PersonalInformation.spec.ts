@@ -118,6 +118,32 @@ describe('PersonalInformation page', async () => {
         expect(component.formData.languages.value).to.matchPattern(['de']);
         expect(component.formData.languageSelect.valueOptions.some((option) => option.value === 'fr')).to.equal(true);
     });
+    it('should focus the next language remove button', async () => {
+        const wrapper = await mountPage('1');
+        const component = wrapper.vm;
+        const focusSpy = sinon.spy(HTMLElement.prototype, 'focus');
+
+        component.formData.languageSelect.value = 'fr';
+        component.addLanguage();
+        component.formData.languageSelect.value = 'de';
+        component.addLanguage();
+        await nextTick();
+        await wrapper.findAll('.remove-language')[0].trigger('click');
+
+        expect(focusSpy.lastCall.thisValue).to.equal(wrapper.find('.remove-language').element);
+    });
+    it('should focus the language select when the last language is removed', async () => {
+        const wrapper = await mountPage('1');
+        const component = wrapper.vm;
+        const focusSpy = sinon.spy(HTMLElement.prototype, 'focus');
+
+        component.formData.languageSelect.value = 'fr';
+        component.addLanguage();
+        await nextTick();
+        await wrapper.find('.remove-language').trigger('click');
+
+        expect(focusSpy.lastCall.thisValue).to.equal(wrapper.find('#language-select').element);
+    });
     it('should validate required, max length, and format rules', async () => {
         const wrapper = await mountPage('1', mountShallow);
         const component = wrapper.vm;

@@ -41,6 +41,7 @@ class ApplicationSectionLayout extends Vue {
     @Prop({ default: '' }) saveLabel?: string;
     @Prop({ default: true }) isSaveEnabled?: boolean;
     @Prop({ default: false }) isSaveSuccessful?: boolean;
+    @Prop({ default: false }) isFormLoading?: boolean;
     @Prop({ default: false }) isMockPopulateEnabled?: boolean;
 
     //
