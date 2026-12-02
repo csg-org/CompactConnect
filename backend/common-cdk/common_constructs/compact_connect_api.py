@@ -280,15 +280,26 @@ class CompactConnectApi(RestApi):
 
     def serialize_api_gateway_scaffolding(self) -> None:
         """
-        Chain CloudFormation DependsOn across API Gateway models, resources, and methods so
-        CreateModel / CreateResource / CreateMethod calls run sequentially.
+        Force sequential creation of API Gateway Models, Resources, and Methods during a
+        CloudFormation deploy.
 
-        Parallel creates commonly hit API Gateway account rate limits (429) on first deploy of a
-        large RestApi. Call this after all routes and models have been added.
+        By default, CloudFormation creates all resources of an API in parallel. API Gateway
+        enforces hard, non-raiseable account-level rate limits on its control-plane API
+        (e.g. 5 CreateResource calls/sec). On a clean first deploy of a large RestApi with
+        many models/resources/methods, that flood of parallel calls reliably triggers 429
+        "Too Many Requests" errors and rolls the stack back.
 
-        Dependencies are added on the underlying Cfn resources (default_child), not via
-        construct-level node.add_dependency. Method construct deps would also pull in
-        Lambda::Permission children and cycle with Deployment / Stage.
+        This method chains a CloudFormation DependsOn from each Model → the previous Model,
+        each Resource → the previous Resource, and each Method → the previous Method. That
+        turns all three create waves into sequential queues, keeping the call rate safely
+        under the API Gateway limits.
+
+        Note: dependencies are added on the underlying CfnResource (default_child) rather
+        than via construct-level node.add_dependency. Using construct-level deps on Method
+        nodes would also pull in Lambda::Permission children, creating a cycle with the
+        RestApi's Deployment / Stage resources.
+
+        Call this after all routes and models have been added to the API.
         """
         self._serialize_cfn_constructs([child for child in self.node.find_all() if isinstance(child, Model)])
         self._serialize_cfn_constructs([child for child in self.node.find_all() if isinstance(child, Resource)])

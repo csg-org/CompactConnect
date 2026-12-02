@@ -296,11 +296,18 @@ class LicenseOpenSearchDocumentSchema(LicenseGeneralResponseSchema):
     """
 
     class Meta:
-        # Restate this because a child Meta does not inherit ForgivingSchema's unknown handling.
+        # Marshmallow does not merge nested Meta classes across the inheritance chain — a child
+        # Meta completely shadows the parent's Meta. Without restating unknown = EXCLUDE here,
+        # ForgivingSchema.Meta.unknown would be ignored and unknown fields would cause errors
+        # instead of being silently dropped.
         unknown = EXCLUDE
-        # These license fields are returned by the API but must not be indexed. Leaving them on the
-        # document would let OpenSearch dynamic mapping make them searchable, and existing indices
-        # only receive their mapping when they are created.
+        # These fields are inherited from LicenseGeneralResponseSchema and are therefore *known*
+        # to this schema — unknown = EXCLUDE above only drops fields that aren't declared at all.
+        # Excluding them here prevents them from being written into the OpenSearch document, where
+        # OpenSearch's dynamic mapping would make them searchable. We intentionally do not want
+        # these fields to be searchable, and index mappings are only created once (at index
+        # creation time), so removing a field from the mapping later would require a full
+        # re-index.
         exclude = ('country', 'altFamilyName', 'militaryStatus')
 
     dateOfBirth = Raw(required=False, allow_none=False)

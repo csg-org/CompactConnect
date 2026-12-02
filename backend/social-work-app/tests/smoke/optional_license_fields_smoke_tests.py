@@ -4,7 +4,7 @@
 Smoke test for optional, non-searchable license upload fields (country, altFamilyName, militaryStatus).
 
 Does NOT require security_profile: VULNERABLE. It creates a Cognito state app client via
-app_clients/bin/create_app_client.py, uploads a license through the state API (client credentials),
+smoke_common.create_test_app_client, uploads a license through the state API (client credentials),
 then asserts the optional fields on the DynamoDB license record.
 
 Run from social-work-app:
@@ -19,7 +19,6 @@ from __future__ import annotations
 import sys
 import time
 from datetime import UTC, datetime
-from pathlib import Path
 from urllib.parse import quote
 
 import requests
@@ -28,16 +27,12 @@ from config import config, logger
 from smoke_common import (
     SmokeTestFailureException,
     cleanup_test_provider_records,
+    create_test_app_client,
     delete_test_app_client,
     get_client_auth_headers,
     get_provider_user_dynamodb_table,
     load_smoke_test_env,
 )
-
-# Import the shared state-auth app-client creator (same script used for real state clients).
-_APP_CLIENTS_BIN = Path(__file__).resolve().parents[2] / 'app_clients' / 'bin'
-sys.path.insert(0, str(_APP_CLIENTS_BIN))
-from create_app_client import create_app_client  # noqa: E402
 
 COMPACT = 'socw'
 JURISDICTION = 'az'
@@ -66,43 +61,6 @@ def _assert_optional_upload_fields(license_record: dict, *, owner: str) -> None:
                 f'Expected {field_name}={expected_value!r} on {owner}, found {actual_value!r}'
             )
     logger.info(f'Verified optional upload fields on {owner}: {expected}')
-
-
-def _create_state_app_client_via_script(*, client_name: str, compact: str, jurisdiction: str) -> dict:
-    """
-    Create a state Cognito app client using create_app_client from app_clients/bin/create_app_client.py.
-
-    Grants the same scopes smoke upload helpers request for client-credentials tokens:
-    {compact}/readGeneral and {jurisdiction}/{compact}.write.
-    """
-    logger.info(
-        f'Creating state app client via create_app_client.py: name={client_name}, '
-        f'compact={compact}, jurisdiction={jurisdiction}'
-    )
-    try:
-        response = create_app_client(
-            config.cognito_state_auth_user_pool_id,
-            {
-                'clientName': client_name,
-                'scopes': [
-                    f'{compact}/readGeneral',
-                    f'{jurisdiction}/{compact}.write',
-                ],
-            },
-        )
-    except SystemExit as e:
-        raise SmokeTestFailureException(
-            f'create_app_client.py exited while creating app client {client_name!r}'
-        ) from e
-
-    user_pool_client = response.get('UserPoolClient', {})
-    client_id = user_pool_client.get('ClientId')
-    client_secret = user_pool_client.get('ClientSecret')
-    if not client_id or not client_secret:
-        raise SmokeTestFailureException('create_app_client.py response missing ClientId or ClientSecret')
-
-    logger.info(f'Successfully created state app client with ID: {client_id}')
-    return {'client_id': client_id, 'client_secret': client_secret}
 
 
 def _build_license_post_body(*, given_name: str, family_name: str, ssn: str, license_number: str) -> list[dict]:
@@ -221,11 +179,7 @@ if __name__ == '__main__':
     client_id = None
     provider_id = None
     try:
-        credentials = _create_state_app_client_via_script(
-            client_name=TEST_APP_CLIENT_NAME,
-            compact=COMPACT,
-            jurisdiction=JURISDICTION,
-        )
+        credentials = create_test_app_client(TEST_APP_CLIENT_NAME, COMPACT, JURISDICTION)
         client_id = credentials['client_id']
         client_secret = credentials['client_secret']
 
