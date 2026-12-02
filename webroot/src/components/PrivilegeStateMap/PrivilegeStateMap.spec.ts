@@ -73,6 +73,9 @@ describe('PrivilegeStateMap component', async () => {
         expect(wrapper.find('[data-abbrev="oh"]').classes()).to.include('no-privilege');
         expect(wrapper.find('[data-abbrev="co"]').classes()).to.include('no-privilege');
         expect(wrapper.find('[data-abbrev="tx"]').classes()).to.include('no-privilege');
+        expect(wrapper.text()).to.include('This map shows where a practitioner is authorized to practice under the compact.');
+        expect(wrapper.text()).to.include('Compact practice');
+        expect(wrapper.text()).to.include('No compact practice');
     });
     it('should use the next social work license type when the senior type is inactive', async () => {
         await store.dispatch('setAppMode', AppModes.SOCIAL_WORK);

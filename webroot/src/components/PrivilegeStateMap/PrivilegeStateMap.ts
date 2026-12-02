@@ -303,6 +303,20 @@ class PrivilegeStateMap extends Vue {
         return displayed;
     }
 
+    get seniorSocialWorkLicenseType(): LicenseType | undefined {
+        const privileges = this.privileges || [];
+        const active = privileges.filter((privilege) => privilege?.status === LicenseStatus.ACTIVE);
+        let seniorType: LicenseType | undefined;
+
+        if (this.$isAppModeSocialWork) {
+            seniorType = SOCIAL_WORK_LICENSE_SENIORITY.find((licenseType) => (
+                active.some((privilege) => (privilege.licenseType as LicenseType | null) === licenseType)
+            ));
+        }
+
+        return seniorType;
+    }
+
     get privilegeAbbrevs(): Set<string> {
         const abbrevs = this.displayedPrivileges
             .map((privilege) => (privilege?.issueState?.abbrev || '').toLowerCase())
@@ -333,15 +347,13 @@ class PrivilegeStateMap extends Vue {
     }
 
     seniorActiveSocialWorkPrivileges(privileges: Array<License>): Array<License> {
-        const active = privileges.filter((privilege) => privilege?.status === LicenseStatus.ACTIVE);
-        const seniorType = SOCIAL_WORK_LICENSE_SENIORITY.find((licenseType) => (
-            active.some((privilege) => (privilege.licenseType as LicenseType | null) === licenseType)
-        ));
+        const seniorType = this.seniorSocialWorkLicenseType;
         let seniorPrivileges: Array<License> = [];
 
         if (seniorType) {
-            seniorPrivileges = active.filter((privilege) => (
-                (privilege.licenseType as LicenseType | null) === seniorType
+            seniorPrivileges = privileges.filter((privilege) => (
+                privilege?.status === LicenseStatus.ACTIVE
+                && (privilege.licenseType as LicenseType | null) === seniorType
             ));
         }
 
