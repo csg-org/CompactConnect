@@ -4,7 +4,7 @@ import json
 from functools import cached_property
 
 import jsii
-from aws_cdk import Aspects, CfnOutput, Duration, IAspect
+from aws_cdk import Aspects, CfnOutput, CfnResource, Duration, IAspect
 from aws_cdk.aws_apigateway import (
     AccessLogFormat,
     Cors,
@@ -15,6 +15,8 @@ from aws_cdk.aws_apigateway import (
     LogGroupLogDestination,
     Method,
     MethodLoggingLevel,
+    Model,
+    Resource,
     ResponseType,
     RestApi,
     SecurityPolicy,
@@ -275,6 +277,44 @@ class CompactConnectApi(RestApi):
                 properties={'message': JsonSchema(type=JsonSchemaType.STRING)},
             ),
         )
+
+    def serialize_api_gateway_scaffolding(self) -> None:
+        """
+        Force sequential creation of API Gateway Models, Resources, and Methods during a
+        CloudFormation deploy.
+
+        By default, CloudFormation creates all resources of an API in parallel. API Gateway
+        enforces hard, non-raiseable account-level rate limits on its control-plane API
+        (e.g. 5 CreateResource calls/sec). On a clean first deploy of a large RestApi with
+        many models/resources/methods, that flood of parallel calls reliably triggers 429
+        "Too Many Requests" errors and rolls the stack back.
+
+        This method chains a CloudFormation DependsOn from each Model → the previous Model,
+        each Resource → the previous Resource, and each Method → the previous Method. That
+        turns all three create waves into sequential queues, keeping the call rate safely
+        under the API Gateway limits.
+
+        Note: dependencies are added on the underlying CfnResource (default_child) rather
+        than via construct-level node.add_dependency. Using construct-level deps on Method
+        nodes would also pull in Lambda::Permission children, creating a cycle with the
+        RestApi's Deployment / Stage resources.
+
+        Call this after all routes and models have been added to the API.
+        """
+        self._serialize_cfn_constructs([child for child in self.node.find_all() if isinstance(child, Model)])
+        self._serialize_cfn_constructs([child for child in self.node.find_all() if isinstance(child, Resource)])
+        self._serialize_cfn_constructs([child for child in self.node.find_all() if isinstance(child, Method)])
+
+    @staticmethod
+    def _serialize_cfn_constructs(constructs: list[Construct]) -> None:
+        previous: CfnResource | None = None
+        for construct in constructs:
+            cfn = construct.node.default_child
+            if not isinstance(cfn, CfnResource):
+                continue
+            if previous is not None:
+                cfn.add_dependency(previous)
+            previous = cfn
 
     def _add_domain_name(self, api_domain_name: str, hosted_zone: IHostedZone):
         self.record = ARecord(
