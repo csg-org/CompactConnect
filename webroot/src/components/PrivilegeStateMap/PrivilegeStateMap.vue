@@ -10,6 +10,10 @@
         <p class="legend-description">{{ $t('licensing.privilegeMapDescription') }}</p>
         <ul class="legend">
             <li class="legend-item">
+                <span class="swatch is-home"></span>
+                <span>{{ $t('licensing.privilegeMapHomeJurisdiction') }}</span>
+            </li>
+            <li class="legend-item">
                 <span class="swatch has-privilege"></span>
                 <span>{{ $t('licensing.privilegeMapCompactPractice') }}</span>
             </li>

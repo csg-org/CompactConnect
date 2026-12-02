@@ -150,6 +150,10 @@ export default class PublicLicensingDetail extends Vue {
         return this.licensee?.homeJurisdiction?.name() || '';
     }
 
+    get homeJurisdictionAbbrev(): string {
+        return this.licensee?.homeJurisdiction?.abbrev || '';
+    }
+
     get licenseeHistory(): Array<LicenseHistoryItem> {
         return (this.licensee?.history() || []).slice().sort(this.sortHistory);
     }

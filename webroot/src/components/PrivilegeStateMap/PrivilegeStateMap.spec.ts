@@ -8,12 +8,25 @@
 import { expect } from 'chai';
 import { mountShallow } from '@tests/helpers/setup';
 import PrivilegeStateMap from '@components/PrivilegeStateMap/PrivilegeStateMap.vue';
-import { License } from '@models/License/License.model';
+import { License, LicenseStatus, LicenseType } from '@models/License/License.model';
 import { State } from '@models/State/State.model';
+import { AppModes } from '@/app.config';
+import store from '@store/index';
 
 const privilegeIn = (abbrev: string): License => new License({
     isPrivilege: true,
     issueState: new State({ abbrev }),
+});
+
+const socialWorkPrivilege = (
+    abbrev: string,
+    licenseType: LicenseType,
+    status: LicenseStatus
+): License => new License({
+    isPrivilege: true,
+    issueState: new State({ abbrev }),
+    licenseType,
+    status,
 });
 
 describe('PrivilegeStateMap component', async () => {
@@ -42,6 +55,65 @@ describe('PrivilegeStateMap component', async () => {
         expect(wrapper.find('[data-abbrev="ne"]').classes()).to.include('has-privilege');
         expect(wrapper.find('[data-abbrev="pr"]').classes()).to.include('has-privilege');
         expect(wrapper.find('[data-abbrev="ca"]').classes()).to.include('no-privilege');
+    });
+    it('should color only active privileges of the most senior social work license type', async () => {
+        await store.dispatch('setAppMode', AppModes.SOCIAL_WORK);
+        const wrapper = await mountShallow(PrivilegeStateMap, {
+            props: {
+                privileges: [
+                    socialWorkPrivilege('ne', LicenseType.LICENSED_CLINICAL_SOCIAL_WORKER, LicenseStatus.ACTIVE),
+                    socialWorkPrivilege('oh', LicenseType.LICENSED_CLINICAL_SOCIAL_WORKER, LicenseStatus.INACTIVE),
+                    socialWorkPrivilege('co', LicenseType.LICENSED_MASTERS_SOCIAL_WORKER, LicenseStatus.ACTIVE),
+                    socialWorkPrivilege('tx', LicenseType.LICENSED_BACHELORS_SOCIAL_WORKER, LicenseStatus.ACTIVE),
+                ],
+            },
+        });
+
+        expect(wrapper.find('[data-abbrev="ne"]').classes()).to.include('has-privilege');
+        expect(wrapper.find('[data-abbrev="oh"]').classes()).to.include('no-privilege');
+        expect(wrapper.find('[data-abbrev="co"]').classes()).to.include('no-privilege');
+        expect(wrapper.find('[data-abbrev="tx"]').classes()).to.include('no-privilege');
+    });
+    it('should use the next social work license type when the senior type is inactive', async () => {
+        await store.dispatch('setAppMode', AppModes.SOCIAL_WORK);
+        const wrapper = await mountShallow(PrivilegeStateMap, {
+            props: {
+                privileges: [
+                    socialWorkPrivilege('oh', LicenseType.LICENSED_CLINICAL_SOCIAL_WORKER, LicenseStatus.INACTIVE),
+                    socialWorkPrivilege('co', LicenseType.LICENSED_MASTERS_SOCIAL_WORKER, LicenseStatus.ACTIVE),
+                ],
+            },
+        });
+
+        expect(wrapper.find('[data-abbrev="co"]').classes()).to.include('has-privilege');
+        expect(wrapper.find('[data-abbrev="oh"]').classes()).to.include('no-privilege');
+    });
+    it('should color the home jurisdiction instead of a privilege there', async () => {
+        const wrapper = await mountShallow(PrivilegeStateMap, {
+            props: {
+                privileges: [privilegeIn('co'), privilegeIn('ri')],
+                homeJurisdiction: 'CO',
+            },
+        });
+        const label = (name: string) => wrapper.findAll('text').find((node) => node.text() === name);
+
+        expect(wrapper.find('[data-abbrev="co"]').classes()).to.include('is-home');
+        expect(wrapper.find('[data-abbrev="co"]').classes()).to.not.include('has-privilege');
+        expect(wrapper.find('[data-abbrev="ri"]').classes()).to.include('has-privilege');
+        expect(label('CO')?.classes()).to.include('on-home');
+        expect(label('RI')?.classes()).to.include('callout');
+    });
+    it('should color a home jurisdiction callout badge', async () => {
+        const wrapper = await mountShallow(PrivilegeStateMap, {
+            props: {
+                homeJurisdiction: 'vt',
+            },
+        });
+        const label = wrapper.findAll('text').find((node) => node.text() === 'VT');
+
+        expect(wrapper.find('[data-abbrev="vt"]').classes()).to.include('is-home');
+        expect(wrapper.find('.callout-badge.is-home').exists()).to.equal(true);
+        expect(label?.classes()).to.include('callout-home');
     });
     it('should show abbreviations, with leader lines for the small northeastern states', async () => {
         const wrapper = await mountShallow(PrivilegeStateMap);
@@ -77,10 +149,11 @@ describe('PrivilegeStateMap component', async () => {
         expect(wrapper.findAll('.callout-badge.has-privilege')).to.have.lengthOf(3);
         expect(wrapper.findAll('.callout-badge.no-privilege').length).to.be.greaterThan(0);
     });
-    it('should explain the two colors in a legend', async () => {
+    it('should explain the colors in a legend', async () => {
         const wrapper = await mountShallow(PrivilegeStateMap);
         const legend = wrapper.text();
 
+        expect(legend).to.include('Home state');
         expect(legend).to.include('Compact practice');
         expect(legend).to.include('No compact practice');
         expect(legend).to.include('This map shows where a practitioner is authorized to practice under the compact.');

@@ -84,6 +84,7 @@
                 <PrivilegeStateMap
                     v-if="!isPrivsCollapsed && !isPrivilegeListView"
                     :privileges="licenseePrivileges"
+                    :homeJurisdiction="homeJurisdictionAbbrev"
                 />
                 <div v-if="!isPrivsCollapsed && isPrivilegeListView" class="privilege-list-container">
                     <PracticeStates

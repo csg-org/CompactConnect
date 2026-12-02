@@ -36,6 +36,11 @@
             fill: @primaryColor;
         }
 
+        &.is-home {
+            fill: @secondaryColor;
+            stroke: @darkOrange;
+        }
+
         &.no-privilege {
             fill: @veryLightGrey;
             stroke: @darkGrey;
@@ -51,6 +56,12 @@
     .callout-badge {
         &.has-privilege {
             fill: @primaryColor;
+        }
+
+        &.is-home {
+            fill: @secondaryColor;
+            stroke: @darkOrange;
+            stroke-width: 1.25;
         }
 
         &.no-privilege {
@@ -75,6 +86,8 @@
             stroke-width: 0;
         }
 
+        &.on-home,
+        &.callout-home,
         &.callout-inactive {
             fill: @darkBlue;
             stroke-width: 0;
@@ -114,6 +127,11 @@
         &.has-privilege {
             border-color: @primaryColor;
             background-color: @primaryColor;
+        }
+
+        &.is-home {
+            border-color: @darkOrange;
+            background-color: @secondaryColor;
         }
 
         &.no-privilege {

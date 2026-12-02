@@ -650,6 +650,7 @@
         "providerNoPracticeStates": "No states available to practice",
         "obtainPrivileges": "Obtain Privileges",
         "privileges": "Privileges",
+        "privilegeMapHomeJurisdiction": "Home state",
         "privilegeMapCompactPractice": "Compact practice",
         "privilegeMapNoCompactPractice": "No compact practice",
         "privilegeMapDescription": "This map shows where a practitioner is authorized to practice under the compact.",

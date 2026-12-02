@@ -14,7 +14,7 @@ import {
 import { geoIdentity, geoMercator, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
 import atlasJson from 'us-atlas/states-albers-10m.json';
-import { License } from '@models/License/License.model';
+import { License, LicenseStatus, LicenseType } from '@models/License/License.model';
 import { State } from '@models/State/State.model';
 import territoriesJson from './territories.json';
 
@@ -95,6 +95,11 @@ const TERRITORY_BOX_HEIGHT = 58;
 const TERRITORY_BADGE_GAP = 6;
 const TERRITORY_SLOT_GAP = 22;
 const MAP_VIEW_BOX = '-80 -8 1420 730';
+const SOCIAL_WORK_LICENSE_SENIORITY = [
+    LicenseType.LICENSED_CLINICAL_SOCIAL_WORKER,
+    LicenseType.LICENSED_MASTERS_SOCIAL_WORKER,
+    LicenseType.LICENSED_BACHELORS_SOCIAL_WORKER,
+];
 
 interface MapFeature {
     id?: string | number;
@@ -266,6 +271,7 @@ const mapShapes: Array<MapShape> = buildStateShapes().concat(buildTerritoryShape
 })
 class PrivilegeStateMap extends Vue {
     @Prop({ default: () => [] }) privileges!: Array<License>;
+    @Prop({ default: '' }) homeJurisdiction!: string;
 
     //
     // Computed
@@ -286,12 +292,27 @@ class PrivilegeStateMap extends Vue {
         return this.leaderShapes.filter((shape) => CALLOUT_ABBREVS.includes(shape.abbrev));
     }
 
+    get displayedPrivileges(): Array<License> {
+        const privileges = this.privileges || [];
+        let displayed = privileges;
+
+        if (this.$isAppModeSocialWork) {
+            displayed = this.seniorActiveSocialWorkPrivileges(privileges);
+        }
+
+        return displayed;
+    }
+
     get privilegeAbbrevs(): Set<string> {
-        const abbrevs = (this.privileges || [])
+        const abbrevs = this.displayedPrivileges
             .map((privilege) => (privilege?.issueState?.abbrev || '').toLowerCase())
             .filter((abbrev) => abbrev !== '');
 
         return new Set(abbrevs);
+    }
+
+    get homeAbbrev(): string {
+        return (this.homeJurisdiction || '').toLowerCase();
     }
 
     //
@@ -311,11 +332,36 @@ class PrivilegeStateMap extends Vue {
         return label;
     }
 
+    seniorActiveSocialWorkPrivileges(privileges: Array<License>): Array<License> {
+        const active = privileges.filter((privilege) => privilege?.status === LicenseStatus.ACTIVE);
+        const seniorType = SOCIAL_WORK_LICENSE_SENIORITY.find((licenseType) => (
+            active.some((privilege) => (privilege.licenseType as LicenseType | null) === licenseType)
+        ));
+        let seniorPrivileges: Array<License> = [];
+
+        if (seniorType) {
+            seniorPrivileges = active.filter((privilege) => (
+                (privilege.licenseType as LicenseType | null) === seniorType
+            ));
+        }
+
+        return seniorPrivileges;
+    }
+
+    isHomeJurisdiction(abbrev: string): boolean {
+        const isHome = this.homeAbbrev !== '' && this.homeAbbrev === abbrev;
+
+        return isHome;
+    }
+
     fillClass(abbrev: string): string {
+        const isHome = this.isHomeJurisdiction(abbrev);
         const hasPrivilege = this.privilegeAbbrevs.has(abbrev);
         let className = 'state no-privilege';
 
-        if (hasPrivilege) {
+        if (isHome) {
+            className = 'state is-home';
+        } else if (hasPrivilege) {
             className = 'state has-privilege';
         }
 
@@ -323,23 +369,31 @@ class PrivilegeStateMap extends Vue {
     }
 
     badgeClass(abbrev: string): string {
+        const isHome = this.isHomeJurisdiction(abbrev);
         const hasPrivilege = this.privilegeAbbrevs.has(abbrev);
         let className = 'callout-badge no-privilege';
 
-        if (hasPrivilege) {
+        if (isHome) {
+            className = 'callout-badge is-home';
+        } else if (hasPrivilege) {
             className = 'callout-badge has-privilege';
         }
 
         return className;
     }
 
-    // Privilege fills and privilege callout badges use a light abbreviation. Other labels stay dark.
+    // Privilege fills use a light abbreviation. Home and other labels stay dark.
     labelClass(shape: MapShape): string {
+        const isHome = this.isHomeJurisdiction(shape.abbrev);
         const hasPrivilege = this.privilegeAbbrevs.has(shape.abbrev);
         const onPrivilegeFill = !shape.hasLeader && shape.textAnchor === 'middle' && hasPrivilege;
         let className = 'label';
 
-        if (shape.hasLeader && hasPrivilege) {
+        if (shape.hasLeader && isHome) {
+            className = 'label callout-home';
+        } else if (isHome) {
+            className = 'label on-home';
+        } else if (shape.hasLeader && hasPrivilege) {
             className = 'label callout';
         } else if (shape.hasLeader) {
             className = 'label callout-inactive';
