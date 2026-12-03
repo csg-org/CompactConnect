@@ -37,7 +37,7 @@ describe('PracticeStates component', async () => {
         const privilegesOnly = await mountShallow(PracticeStates, {
             props: {
                 licensee,
-                privilegesOnly: true,
+                isPrivilegesOnly: true,
             },
         });
         const rows = (wrapper: { findAll: (selector: string) => unknown[] }) => (

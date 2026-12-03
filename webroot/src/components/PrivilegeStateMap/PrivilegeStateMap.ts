@@ -271,6 +271,7 @@ const mapShapes: Array<MapShape> = buildStateShapes().concat(buildTerritoryShape
 })
 class PrivilegeStateMap extends Vue {
     @Prop({ default: () => [] }) privileges!: Array<License>;
+    @Prop({ default: () => [] }) licenses!: Array<License>;
     @Prop({ default: '' }) homeJurisdiction!: string;
 
     //
@@ -293,14 +294,19 @@ class PrivilegeStateMap extends Vue {
     }
 
     get displayedPrivileges(): Array<License> {
-        const privileges = this.privileges || [];
-        let displayed = privileges;
+        const activePrivileges = (this.privileges || []).filter((privilege) => (
+            privilege?.status === LicenseStatus.ACTIVE
+        ));
+        const activeLicenses = (this.licenses || []).filter((license) => (
+            license?.status === LicenseStatus.ACTIVE
+        ));
+        let displayed = activePrivileges;
 
         if (this.$isAppModeSocialWork) {
-            displayed = this.seniorActiveSocialWorkPrivileges(privileges);
+            displayed = this.seniorActiveSocialWorkPrivileges(activePrivileges);
         }
 
-        return displayed;
+        return displayed.concat(activeLicenses);
     }
 
     get seniorSocialWorkLicenseType(): LicenseType | undefined {

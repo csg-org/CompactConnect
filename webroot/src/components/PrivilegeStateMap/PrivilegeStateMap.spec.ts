@@ -13,9 +13,16 @@ import { State } from '@models/State/State.model';
 import { AppModes } from '@/app.config';
 import store from '@store/index';
 
-const privilegeIn = (abbrev: string): License => new License({
+const privilegeIn = (abbrev: string, status: LicenseStatus = LicenseStatus.ACTIVE): License => new License({
     isPrivilege: true,
     issueState: new State({ abbrev }),
+    status,
+});
+
+const licenseIn = (abbrev: string, status: LicenseStatus = LicenseStatus.ACTIVE): License => new License({
+    isPrivilege: false,
+    issueState: new State({ abbrev }),
+    status,
 });
 
 const socialWorkPrivilege = (
@@ -56,6 +63,35 @@ describe('PrivilegeStateMap component', async () => {
         expect(wrapper.find('[data-abbrev="pr"]').classes()).to.include('has-privilege');
         expect(wrapper.find('[data-abbrev="ca"]').classes()).to.include('no-privilege');
     });
+    it('should not color a state that only has inactive privileges', async () => {
+        const wrapper = await mountShallow(PrivilegeStateMap, {
+            props: {
+                privileges: [
+                    privilegeIn('oh', LicenseStatus.INACTIVE),
+                    privilegeIn('oh', LicenseStatus.INACTIVE),
+                    privilegeIn('ne'),
+                ],
+            },
+        });
+
+        expect(wrapper.find('[data-abbrev="oh"]').classes()).to.include('no-privilege');
+        expect(wrapper.find('[data-abbrev="oh"]').classes()).to.not.include('has-privilege');
+        expect(wrapper.find('[data-abbrev="ne"]').classes()).to.include('has-privilege');
+    });
+    it('should color active license states and leave inactive licenses unmarked', async () => {
+        const wrapper = await mountShallow(PrivilegeStateMap, {
+            props: {
+                privileges: [privilegeIn('ne')],
+                licenses: [licenseIn('ca'), licenseIn('tx', LicenseStatus.INACTIVE)],
+                homeJurisdiction: 'CO',
+            },
+        });
+
+        expect(wrapper.find('[data-abbrev="ca"]').classes()).to.include('has-privilege');
+        expect(wrapper.find('[data-abbrev="tx"]').classes()).to.include('no-privilege');
+        expect(wrapper.find('[data-abbrev="ne"]').classes()).to.include('has-privilege');
+        expect(wrapper.find('[data-abbrev="co"]').classes()).to.include('is-home');
+    });
     it('should color only active privileges of the most senior social work license type', async () => {
         await store.dispatch('setAppMode', AppModes.SOCIAL_WORK);
         const wrapper = await mountShallow(PrivilegeStateMap, {
@@ -66,6 +102,9 @@ describe('PrivilegeStateMap component', async () => {
                     socialWorkPrivilege('co', LicenseType.LICENSED_MASTERS_SOCIAL_WORKER, LicenseStatus.ACTIVE),
                     socialWorkPrivilege('tx', LicenseType.LICENSED_BACHELORS_SOCIAL_WORKER, LicenseStatus.ACTIVE),
                 ],
+                licenses: [
+                    licenseIn('ca'),
+                ],
             },
         });
 
@@ -73,6 +112,7 @@ describe('PrivilegeStateMap component', async () => {
         expect(wrapper.find('[data-abbrev="oh"]').classes()).to.include('no-privilege');
         expect(wrapper.find('[data-abbrev="co"]').classes()).to.include('no-privilege');
         expect(wrapper.find('[data-abbrev="tx"]').classes()).to.include('no-privilege');
+        expect(wrapper.find('[data-abbrev="ca"]').classes()).to.include('has-privilege');
         expect(wrapper.text()).to.include('This map shows where a practitioner is authorized to practice under the compact.');
         expect(wrapper.text()).to.include('Compact practice');
         expect(wrapper.text()).to.include('No compact practice');

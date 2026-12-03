@@ -24,7 +24,7 @@ import { License, LicenseStatus } from '@models/License/License.model';
 class PracticeStates extends Vue {
     @Prop({ required: true }) licensee!: Licensee;
     @Prop({ default: false }) isPublicSearch!: boolean;
-    @Prop({ default: false }) privilegesOnly!: boolean;
+    @Prop({ default: false }) isPrivilegesOnly!: boolean;
 
     //
     // Computed
@@ -42,7 +42,7 @@ class PracticeStates extends Vue {
     }
 
     get displayedCredentials(): Array<License> {
-        const source = (this.privilegesOnly) ? this.licenseePrivileges : this.licenseeAllCredentials;
+        const source = (this.isPrivilegesOnly) ? this.licenseePrivileges : this.licenseeAllCredentials;
         const credentials = source.concat().sort(this.sortByIssueState);
 
         return credentials;

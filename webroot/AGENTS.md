@@ -30,6 +30,7 @@
 - Always add a blank line after the last variable declaration in a block of variable declarations, even if there is only one variable.
 - Always add a line break before return statements.
 - Never use early returns.
+- Boolean properties, props, and computed values start with `is` or `has`, as in `isPublicSearch` and `isPrivilegesOnly`.
 
 ### Code Style: TypeScript
 - Follow existing typing conventions in code modules of similar types (components, models, network, pages, store, etc.).

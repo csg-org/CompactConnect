@@ -105,10 +105,14 @@
             <PrivilegeStateMap
                 v-if="!isPrivsCollapsed && !isPrivilegeListView"
                 :privileges="licenseePrivileges"
+                :licenses="($isAppModePsyPact || $isAppModeSocialWork) ? licenseeLicenses : []"
                 :homeJurisdiction="(homeJurisdiction && homeJurisdiction.abbrev) || ''"
             />
             <div v-if="!isPrivsCollapsed && isPrivilegeListView" class="privilege-list-container">
-                <PracticeStates :licensee="licensee" />
+                <PracticeStates
+                    :licensee="licensee"
+                    :isPrivilegesOnly="!$isAppModePsyPact && !$isAppModeSocialWork"
+                />
             </div>
             <div v-if="!isPrivsCollapsed && !isPrivilegeListView" class="privilege-card-list-container">
                 <PrivilegeCard
