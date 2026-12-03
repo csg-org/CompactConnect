@@ -67,6 +67,7 @@
                                         <InputText :formInput="convictionInput(entry, 'Location')" />
                                         <InputDate
                                             :formInput="convictionInput(entry, 'Date')"
+                                            :isDisabled="isFormLoading"
                                             :yearRange="[1950, new Date().getFullYear()]"
                                             :maxDate="new Date()"
                                             :preventMinMaxNavigation="true"

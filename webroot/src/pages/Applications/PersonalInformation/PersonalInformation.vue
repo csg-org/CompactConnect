@@ -37,6 +37,7 @@
                     <InputSelect :formInput="formData.suffix" />
                     <InputDate
                         :formInput="formData.dob"
+                        :isDisabled="isFormLoading"
                         :yearRange="[1920, new Date().getFullYear()]"
                         :maxDate="new Date()"
                         :preventMinMaxNavigation="true"

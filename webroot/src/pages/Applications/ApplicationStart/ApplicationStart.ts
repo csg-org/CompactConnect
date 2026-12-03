@@ -137,7 +137,8 @@ class ApplicationStart extends mixins(MixinForm) {
     }
 
     get selectedTypes(): Array<ApplicationType> {
-        return Object.values(ApplicationType).filter((type) => Boolean(this.formData[type]?.value));
+        return Object.values(ApplicationType).filter((type) =>
+            Boolean(this.formData[type]?.value) && !this.formData[type]?.isDisabled);
     }
 
     get isApitSelected(): boolean {

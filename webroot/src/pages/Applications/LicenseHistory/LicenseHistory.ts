@@ -87,11 +87,18 @@ class LicenseHistory extends mixins(MixinApplicationSection) {
             : this.$t('application.updateLicense');
     }
 
+    get isSaveEnabled(): boolean {
+        return this.isEditable && !this.isFormLoading && !this.isFormSuccessful && !this.isLicenseModalOpen;
+    }
+
     //
     // Methods
     //
     initFormInputs(): void {
         const { ePassport = {}, ipc = {}, licenses = [] } = this.sectionData;
+
+        this.closeLicenseModal();
+        this.closeLicenseMenu();
         const formData: any = {
             licenses: new FormInput({
                 id: 'licenses',
@@ -210,12 +217,14 @@ class LicenseHistory extends mixins(MixinApplicationSection) {
     }
 
     async openLicenseModal(index: number | null = null): Promise<void> {
-        const license = (index === null) ? {} : this.licenses[index];
+        if (!this.isFormLoading) {
+            const license = (index === null) ? {} : this.licenses[index];
 
-        this.openMenuIndex = null;
-        this.editLicenseIndex = index;
-        this.initLicenseFormInputs(license);
-        this.isLicenseModalOpen = true;
+            this.openMenuIndex = null;
+            this.editLicenseIndex = index;
+            this.initLicenseFormInputs(license);
+            this.isLicenseModalOpen = true;
+        }
     }
 
     focusTrapLicenseModal(event: KeyboardEvent): void {
@@ -240,40 +249,44 @@ class LicenseHistory extends mixins(MixinApplicationSection) {
     }
 
     saveLicense(): void {
-        const licenseInputs: Array<FormInput> = ['state', 'issueDate', 'licenseNumber', 'status']
-            .map((key) => this.licenseFormData[key]);
+        if (!this.isFormLoading) {
+            const licenseInputs: Array<FormInput> = ['state', 'issueDate', 'licenseNumber', 'status']
+                .map((key) => this.licenseFormData[key]);
 
-        licenseInputs.forEach((formInput) => {
-            formInput.isTouched = true;
-            formInput.validate();
-        });
+            licenseInputs.forEach((formInput) => {
+                formInput.isTouched = true;
+                formInput.validate();
+            });
 
-        if (licenseInputs.every((formInput) => formInput.isValid)) {
-            const {
-                state, issueDate, licenseNumber, status
-            } = this.licenseFormData;
-            const license: ApplicationLicense = {
-                state: state.value,
-                issueDate: issueDate.value,
-                licenseNumber: licenseNumber.value,
-                status: status.value,
-            };
-            const licenses = [...this.licenses];
+            if (licenseInputs.every((formInput) => formInput.isValid)) {
+                const {
+                    state, issueDate, licenseNumber, status
+                } = this.licenseFormData;
+                const license: ApplicationLicense = {
+                    state: state.value,
+                    issueDate: issueDate.value,
+                    licenseNumber: licenseNumber.value,
+                    status: status.value,
+                };
+                const licenses = [...this.licenses];
 
-            if (this.editLicenseIndex === null) {
-                licenses.push(license);
-            } else {
-                licenses.splice(this.editLicenseIndex, 1, license);
+                if (this.editLicenseIndex === null) {
+                    licenses.push(license);
+                } else {
+                    licenses.splice(this.editLicenseIndex, 1, license);
+                }
+
+                this.updateLicenses(licenses);
+                this.closeLicenseModal();
             }
-
-            this.updateLicenses(licenses);
-            this.closeLicenseModal();
         }
     }
 
     removeLicense(index: number): void {
-        this.openMenuIndex = null;
-        this.updateLicenses(this.licenses.filter((license, licenseIndex) => licenseIndex !== index));
+        if (!this.isFormLoading) {
+            this.openMenuIndex = null;
+            this.updateLicenses(this.licenses.filter((license, licenseIndex) => licenseIndex !== index));
+        }
     }
 
     updateLicenses(licenses: Array<ApplicationLicense>): void {

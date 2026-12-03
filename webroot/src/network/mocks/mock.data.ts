@@ -3740,6 +3740,14 @@ export const applicantAuthorizations: Array<any> = [
     //     renewalDate: null,
     //     expireDate: moment().add(1, 'month').format(serverDatetimeFormat),
     // },
+    // {
+    //     id: '2',
+    //     type: 'tap',
+    //     status: 'active',
+    //     issueDate: moment().subtract(11, 'months').format(serverDatetimeFormat),
+    //     renewalDate: null,
+    //     expireDate: moment().add(1, 'month').format(serverDatetimeFormat),
+    // },
     // If other authorization states are needed to test other workflows or to align with specific approved applications, add them below & comment out others as needed.
 ];
 

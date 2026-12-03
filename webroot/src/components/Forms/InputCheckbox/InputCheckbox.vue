@@ -22,7 +22,14 @@
                 @change="input(formInput)"
             />
             <span class="checkbox-replacement"></span>
-            <label v-html="formInput.label" :for="formInput.id" class="input-label"></label>
+            <label
+                v-html="formInput.label"
+                :for="formInput.id"
+                class="input-label"
+                :class="{
+                    'disabled': formInput.isDisabled,
+                }">
+            </label>
         </div>
         <span
             v-if="formInput.errorMessage && !formInput.shouldHideErrorMessage"
