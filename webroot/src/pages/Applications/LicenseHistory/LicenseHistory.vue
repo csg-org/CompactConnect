@@ -157,7 +157,7 @@
                         </div>
                         <InputDate
                             :formInput="formData.ePassportIssueDate"
-                            :isDisabled="isFormLoading"
+                            :isDisabled="isFormLoading || !isEditable"
                             :yearRange="[1990, new Date().getFullYear()]"
                             :maxDate="new Date()"
                             :preventMinMaxNavigation="true"
@@ -174,7 +174,7 @@
                         </div>
                         <InputDate
                             :formInput="formData.ipcIssueDate"
-                            :isDisabled="isFormLoading"
+                            :isDisabled="isFormLoading || !isEditable"
                             :yearRange="[1990, new Date().getFullYear()]"
                             :maxDate="new Date()"
                             :preventMinMaxNavigation="true"

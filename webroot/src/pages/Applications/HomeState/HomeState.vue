@@ -43,6 +43,7 @@
                     <InputSelect :formInput="formInputFor(section.type, 'State')" />
                     <InputDate
                         :formInput="formInputFor(section.type, 'StartDate')"
+                        :isDisabled="isFormLoading || !isEditable"
                         :yearRange="[1950, new Date().getFullYear() + 1]"
                         :preventMinMaxNavigation="true"
                         :textInput="{ format: 'MM/dd/yyyy', openMenu: false }"

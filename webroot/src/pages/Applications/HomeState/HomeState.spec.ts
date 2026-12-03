@@ -203,4 +203,34 @@ describe('HomeState page', async () => {
             params: { compact: CompactType.PSYPACT, applicationId: '2' },
         });
     });
+    it('should disable the start date calendar trigger while a save is pending', async () => {
+        const wrapper = await mountPage('2');
+        const component = wrapper.vm;
+        let resolveSave: ((value: any) => void) | null = null;
+        const pendingSave = new Promise((resolve) => {
+            resolveSave = resolve;
+        });
+        const dispatchStub = sinon.stub(store, 'dispatch').returns(pendingSave);
+
+        const submitPromise = component.handleSubmit();
+
+        await nextTick();
+
+        const calendarTrigger = wrapper.find('#dp-input-icon-open-apit-start-date');
+
+        expect(component.isFormLoading).to.equal(true);
+        expect(calendarTrigger.attributes('aria-disabled')).to.equal('true');
+        expect(calendarTrigger.attributes('tabindex')).to.equal('-1');
+
+        await calendarTrigger.trigger('click');
+        await nextTick();
+
+        expect(wrapper.find('#dp-menu-apit-start-date').exists()).to.equal(false);
+
+        resolveSave?.(component.application);
+        await submitPromise;
+        dispatchStub.restore();
+
+        expect(component.isFormLoading).to.equal(false);
+    });
 });

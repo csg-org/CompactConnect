@@ -45,7 +45,7 @@
             @submit.prevent="submit"
         >
             <div class="section-content section-body">
-                <fieldset class="section-fields" :disabled="isFormLoading">
+                <fieldset class="section-fields" :disabled="isFormLoading || !isEditable">
                     <div v-if="isMockPopulateEnabled" class="mock-actions">
                         <MockPopulate :isEnabled="isMockPopulateEnabled" @selected="mockPopulate" />
                         <button type="button" class="text-like clear-form" @click="clearForm">

@@ -54,7 +54,7 @@
                                             <span v-if="convictionEntries.length > 1">({{ index + 1 }})</span>
                                         </h3>
                                         <button
-                                            v-if="convictionEntries.length > 1"
+                                            v-if="isEditable && convictionEntries.length > 1"
                                             type="button"
                                             class="text-like remove-conviction"
                                             @click="removeConviction(entry)"
@@ -67,7 +67,7 @@
                                         <InputText :formInput="convictionInput(entry, 'Location')" />
                                         <InputDate
                                             :formInput="convictionInput(entry, 'Date')"
-                                            :isDisabled="isFormLoading"
+                                            :isDisabled="isFormLoading || !isEditable"
                                             :yearRange="[1950, new Date().getFullYear()]"
                                             :maxDate="new Date()"
                                             :preventMinMaxNavigation="true"
@@ -76,7 +76,12 @@
                                         <InputText :formInput="convictionInput(entry, 'Type')" />
                                     </div>
                                 </div>
-                                <button type="button" class="text-like add-conviction" @click="addConviction">
+                                <button
+                                    v-if="isEditable"
+                                    type="button"
+                                    class="text-like add-conviction"
+                                    @click="addConviction"
+                                >
                                     + {{ $t('application.addConviction') }}
                                 </button>
                             </li>

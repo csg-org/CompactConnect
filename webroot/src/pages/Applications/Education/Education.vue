@@ -43,7 +43,7 @@
                     <InputText :formInput="formData.department" />
                     <InputDate
                         :formInput="formData.conferredDate"
-                        :isDisabled="isFormLoading"
+                        :isDisabled="isFormLoading || !isEditable"
                         :yearRange="[1950, new Date().getFullYear()]"
                         :maxDate="new Date()"
                         :preventMinMaxNavigation="true"
