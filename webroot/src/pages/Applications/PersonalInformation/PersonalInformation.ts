@@ -19,6 +19,11 @@ import { FormInput } from '@models/FormInput/FormInput.model';
 import { countries as countryData } from 'country-codes-flags-phone-codes';
 import Joi from 'joi';
 
+const countryFlagByCode: Record<string, string> = countryData.reduce((flags, country) => ({
+    ...flags,
+    [country.code]: country.flag,
+}), {});
+
 interface LocaleOption {
     key?: string;
     name?: string;
@@ -66,7 +71,7 @@ class PersonalInformation extends mixins(MixinApplicationSection) {
         return [
             { value: '', name: `- ${this.$t('common.select')} -` },
             ...countries.map(({ abbrev = '', name = '' }) => {
-                const flag = countryData.find((country) => country.code === abbrev.toUpperCase())?.flag;
+                const flag = countryFlagByCode[abbrev.toUpperCase()];
 
                 return {
                     value: abbrev.toLowerCase(),

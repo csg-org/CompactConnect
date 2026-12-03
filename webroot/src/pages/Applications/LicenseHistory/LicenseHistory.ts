@@ -205,6 +205,10 @@ class LicenseHistory extends mixins(MixinApplicationSection) {
         this.openMenuIndex = (this.openMenuIndex === index) ? null : index;
     }
 
+    closeLicenseMenu(): void {
+        this.openMenuIndex = null;
+    }
+
     async openLicenseModal(index: number | null = null): Promise<void> {
         const license = (index === null) ? {} : this.licenses[index];
 

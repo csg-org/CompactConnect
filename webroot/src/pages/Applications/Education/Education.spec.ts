@@ -15,7 +15,6 @@ import { ApplicationSection } from '@models/Application/Application.model';
 import { dataApi as mockDataApi } from '@network/mocks/mock.data.api';
 import store from '@store/index';
 import { nextTick } from 'vue';
-import { flushPromises } from '@vue/test-utils';
 import moment from 'moment';
 
 use(chaiMatchPattern);
@@ -26,7 +25,6 @@ const mountPage = async (applicationId: string, mountFn = mountFull) => {
     const wrapper = await mountFn(Education);
     const component = wrapper.vm;
 
-    await flushPromises();
     await component.$router.push({
         name: 'ApplicationEducation',
         params: { compact: CompactType.PSYPACT, applicationId },
@@ -51,7 +49,7 @@ describe('Education page', async () => {
         expect(wrapper.findComponent(Education).exists()).to.equal(true);
     });
     it('should mock populate a valid form, scroll to the save button, and clear the form', async () => {
-        const wrapper = await mountPage('1');
+        const wrapper = await mountPage('1', mountShallow);
         const component = wrapper.vm;
         const scrollStub = sinon.stub(component, 'scrollToElement');
 

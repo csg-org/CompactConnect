@@ -31,70 +31,99 @@
         <div :key="formRenderKey" class="license-history-content">
             <section class="section-card licenses-card" aria-labelledby="licenses-heading">
                 <h2 id="licenses-heading" class="visually-hidden">{{ sectionTitle }}</h2>
-                <table v-if="licenses.length" class="licenses-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">{{ $t('application.jurisdictionHeader') }}</th>
-                            <th scope="col">{{ $t('application.licenseNumberHeader') }}</th>
-                            <th scope="col">{{ $t('application.issuedHeader') }}</th>
-                            <th scope="col">{{ $t('common.status') }}</th>
-                            <th scope="col"><span class="visually-hidden">{{ $t('common.edit') }}</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="(license, index) in licenses"
-                            :key="`${license.state}-${license.licenseNumber}-${index}`"
-                            class="license-row"
-                        >
-                            <td class="license-jurisdiction">{{ licenseStateName(license) }}</td>
-                            <td class="license-number">{{ license.licenseNumber }}</td>
-                            <td class="license-issued">{{ licenseIssueDate(license) }}</td>
-                            <td class="license-status">
-                                <span class="license-status-pill" :class="license.status">
-                                    {{ $t(`application.licenseStatusOptions.${license.status}`) }}
-                                </span>
-                            </td>
-                            <td class="license-actions">
-                                <div v-if="isEditable" class="license-menu-container">
-                                    <button
-                                        type="button"
-                                        class="text-like license-menu-toggle"
-                                        :aria-label="$t('application.licenseActions', {
-                                            jurisdiction: licenseStateName(license)
-                                        })"
-                                        :aria-expanded="openMenuIndex === index"
-                                        @click="toggleLicenseMenu(index)"
-                                    >
-                                        <span class="menu-dot"></span>
-                                        <span class="menu-dot"></span>
-                                        <span class="menu-dot"></span>
-                                    </button>
-                                    <ul v-if="openMenuIndex === index" class="license-menu">
-                                        <li>
-                                            <button
-                                                type="button"
-                                                class="text-like license-menu-item edit-license"
-                                                @click="openLicenseModal(index)"
-                                            >
-                                                {{ $t('common.edit') }}
-                                            </button>
-                                        </li>
-                                        <li>
-                                            <button
-                                                type="button"
-                                                class="text-like license-menu-item remove-license"
-                                                @click="removeLicense(index)"
-                                            >
-                                                {{ $t('common.remove') }}
-                                            </button>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div v-if="licenses.length" class="licenses-list" role="table">
+                    <div class="license-row is-header" role="row">
+                        <div class="cell license-jurisdiction" role="columnheader">
+                            {{ $t('application.jurisdictionHeader') }}
+                        </div>
+                        <div class="cell license-number" role="columnheader">
+                            {{ $t('application.licenseNumberHeader') }}
+                        </div>
+                        <div class="cell license-issued" role="columnheader">
+                            {{ $t('application.issuedHeader') }}
+                        </div>
+                        <div class="cell license-status" role="columnheader">
+                            {{ $t('common.status') }}
+                        </div>
+                        <div class="cell license-actions" role="columnheader">
+                            <span class="visually-hidden">{{ $t('common.edit') }}</span>
+                        </div>
+                    </div>
+                    <div
+                        v-for="(license, index) in licenses"
+                        :key="`${license.state}-${license.licenseNumber}-${index}`"
+                        class="license-row"
+                        role="row"
+                    >
+                        <div class="cell license-jurisdiction" role="cell">
+                            <span v-if="$matches.phone.only" class="cell-title">
+                                {{ $t('application.jurisdictionHeader') }}:
+                            </span>
+                            {{ licenseStateName(license) }}
+                        </div>
+                        <div class="cell license-number" role="cell">
+                            <span v-if="$matches.phone.only" class="cell-title">
+                                {{ $t('application.licenseNumberHeader') }}:
+                            </span>
+                            {{ license.licenseNumber }}
+                        </div>
+                        <div class="cell license-issued" role="cell">
+                            <span v-if="$matches.phone.only" class="cell-title">
+                                {{ $t('application.issuedHeader') }}:
+                            </span>
+                            {{ licenseIssueDate(license) }}
+                        </div>
+                        <div class="cell license-status" role="cell">
+                            <span v-if="$matches.phone.only" class="cell-title">
+                                {{ $t('common.status') }}:
+                            </span>
+                            <span class="license-status-pill" :class="license.status">
+                                {{ $t(`application.licenseStatusOptions.${license.status}`) }}
+                            </span>
+                        </div>
+                        <div class="cell license-actions" role="cell">
+                            <div v-if="isEditable" class="license-menu-container">
+                                <button
+                                    type="button"
+                                    class="text-like license-menu-toggle"
+                                    :aria-label="$t('application.licenseActions', {
+                                        jurisdiction: licenseStateName(license)
+                                    })"
+                                    :aria-expanded="openMenuIndex === index"
+                                    @click.stop="toggleLicenseMenu(index)"
+                                >
+                                    <span class="menu-dot"></span>
+                                    <span class="menu-dot"></span>
+                                    <span class="menu-dot"></span>
+                                </button>
+                                <ul
+                                    v-if="openMenuIndex === index"
+                                    v-click-outside="closeLicenseMenu"
+                                    class="license-menu"
+                                >
+                                    <li>
+                                        <button
+                                            type="button"
+                                            class="text-like license-menu-item edit-license"
+                                            @click="openLicenseModal(index)"
+                                        >
+                                            {{ $t('common.edit') }}
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button
+                                            type="button"
+                                            class="text-like license-menu-item remove-license"
+                                            @click="removeLicense(index)"
+                                        >
+                                            {{ $t('common.remove') }}
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <p v-else class="no-licenses">{{ $t('application.noLicenses') }}</p>
                 <div
                     v-if="formData.licenses.errorMessage"

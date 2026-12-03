@@ -15,7 +15,6 @@ import { ApplicationSection } from '@models/Application/Application.model';
 import { dataApi as mockDataApi } from '@network/mocks/mock.data.api';
 import store from '@store/index';
 import { nextTick } from 'vue';
-import { flushPromises } from '@vue/test-utils';
 
 use(chaiMatchPattern);
 
@@ -23,7 +22,6 @@ const mountPage = async (applicationId: string, mountFn = mountFull) => {
     const wrapper = await mountFn(LicenseHistory);
     const component = wrapper.vm;
 
-    await flushPromises();
     await component.$router.push({
         name: 'ApplicationLicenseHistory',
         params: { compact: CompactType.PSYPACT, applicationId },
@@ -58,7 +56,7 @@ describe('LicenseHistory page', async () => {
         expect(wrapper.findComponent(LicenseHistory).exists()).to.equal(true);
     });
     it('should mock populate a valid form, scroll to the save button, and clear the form', async () => {
-        const wrapper = await mountPage('1');
+        const wrapper = await mountPage('1', mountShallow);
         const component = wrapper.vm;
         const scrollStub = sinon.stub(component, 'scrollToElement');
 
@@ -100,7 +98,7 @@ describe('LicenseHistory page', async () => {
     });
     it('should display existing licenses and both certifications for an APIT + TAP application', async () => {
         const wrapper = await mountPage('2');
-        const rows = wrapper.findAll('.license-row');
+        const rows = wrapper.findAll('.license-row:not(.is-header)');
 
         expect(rows.length).to.equal(2);
         expect(rows[0].find('.license-jurisdiction').text()).to.equal('Colorado');
@@ -139,7 +137,7 @@ describe('LicenseHistory page', async () => {
             licenseNumber: '3333',
             status: 'inactive',
         });
-        expect(wrapper.findAll('.license-row')[2].find('.license-jurisdiction').text()).to.equal('Nebraska');
+        expect(wrapper.findAll('.license-row:not(.is-header)')[2].find('.license-jurisdiction').text()).to.equal('Nebraska');
     });
     it('should mock populate the license modal and scroll to its save button', async () => {
         const wrapper = await mountPage('1');
