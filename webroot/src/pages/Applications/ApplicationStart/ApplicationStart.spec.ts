@@ -9,7 +9,7 @@ import chaiMatchPattern from 'chai-match-pattern';
 import { use, expect } from 'chai';
 import sinon from 'sinon';
 import { mountFull, mountShallow } from '@tests/helpers/setup';
-import ApplicationStart from '@pages/ApplicationStart/ApplicationStart.vue';
+import ApplicationStart from '@pages/Applications/ApplicationStart/ApplicationStart.vue';
 import { CompactSerializer, CompactType } from '@models/Compact/Compact.model';
 import { Application, ApplicationType } from '@models/Application/Application.model';
 import store from '@store/index';
@@ -112,7 +112,7 @@ describe('ApplicationStart page', async () => {
         expect(wrapper.find('.requirement-item.ipc').exists()).to.equal(false);
         expect(wrapper.find('.requirement-item.epassport .external-link').attributes('target')).to.equal('_blank');
         expect(wrapper.find('.requirement-item.epassport .external-link').attributes('href'))
-            .to.equal('https://example.com');
+            .to.equal('https://www.psypro.org/');
 
         component.formData.apit.value = false;
         component.formData.tap.value = true;
@@ -257,10 +257,6 @@ describe('ApplicationStart page', async () => {
         expect(component.formData.submit.errorMessage).to.equal('');
     });
     it('should not redirect to the checklist if the page unmounts while creation is pending', async () => {
-        // When the application finishes creating it can redirect the user to the new checklist page for that application.
-        // But if the user decides to move on to something else after creating the application we don't want the redirect
-        // to happen in the middle of some other action. So we have logic that the component has to still be mounted to go
-        // ahead with the eventual redirect. This test checks that.
         await setPsypactCompact();
 
         const wrapper = await mountPage(mountShallow);
