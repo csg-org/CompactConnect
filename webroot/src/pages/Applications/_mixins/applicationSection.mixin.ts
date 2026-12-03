@@ -6,7 +6,7 @@
 //
 
 import { Component, mixins, Watch } from 'vue-facing-decorator';
-import { computed, nextTick } from 'vue';
+import { computed, markRaw, nextTick } from 'vue';
 import { stateList } from '@/app.config';
 import MixinForm from '@components/Forms/_mixins/form.mixin';
 import {
@@ -400,7 +400,7 @@ class MixinApplicationSection extends mixins(MixinForm) {
 
     updateInputValidation(formInput: FormInput, validation: Joi.Schema): void {
         if (formInput) {
-            formInput.validation = validation as any;
+            formInput.validation = markRaw(validation) as any;
             formInput.validate();
             this.checkValidForAll();
         }

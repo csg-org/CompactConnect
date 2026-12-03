@@ -5,7 +5,7 @@
 //  Created by InspiringApps on 4/25/2020.
 //
 import { deleteUndefinedProperties } from '@models/_helpers';
-import { ComputedRef } from 'vue';
+import { ComputedRef, markRaw } from 'vue';
 import { Schema as JoiSchema } from 'joi';
 
 // ========================================================
@@ -99,6 +99,10 @@ export class FormInput implements InterfaceFormInput {
         const cleanDataObject = deleteUndefinedProperties(data);
 
         Object.assign(this, cleanDataObject);
+
+        if (this.validation && typeof this.validation === 'object') {
+            this.validation = markRaw(this.validation);
+        }
     }
 
     public blur(): void {
