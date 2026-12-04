@@ -6,7 +6,12 @@
 //
 
 .input-toggle-container {
+    width: 100%;
     margin-bottom: 1rem;
+
+    @media @tabletWidth {
+        width: auto;
+    }
 
     &.no-margin {
         margin-bottom: 0;
@@ -14,9 +19,15 @@
 
     .toggle-options {
         display: flex;
+        flex-direction: column;
+
+        @media @tabletWidth {
+            flex-direction: row;
+        }
     }
 
     .toggle-option {
+        width: 100%;
         margin: 0;
         padding: 0.4rem 1.2rem;
         border: 1px solid @darkGrey;
@@ -28,12 +39,26 @@
         cursor: pointer;
 
         &:first-child {
-            border-radius: @borderRadiusSmall 0 0 @borderRadiusSmall;
+            border-radius: @borderRadiusSmall @borderRadiusSmall 0 0;
         }
 
         &:last-child {
-            margin-left: -1px;
-            border-radius: 0 @borderRadiusSmall @borderRadiusSmall 0;
+            margin-top: -1px;
+            border-radius: 0 0 @borderRadiusSmall @borderRadiusSmall;
+        }
+
+        @media @tabletWidth {
+            width: auto;
+
+            &:first-child {
+                border-radius: @borderRadiusSmall 0 0 @borderRadiusSmall;
+            }
+
+            &:last-child {
+                margin-top: 0;
+                margin-left: -1px;
+                border-radius: 0 @borderRadiusSmall @borderRadiusSmall 0;
+            }
         }
 
         &.selected {
