@@ -625,6 +625,13 @@
         "providerPracticeStatesSelf": "Dónde puedes practicar",
         "providerNoPracticeStates": "No hay estados disponibles para practicar",
         "privileges": "Privilegios",
+        "privilegeMapHomeJurisdiction": "Estado de origen",
+        "privilegeMapCompactPractice": "Práctica del compacto",
+        "privilegeMapNoCompactPractice": "Sin práctica del compacto",
+        "privilegeMapDescription": "Este mapa muestra dónde un profesional está autorizado a ejercer bajo el compacto.",
+        "privilegeViewLabel": "Vista de privilegios",
+        "privilegeViewMap": "Vista de mapa",
+        "privilegeViewList": "Vista de lista",
         "privilege": "Privilegio",
         "privilegeState": "Estado privilegiado",
         "privilegeSummary": "Resumen de privilegios",
@@ -1454,6 +1461,9 @@
         "mockPopulate": "Población simulada",
         "subscribe": "Suscribir",
         "status": "Estatus",
+        "view": "Vista",
+        "viewMap": "Vista de mapa",
+        "viewList": "Vista de lista",
         "statusOptions": [
             {
                 "name": "No empezado",

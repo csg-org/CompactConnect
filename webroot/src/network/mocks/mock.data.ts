@@ -831,7 +831,8 @@ export const licensees = {
             ],
             privilegeJurisdictions: [
                 'ne',
-                'oh'
+                'oh',
+                'pr'
             ],
             privileges: [
                 {
@@ -868,6 +869,25 @@ export const licensees = {
                     dateOfRenewal: moment().subtract(9, 'months').format(serverDateFormat),
                     dateOfExpiration: moment().add(3, 'months').format(serverDateFormat),
                     activeSince: moment().subtract(9, 'months').format(serverDateFormat),
+                    attestations: attestationResponses.map((response) => ({ ...response })),
+                    adverseActions: [],
+                },
+                {
+                    privilegeId: 'OTA-PR-13',
+                    providerId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+                    compact: 'octp',
+                    compactTransactionId: '120060088904',
+                    type: 'privilege',
+                    jurisdiction: 'pr',
+                    licenseJurisdiction: 'co',
+                    licenseType: 'occupational therapy assistant',
+                    persistedStatus: 'active',
+                    status: 'active',
+                    dateOfIssuance: moment().subtract(4, 'months').format(serverDateFormat),
+                    dateOfUpdate: moment().subtract(4, 'months').format(serverDateFormat),
+                    dateOfRenewal: moment().subtract(4, 'months').format(serverDateFormat),
+                    dateOfExpiration: moment().add(8, 'months').format(serverDateFormat),
+                    activeSince: moment().subtract(4, 'months').format(serverDateFormat),
                     attestations: attestationResponses.map((response) => ({ ...response })),
                     adverseActions: [],
                 },
@@ -2391,6 +2411,25 @@ export const mockPrivilegeHistoryResponses = [
                 dateOfUpdate: moment().subtract(9, 'months').format(serverDateFormat),
                 effectiveDate: moment().subtract(9, 'months').format(serverDateFormat),
                 createDate: moment().subtract(9, 'months').format(serverDateFormat)
+            }
+        ]
+    },
+    {
+        // ================================================================
+        //                         LAYNE CORNELL (PR OTA)
+        // ================================================================
+        providerId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+        compact: 'octp',
+        jurisdiction: 'pr',
+        licenseType: 'occupational therapy assistant',
+        privilegeId: 'OTA-PR-13',
+        events: [
+            {
+                type: 'privilegeUpdate',
+                updateType: 'issuance',
+                dateOfUpdate: moment().subtract(4, 'months').format(serverDateFormat),
+                effectiveDate: moment().subtract(4, 'months').format(serverDateFormat),
+                createDate: moment().subtract(4, 'months').format(serverDateFormat)
             }
         ]
     },
