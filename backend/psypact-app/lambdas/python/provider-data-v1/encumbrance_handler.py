@@ -1,7 +1,8 @@
 def encumbrance_handler(*args, **kwargs):
-    from cc_common.runtime import install
+    from cc_common.runtime import bind_runtime_config, install
 
     install()
-    from handlers.encumbrance import encumbrance_handler as shared
+    from handlers import encumbrance as encumbrance
 
-    return shared(*args, **kwargs)
+    bind_runtime_config(encumbrance)
+    return encumbrance.encumbrance_handler(*args, **kwargs)

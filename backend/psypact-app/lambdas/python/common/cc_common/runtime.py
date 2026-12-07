@@ -22,3 +22,14 @@ def install() -> None:
     install_psypact_authorization_schema()
     install_psypact_privilege_schemas()
     _installed = True
+
+
+def bind_runtime_config(module) -> None:
+    """Point a handler module at the config install() just bound.
+
+    Some shared handlers import ``cc_common.config``, which still builds the app DataClient.
+    Privilege encumbrance and investigation use the generated-privilege client on the runtime config.
+    """
+    import common_lambdas.config as config_module
+
+    module.config = config_module.config

@@ -154,6 +154,12 @@ class PsypactProviderUserRecords(ProviderUserRecords):
             selected.append(sorted(licenses, key=_license_sort_key, reverse=True)[0])
         return selected
 
+    def generate_api_response_object(self, is_public_response: bool = False) -> dict:
+        """Staff and provider reads include military affiliations, including when there are none."""
+        provider = super().generate_api_response_object(is_public_response=is_public_response)
+        provider['militaryAffiliations'] = [record.to_dict() for record in self.get_military_affiliation_records()]
+        return provider
+
     def generate_privileges_for_provider(self, include_inactive_privileges: bool = False, **_kwargs) -> list[dict]:
         """
         Generate privilege dicts from valid APIT and TAP authorizations.

@@ -49,4 +49,4 @@ def put_psypact_provider_home_jurisdiction(event: dict, context: LambdaContext):
             'A valid compact-eligible license is required in the selected home jurisdiction.'
         )
 
-    return _put_provider_home_jurisdiction.__wrapped__(event, context)
+    return _put_provider_home_jurisdiction(event, context)

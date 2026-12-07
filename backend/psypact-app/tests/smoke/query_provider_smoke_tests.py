@@ -2,8 +2,12 @@
 """PsyPact entry point for the shared query-provider smoke test.
 
 The shared private-read test hardcodes compact aslp. This script replaces that
-one test and calls the other two from the shared copy.
+one test and calls the other two from the shared copy. License responses here
+do not include a history list, so the general read walks history only when it
+is present.
 """
+
+import json
 
 import requests
 from _common_smoke import add_common_python_to_path
@@ -85,6 +89,49 @@ def get_provider_data_with_read_private_access_smoke_test(test_staff_user_id: st
     shared.logger.info('Successfully fetched expected user profile.')
 
 
+def get_general_provider_user_data_smoke_test():
+    """Staff readGeneral of this provider. License history is optional on this API."""
+    test_user_profile = call_provider_users_me_endpoint()
+    provider_id = shared.provider_user_profile['providerId']
+    compact = shared.provider_user_profile['compact']
+    staff_users_headers = get_staff_user_auth_headers(shared.TEST_STAFF_USER_EMAIL)
+    get_provider_response = requests.get(
+        url=shared.config.api_base_url + f'/v1/compacts/{compact}/providers/{provider_id}',
+        headers=staff_users_headers,
+        timeout=10,
+    )
+    if get_provider_response.status_code != 200:
+        raise SmokeTestFailureException(f'Failed to query provider. Response: {get_provider_response.json()}')
+
+    get_provider_general_provider_object = get_provider_response.json()
+    if 'ssn' in get_provider_general_provider_object:
+        raise SmokeTestFailureException(f'unexpected ssn field returned. Response: {get_provider_response.json()}')
+
+    test_user_profile.pop('ssnLastFour', None)
+    test_user_profile.pop('dateOfBirth', None)
+    test_user_profile.pop('encumberedStatus', None)
+    for provider_license in test_user_profile['licenses']:
+        provider_license.pop('ssnLastFour', None)
+        provider_license.pop('dateOfBirth', None)
+        provider_license.pop('encumberedStatus', None)
+        for history_event in provider_license.get('history', []):
+            history_event['previous'].pop('ssnLastFour', None)
+            history_event['previous'].pop('dateOfBirth', None)
+            history_event['previous'].pop('encumberedStatus', None)
+    for military_affiliation in test_user_profile['militaryAffiliations']:
+        military_affiliation.pop('documentKeys', None)
+
+    if get_provider_general_provider_object != test_user_profile:
+        shared.logger.error(
+            'Provider object does not match the profile.',
+            provider_profile=json.dumps(test_user_profile, sort_keys=True, indent=4),
+            get_provider_response=json.dumps(get_provider_general_provider_object, sort_keys=True, indent=4),
+            diff=DeepDiff(test_user_profile, get_provider_general_provider_object),
+        )
+        raise SmokeTestFailureException('Get provider object response does not match the profile.')
+    shared.logger.info('Successfully fetched expected provider records.')
+
+
 if __name__ == '__main__':
     load_smoke_test_env()
     with disposable_provider('query-provider'):
@@ -100,7 +147,7 @@ if __name__ == '__main__':
             permissions={'actions': {'admin'}, 'jurisdictions': {'oh': {'write', 'admin'}}},
         )
         try:
-            shared.get_general_provider_user_data_smoke_test()
+            get_general_provider_user_data_smoke_test()
             shared.query_provider_user_smoke_test()
             get_provider_data_with_read_private_access_smoke_test(test_staff_user_id=test_user_sub)
             shared.logger.info('Query provider smoke tests passed')

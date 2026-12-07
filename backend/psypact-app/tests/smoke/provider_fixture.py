@@ -93,6 +93,9 @@ def migrated_provider_items(email: str) -> list[dict]:
     provider_id = migrate.provider_id_for_email(email)
     if any(item.get('providerId') != provider_id for item in result['items']):
         raise SmokeTestFailureException(f'Migration did not use the email-derived provider id for {email}')
+    for item in result['items']:
+        if item.get('type') == 'provider':
+            item['compactConnectRegisteredEmailAddress'] = email
     return result['items']
 
 
