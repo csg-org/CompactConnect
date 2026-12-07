@@ -139,6 +139,23 @@ class TestUserPool(TestCase):
 
     # --- risk configuration -------------------------------------------------
 
+    def test_recommended_profile_notifies_user_only_on_high_risk(self):
+        _make_pool(self.stack, security_profile=SecurityProfile.RECOMMENDED)
+
+        template = Template.from_stack(self.stack)
+        template.has_resource_properties(
+            CfnUserPoolRiskConfigurationAttachment.CFN_RESOURCE_TYPE_NAME,
+            {
+                'AccountTakeoverRiskConfiguration': {
+                    'Actions': {
+                        'HighAction': {'EventAction': 'MFA_REQUIRED', 'Notify': True},
+                        'MediumAction': {'EventAction': 'MFA_REQUIRED', 'Notify': False},
+                        'LowAction': {'EventAction': 'MFA_REQUIRED', 'Notify': False},
+                    }
+                }
+            },
+        )
+
     def test_recommended_profile_risk_config_high_event_action_mfa_required(self):
         _make_pool(self.stack, security_profile=SecurityProfile.RECOMMENDED)
 

@@ -9,8 +9,11 @@ import { Amplify } from 'aws-amplify';
 import {
     confirmResetPassword,
     confirmSignIn,
+    fetchAuthSession,
+    rememberDevice,
     resetPassword,
     signIn,
+    signOut,
     type SignInOutput
 } from 'aws-amplify/auth';
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
@@ -40,6 +43,7 @@ export type OAuthTokenResponse = {
     refresh_token: string; // eslint-disable-line camelcase
     token_type: string; // eslint-disable-line camelcase
     expires_in: number; // eslint-disable-line camelcase
+    amplify_session?: boolean; // eslint-disable-line camelcase
 };
 
 export type CognitoAuthResult = {
@@ -67,6 +71,9 @@ export const amplifyAuthClient = {
     confirmSignIn,
     resetPassword,
     confirmResetPassword,
+    rememberDevice,
+    fetchAuthSession,
+    signOut,
 };
 
 const poolIdCache: Record<string, string> = {};
@@ -249,8 +256,33 @@ const takeTokenResponse = async (): Promise<OAuthTokenResponse> => {
         (typeof expiresAt === 'number') ? expiresAt : undefined
     );
 
-    await cognitoUserPoolsTokenProvider.authTokenStore.clearDeviceMetadata(stored?.username);
-    await cognitoUserPoolsTokenProvider.authTokenStore.clearTokens();
+    // Amplify keeps the device key. Remembering opts this pool's device in so refresh can use it.
+    await amplifyAuthClient.rememberDevice().catch(() => undefined);
+    response.amplify_session = true;
+
+    return response;
+};
+
+export const refreshAmplifySession = async (
+    appMode: AppModes,
+    authType: AuthTypes
+): Promise<OAuthTokenResponse | null> => {
+    await configureFor(appMode, authType);
+    const session = await amplifyAuthClient.fetchAuthSession({ forceRefresh: true });
+    const accessToken = session?.tokens?.accessToken;
+    let response: OAuthTokenResponse | null = null;
+
+    if (accessToken) {
+        const expiresAt = accessToken.payload?.exp;
+
+        response = toOAuthTokenResponse(
+            accessToken.toString(),
+            session?.tokens?.idToken?.toString() || '',
+            '',
+            (typeof expiresAt === 'number') ? expiresAt : undefined
+        );
+        response.amplify_session = true;
+    }
 
     return response;
 };
@@ -327,6 +359,7 @@ const signInWithPassword = async (
 
     try {
         await configureFor(appMode, authType);
+        await amplifyAuthClient.signOut({ global: false }).catch(() => undefined);
         const output = await amplifyAuthClient.signIn({
             username,
             password,

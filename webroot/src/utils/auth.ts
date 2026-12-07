@@ -24,6 +24,8 @@ export const tokens = {
         AUTH_TOKEN_EXPIRY: 'auth_token_expiry_staff',
         ID_TOKEN: 'id_token_staff',
         REFRESH_TOKEN: 'refresh_token_staff',
+        DEVICE_KEY: 'device_key_staff',
+        AMPLIFY_SESSION: 'amplify_session_staff',
     },
     licensee: {
         AUTH_TOKEN: 'auth_token_licensee',
@@ -31,6 +33,8 @@ export const tokens = {
         AUTH_TOKEN_EXPIRY: 'auth_token_expiry_licensee',
         ID_TOKEN: 'id_token_licensee',
         REFRESH_TOKEN: 'refresh_token_licensee',
+        DEVICE_KEY: 'device_key_licensee',
+        AMPLIFY_SESSION: 'amplify_session_licensee',
     },
 };
 export const AUTH_TYPE = 'auth_type';

@@ -363,11 +363,11 @@ class UserPool(CdkUserPool):
                     ),
                     medium_action=CfnUserPoolRiskConfigurationAttachment.AccountTakeoverActionTypeProperty(
                         event_action='MFA_REQUIRED' if security_profile == SecurityProfile.RECOMMENDED else 'NO_ACTION',
-                        notify=True,
+                        notify=False,
                     ),
                     low_action=CfnUserPoolRiskConfigurationAttachment.AccountTakeoverActionTypeProperty(
                         event_action='MFA_REQUIRED' if security_profile == SecurityProfile.RECOMMENDED else 'NO_ACTION',
-                        notify=True,
+                        notify=False,
                     ),
                 ),
                 **(

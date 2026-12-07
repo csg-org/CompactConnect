@@ -24,6 +24,7 @@ import cognitoAuth, {
     passwordValidation,
     mfaSetupDeadline,
     parseUserPoolId,
+    refreshAmplifySession,
     resetCognitoAuthState,
     toOAuthTokenResponse
 } from '@utils/cognitoAuth';
@@ -165,8 +166,8 @@ describe('cognitoAuth flows', () => {
     let confirmResetPasswordStub;
     let configureStub;
     let loadTokensStub;
-    let clearDeviceMetadataStub;
-    let clearTokensStub;
+    let rememberDeviceStub;
+    let signOutStub;
     let axiosGetStub;
 
     beforeEach(() => {
@@ -178,6 +179,8 @@ describe('cognitoAuth flows', () => {
         confirmSignInStub = sinon.stub(amplifyAuthClient, 'confirmSignIn');
         resetPasswordStub = sinon.stub(amplifyAuthClient, 'resetPassword');
         confirmResetPasswordStub = sinon.stub(amplifyAuthClient, 'confirmResetPassword');
+        rememberDeviceStub = sinon.stub(amplifyAuthClient, 'rememberDevice').resolves();
+        signOutStub = sinon.stub(amplifyAuthClient, 'signOut').resolves();
         configureStub = sinon.stub(Amplify, 'configure');
         loadTokensStub = sinon.stub(cognitoUserPoolsTokenProvider.authTokenStore, 'loadTokens').resolves({
             accessToken: {
@@ -188,11 +191,6 @@ describe('cognitoAuth flows', () => {
             refreshToken: 'refresh-token',
             username: staffUsername,
         });
-        clearDeviceMetadataStub = sinon.stub(
-            cognitoUserPoolsTokenProvider.authTokenStore,
-            'clearDeviceMetadata'
-        ).resolves();
-        clearTokensStub = sinon.stub(cognitoUserPoolsTokenProvider.authTokenStore, 'clearTokens').resolves();
         axiosGetStub = sinon.stub(axios, 'get');
     });
     afterEach(() => {
@@ -211,15 +209,47 @@ describe('cognitoAuth flows', () => {
         expect(result.tokenResponse.access_token).to.equal('access-token');
         expect(result.tokenResponse.id_token).to.equal('id-token');
         expect(result.tokenResponse.refresh_token).to.equal('refresh-token');
+        expect(result.tokenResponse.amplify_session).to.equal(true);
         expect(result.tokenResponse.token_type).to.equal('Bearer');
         expect(result.tokenResponse.expires_in).to.be.within(119, 120);
         expect(signInStub.firstCall.args[0].options).to.deep.equal({ authFlowType: 'USER_SRP_AUTH' });
+        expect(signOutStub.calledOnce).to.equal(true);
+        expect(signOutStub.calledBefore(signInStub)).to.equal(true);
+        expect(rememberDeviceStub.calledOnce).to.equal(true);
         expect(configureStub.calledOnce).to.equal(true);
         expect(configureStub.firstCall.args[0].Auth.Cognito.userPoolId).to.equal('us-east-1_Ab12Cd');
         expect(configureStub.firstCall.args[0].Auth.Cognito.userPoolClientId).to.equal('staff-client');
-        expect(clearDeviceMetadataStub.calledOnceWith(staffUsername)).to.equal(true);
-        expect(clearTokensStub.calledOnce).to.equal(true);
         expect(axiosGetStub.called).to.equal(false);
+    });
+    it('should keep the session when remembering the device fails', async () => {
+        signInStub.resolves(doneStep());
+        rememberDeviceStub.rejects(new Error('no device'));
+
+        const result = await signInStaff();
+
+        expect(result.step).to.equal(CognitoAuthStep.DONE);
+        expect(result.tokenResponse.access_token).to.equal('access-token');
+        expect(result.tokenResponse.amplify_session).to.equal(true);
+    });
+    it('should refresh an Amplify session with forceRefresh', async () => {
+        const fetchStub = sinon.stub(amplifyAuthClient, 'fetchAuthSession').resolves({
+            tokens: {
+                accessToken: {
+                    toString: () => 'refreshed-access',
+                    payload: { exp: Math.floor(Date.now() / 1000) + 300 },
+                },
+                idToken: { toString: () => 'refreshed-id' },
+            },
+        });
+
+        const result = await refreshAmplifySession(AppModes.JCC, AuthTypes.STAFF);
+
+        expect(fetchStub.calledOnce).to.equal(true);
+        expect(fetchStub.firstCall.args[0]).to.deep.equal({ forceRefresh: true });
+        expect(result.access_token).to.equal('refreshed-access');
+        expect(result.id_token).to.equal('refreshed-id');
+        expect(result.amplify_session).to.equal(true);
+        expect(result.refresh_token).to.equal('');
     });
     it('should configure AWS Amplify once for the same client', async () => {
         signInStub.resolves(doneStep());
@@ -410,7 +440,7 @@ describe('cognitoAuth flows', () => {
         expect(missingSession.messageKey).to.equal('auth.genericError');
         expect(missingSession.step).to.equal(undefined);
         expect(missingRefresh.messageKey).to.equal('auth.genericError');
-        expect(clearTokensStub.called).to.equal(false);
+        expect(rememberDeviceStub.called).to.equal(false);
     });
     it('should keep a login that has no id token or expiry', async () => {
         signInStub.resolves(doneStep());
@@ -427,7 +457,8 @@ describe('cognitoAuth flows', () => {
         expect(result.step).to.equal(CognitoAuthStep.DONE);
         expect(result.tokenResponse.id_token).to.equal('');
         expect(result.tokenResponse.expires_in).to.equal(300);
-        expect(clearDeviceMetadataStub.calledOnceWith(undefined)).to.equal(true);
+        expect(result.tokenResponse.amplify_session).to.equal(true);
+        expect(rememberDeviceStub.calledOnce).to.equal(true);
     });
     it('should return a generic error when the Cognito client is not configured', async () => {
         envConfig.cognitoClientIdStaff = '';
