@@ -754,3 +754,43 @@ class TestOpenSearchIndexManager(TstFunction):
 
         # Assert that OpenSearchClient was instantiated max attempts times
         self.assertEqual(DOMAIN_READINESS_MAX_ATTEMPTS, mock_opensearch_client.call_count)
+
+    @patch('handlers.manage_opensearch_indices.OpenSearchClient')
+    def test_on_update_moves_alias_when_licenses_are_not_nested(self, mock_opensearch_client):
+        """An index that stored licenses as objects is replaced by one with a nested licenses field."""
+        from handlers.manage_opensearch_indices import on_event
+
+        mock_client_instance = self._configure_mock_for_update(
+            mock_opensearch_client,
+            alias_exists_return_value={
+                'compact_aslp_providers': True,
+                'compact_octp_providers': True,
+                'compact_coun_providers': True,
+            },
+            current_replicas={
+                'compact_aslp_providers': 2,
+                'compact_octp_providers': 2,
+                'compact_coun_providers': 2,
+            },
+        )
+
+        def mapping_for(alias_name):
+            index_name = alias_name.replace('_providers', '_providers_v1')
+            license_type = 'object' if alias_name == 'compact_aslp_providers' else 'nested'
+            return {index_name: {'mappings': {'properties': {'licenses': {'type': license_type}}}}}
+
+        mock_client_instance.get_mapping.side_effect = mapping_for
+        mock_client_instance.index_exists.return_value = False
+        mock_client_instance.get_alias.return_value = {'compact_aslp_providers_v1': {'aliases': {}}}
+
+        on_event(self._create_event('Update', {'mappingRevision': 'licenses-nested'}), self.mock_context)
+
+        mock_client_instance.create_index.assert_called_once()
+        created_name = mock_client_instance.create_index.call_args[0][0]
+        self.assertEqual('compact_aslp_providers_v2', created_name)
+        mock_client_instance.update_aliases.assert_called_once_with(
+            [
+                {'remove': {'index': 'compact_aslp_providers_v1', 'alias': 'compact_aslp_providers'}},
+                {'add': {'index': 'compact_aslp_providers_v2', 'alias': 'compact_aslp_providers'}},
+            ]
+        )

@@ -10,8 +10,34 @@ from _common_smoke import add_common_python_to_path
 add_common_python_to_path()
 
 from common_smoke_test import investigation_smoke_tests as shared  # noqa: E402
+from common_smoke_test.cosmetology_smoke_common import (  # noqa: E402
+    get_all_provider_database_records as _provider_records,
+)
 from provider_fixture import disposable_provider  # noqa: E402
 from smoke_common import JURISDICTIONS  # noqa: E402
+
+
+def _psypact_provider_records(compact: str = 'psypact', provider_id: str | None = None):
+    """The shared helpers default the partition to cosm. These cases use the PsyPact provider."""
+    return _provider_records(compact=compact, provider_id=provider_id)
+
+
+shared.get_all_provider_database_records = _psypact_provider_records
+
+_requests_patch = shared.requests.patch
+
+
+def _patch_with_psypact_encumbrance_category(url, *args, **kwargs):
+    """The shared close body uses a Cosmetology category. PsyPact accepts its own list."""
+    body = kwargs.get('json')
+    encumbrance = body.get('encumbrance') if isinstance(body, dict) else None
+    categories = encumbrance.get('clinicalPrivilegeActionCategories') if isinstance(encumbrance, dict) else None
+    if categories == ['consumer harm']:
+        encumbrance['clinicalPrivilegeActionCategories'] = ['Other']
+    return _requests_patch(url, *args, **kwargs)
+
+
+shared.requests.patch = _patch_with_psypact_encumbrance_category
 
 
 def main():

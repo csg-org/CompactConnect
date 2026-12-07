@@ -88,6 +88,7 @@ class OpenSearchIndexManager(CustomResourceHandler):
             number_of_replicas=new_number_of_replicas,
         )
 
+        number_of_shards = int(properties['numberOfShards'])
         compacts = config.compacts
         for compact in compacts:
             # Use the alias name for the update - OpenSearch will resolve to the actual index
@@ -97,6 +98,13 @@ class OpenSearchIndexManager(CustomResourceHandler):
                 alias_name=alias_name,
                 new_number_of_replicas=new_number_of_replicas,
             )
+            if properties.get('mappingRevision') == 'licenses-nested':
+                self._ensure_nested_license_mapping(
+                    client=client,
+                    compact=compact,
+                    number_of_shards=number_of_shards,
+                    number_of_replicas=new_number_of_replicas,
+                )
 
     def _update_replica_count(
         self,
@@ -145,6 +153,49 @@ class OpenSearchIndexManager(CustomResourceHandler):
         client.update_index_settings(alias_name, new_settings)
 
         logger.info(f"Successfully updated '{actual_index_name}' to {new_number_of_replicas} replicas.")
+
+    def _ensure_nested_license_mapping(
+        self,
+        client: OpenSearchClient,
+        compact: str,
+        number_of_shards: int,
+        number_of_replicas: int,
+    ) -> None:
+        """Point the provider alias at an index whose licenses field is nested.
+
+        Public license search queries licenses as a nested type. An index created before that
+        mapping cannot change the field type in place, so this creates the next version and
+        moves the alias. New provider writes land on the alias.
+        """
+        alias_name = f'compact_{compact}_providers'
+        if not client.alias_exists(alias_name):
+            logger.info(f"Alias '{alias_name}' does not exist. Skipping nested license mapping.")
+            return
+
+        mapping = client.get_mapping(alias_name)
+        if not mapping:
+            logger.warning(f"Could not read the mapping for '{alias_name}'.")
+            return
+
+        current_index_name = next(iter(mapping.keys()))
+        licenses = mapping[current_index_name].get('mappings', {}).get('properties', {}).get('licenses', {})
+        if licenses.get('type') == 'nested':
+            logger.info(f"Index '{current_index_name}' already stores licenses as nested.")
+            return
+
+        new_index_name = f'compact_{compact}_providers_v2'
+        if not client.index_exists(new_index_name):
+            logger.info(f"Creating '{new_index_name}' with nested licenses.")
+            client.create_index(
+                new_index_name,
+                self._get_provider_index_mapping(number_of_shards, number_of_replicas),
+            )
+
+        alias_targets = client.get_alias(alias_name)
+        actions = [{'remove': {'index': index_name, 'alias': alias_name}} for index_name in alias_targets]
+        actions.append({'add': {'index': new_index_name, 'alias': alias_name}})
+        logger.info(f"Moving alias '{alias_name}' to '{new_index_name}'.")
+        client.update_aliases(actions)
 
     def on_delete(self, _properties: dict) -> CustomResourceResponse | None:
         """

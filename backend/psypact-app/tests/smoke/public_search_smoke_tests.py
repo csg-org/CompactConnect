@@ -124,6 +124,7 @@ if __name__ == '__main__':
         shared._assert_license_eligibility_for_smoke_license = (  # noqa: SLF001
             _assert_license_eligibility_for_smoke_license
         )
+        wait_for_opensearch_sync()
         provider_context = shared.test_public_search_endpoints_returns_details_of_provider()
         shared.test_public_query_endpoint_returns_ineligible_license_if_license_is_expired(
             provider_context=provider_context

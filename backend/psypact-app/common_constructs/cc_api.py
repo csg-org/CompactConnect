@@ -39,6 +39,8 @@ YMD_FORMAT = r'^[12]{1}[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
 ISO8601_DATETIME_FORMAT = r'^[12]{1}[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]{1,3})?Z$'  # noqa: E501
 SSN_FORMAT = r'^[0-9]{3}-[0-9]{2}-[0-9]{4}$'
 UUID4_FORMAT = r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab]{1}[0-9a-f]{3}-[0-9a-f]{12}'
+# Provider ids derived from an email are uuid5. Request bodies that name a provider accept any UUID version.
+UUID_FORMAT = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
 PHONE_NUMBER_FORMAT = r'^\+[0-9]{8,15}$'
 
 

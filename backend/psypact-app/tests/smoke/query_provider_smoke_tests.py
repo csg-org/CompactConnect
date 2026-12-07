@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """PsyPact entry point for the shared query-provider smoke test.
 
-The shared private-read test hardcodes compact aslp. This script replaces that
-one test and calls the other two from the shared copy. License responses here
-do not include a history list, so the general read walks history only when it
-is present.
+The shared private-read test hardcodes compact aslp, and the shared list query
+does not account for authorizations. This script replaces those checks. A
+compact admin receives private provider detail, so the detail comparison keeps
+ssnLastFour and dateOfBirth.
 """
 
 import json
@@ -89,8 +89,47 @@ def get_provider_data_with_read_private_access_smoke_test(test_staff_user_id: st
     shared.logger.info('Successfully fetched expected user profile.')
 
 
+def query_provider_user_smoke_test():
+    """Staff provider query. The list schema omits authorizations and the military note."""
+    test_user_profile = call_provider_users_me_endpoint()
+    provider_id = shared.provider_user_profile['providerId']
+    compact = shared.provider_user_profile['compact']
+    staff_users_headers = get_staff_user_auth_headers(shared.TEST_STAFF_USER_EMAIL)
+    post_response = requests.post(
+        url=shared.config.api_base_url + f'/v1/compacts/{compact}/providers/query',
+        headers=staff_users_headers,
+        json={'query': {'providerId': provider_id}},
+        timeout=10,
+    )
+    if post_response.status_code != 200:
+        raise SmokeTestFailureException(f'Failed to query provider. Response: {post_response.json()}')
+
+    providers = post_response.json()['providers']
+    if not providers:
+        raise SmokeTestFailureException(f'No providers returned by query. Response: {post_response.json()}')
+
+    provider_object = providers[0]
+    if 'ssn' in provider_object:
+        raise SmokeTestFailureException(f'unexpected ssn field returned. Response: {post_response.json()}')
+
+    test_user_profile.pop('ssnLastFour', None)
+    test_user_profile.pop('dateOfBirth', None)
+    test_user_profile.pop('licenses')
+    test_user_profile.pop('militaryAffiliations')
+    test_user_profile.pop('privileges')
+    test_user_profile.pop('encumberedStatus', None)
+    test_user_profile.pop('authorizations', None)
+    test_user_profile.pop('militaryStatusNote', None)
+
+    if provider_object != test_user_profile:
+        raise SmokeTestFailureException(
+            f'Provider list object does not match the profile.\n{DeepDiff(test_user_profile, provider_object)}'
+        )
+    shared.logger.info('Successfully queried expected provider record.')
+
+
 def get_general_provider_user_data_smoke_test():
-    """Staff readGeneral of this provider. License history is optional on this API."""
+    """Staff provider detail. A compact admin receives the private detail, including ssnLastFour and dateOfBirth."""
     test_user_profile = call_provider_users_me_endpoint()
     provider_id = shared.provider_user_profile['providerId']
     compact = shared.provider_user_profile['compact']
@@ -107,17 +146,6 @@ def get_general_provider_user_data_smoke_test():
     if 'ssn' in get_provider_general_provider_object:
         raise SmokeTestFailureException(f'unexpected ssn field returned. Response: {get_provider_response.json()}')
 
-    test_user_profile.pop('ssnLastFour', None)
-    test_user_profile.pop('dateOfBirth', None)
-    test_user_profile.pop('encumberedStatus', None)
-    for provider_license in test_user_profile['licenses']:
-        provider_license.pop('ssnLastFour', None)
-        provider_license.pop('dateOfBirth', None)
-        provider_license.pop('encumberedStatus', None)
-        for history_event in provider_license.get('history', []):
-            history_event['previous'].pop('ssnLastFour', None)
-            history_event['previous'].pop('dateOfBirth', None)
-            history_event['previous'].pop('encumberedStatus', None)
     for military_affiliation in test_user_profile['militaryAffiliations']:
         military_affiliation.pop('documentKeys', None)
 
@@ -148,7 +176,7 @@ if __name__ == '__main__':
         )
         try:
             get_general_provider_user_data_smoke_test()
-            shared.query_provider_user_smoke_test()
+            query_provider_user_smoke_test()
             get_provider_data_with_read_private_access_smoke_test(test_staff_user_id=test_user_sub)
             shared.logger.info('Query provider smoke tests passed')
         except SmokeTestFailureException as e:

@@ -96,6 +96,44 @@ class OpenSearchClient:
             operation_name='cluster_health',
         )
 
+    def get_mapping(self, index_name: str) -> dict:
+        """
+        Get the mapping for an index.
+
+        :param index_name: The name of the index (can be an alias)
+        :return: The mapping response from OpenSearch, keyed by concrete index name
+        :raises CCInternalException: If all retry attempts fail
+        """
+        return self._execute_with_retry(
+            operation=lambda: self._client.indices.get_mapping(index=index_name),
+            operation_name=f'get_mapping({index_name})',
+        )
+
+    def get_alias(self, alias_name: str) -> dict:
+        """
+        Get the indices an alias points at.
+
+        :param alias_name: The alias name
+        :return: The alias response from OpenSearch, keyed by concrete index name
+        :raises CCInternalException: If all retry attempts fail
+        """
+        return self._execute_with_retry(
+            operation=lambda: self._client.indices.get_alias(name=alias_name),
+            operation_name=f'get_alias({alias_name})',
+        )
+
+    def update_aliases(self, actions: list) -> None:
+        """
+        Apply alias add and remove actions in one request.
+
+        :param actions: OpenSearch alias actions
+        :raises CCInternalException: If all retry attempts fail
+        """
+        self._execute_with_retry(
+            operation=lambda: self._client.indices.update_aliases(body={'actions': actions}),
+            operation_name='update_aliases',
+        )
+
     def get_index_settings(self, index_name: str) -> dict:
         """
         Get the settings for an index.
