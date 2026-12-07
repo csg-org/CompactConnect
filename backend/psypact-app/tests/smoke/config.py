@@ -37,7 +37,7 @@ logger = _config_namespace['logger']
 class _Config(_CompactConnectConfig):
     @property
     def test_provider_id(self):
-        """Provider id of a practitioner who already has license records in the test environment."""
+        """Provider id for this process. Provider smoke scripts set this to the user they create."""
         return os.environ['CC_TEST_PROVIDER_ID']
 
 

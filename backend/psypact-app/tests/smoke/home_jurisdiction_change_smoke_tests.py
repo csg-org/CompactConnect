@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 
 import requests
 from config import config, logger
+from provider_fixture import disposable_provider
 from smoke_common import (
     SmokeTestFailureException,
     call_provider_users_me_endpoint,
@@ -153,7 +154,8 @@ def test_privileges_are_generated_from_the_home_license():
 
 if __name__ == '__main__':
     load_smoke_test_env()
-    test_home_jurisdiction_change_rejected_without_valid_license()
-    test_home_jurisdiction_change_accepted_for_licensed_state()
-    test_privileges_are_generated_from_the_home_license()
-    logger.info('Home jurisdiction smoke tests passed')
+    with disposable_provider('home-jurisdiction'):
+        test_home_jurisdiction_change_rejected_without_valid_license()
+        test_home_jurisdiction_change_accepted_for_licensed_state()
+        test_privileges_are_generated_from_the_home_license()
+        logger.info('Home jurisdiction smoke tests passed')

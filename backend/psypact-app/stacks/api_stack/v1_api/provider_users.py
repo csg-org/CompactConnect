@@ -43,6 +43,12 @@ class ProviderUsers:
         # Add the GET method for /v1/provider-users/me
         self._add_get_provider_user_me()
 
+        # /v1/provider-users/me/military-affiliation
+        self.provider_users_me_military_affiliation_resource = self.provider_users_me_resource.add_resource(
+            'military-affiliation'
+        )
+        self._add_provider_user_me_military_affiliation()
+
         # /v1/provider-users/me/home-jurisdiction
         self.provider_users_me_home_jurisdiction_resource = self.provider_users_me_resource.add_resource(
             'home-jurisdiction'

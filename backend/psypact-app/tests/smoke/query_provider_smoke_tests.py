@@ -12,6 +12,7 @@ from deepdiff import DeepDiff
 add_common_python_to_path()
 
 from common_smoke_test import query_provider_smoke_tests as shared  # noqa: E402
+from provider_fixture import disposable_provider  # noqa: E402
 from smoke_common import (  # noqa: E402
     SmokeTestFailureException,
     call_provider_users_me_endpoint,
@@ -86,23 +87,25 @@ def get_provider_data_with_read_private_access_smoke_test(test_staff_user_id: st
 
 if __name__ == '__main__':
     load_smoke_test_env()
-    provider_user_profile = call_provider_users_me_endpoint()
-    # The shared tests read this global from their own module.
-    shared.provider_user_profile = provider_user_profile
-    provider_compact = provider_user_profile['compact']
-    # ensure the test staff user is in the same compact as the test provider user without 'readPrivate' permissions
-    test_user_sub = create_test_staff_user(
-        email=shared.TEST_STAFF_USER_EMAIL,
-        compact=provider_compact,
-        jurisdiction='oh',
-        permissions={'actions': {'admin'}, 'jurisdictions': {'oh': {'write', 'admin'}}},
-    )
-    try:
-        shared.get_general_provider_user_data_smoke_test()
-        shared.query_provider_user_smoke_test()
-        get_provider_data_with_read_private_access_smoke_test(test_staff_user_id=test_user_sub)
-        shared.logger.info('Query provider smoke tests passed')
-    except SmokeTestFailureException as e:
-        shared.logger.error(f'Query provider smoke tests failed: {str(e)}')
-    finally:
-        delete_test_staff_user(shared.TEST_STAFF_USER_EMAIL, user_sub=test_user_sub, compact=provider_compact)
+    with disposable_provider('query-provider'):
+        provider_user_profile = call_provider_users_me_endpoint()
+        # The shared tests read this global from their own module.
+        shared.provider_user_profile = provider_user_profile
+        provider_compact = provider_user_profile['compact']
+        # ensure the test staff user is in the same compact as the test provider user without 'readPrivate' permissions
+        test_user_sub = create_test_staff_user(
+            email=shared.TEST_STAFF_USER_EMAIL,
+            compact=provider_compact,
+            jurisdiction='oh',
+            permissions={'actions': {'admin'}, 'jurisdictions': {'oh': {'write', 'admin'}}},
+        )
+        try:
+            shared.get_general_provider_user_data_smoke_test()
+            shared.query_provider_user_smoke_test()
+            get_provider_data_with_read_private_access_smoke_test(test_staff_user_id=test_user_sub)
+            shared.logger.info('Query provider smoke tests passed')
+        except SmokeTestFailureException as e:
+            shared.logger.error(f'Query provider smoke tests failed: {str(e)}')
+            raise
+        finally:
+            delete_test_staff_user(shared.TEST_STAFF_USER_EMAIL, user_sub=test_user_sub, compact=provider_compact)

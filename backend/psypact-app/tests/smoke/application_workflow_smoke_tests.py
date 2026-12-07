@@ -4,11 +4,11 @@ Run from backend/psypact-app:
 
     python3 tests/smoke/application_workflow_smoke_tests.py
 
-The script reads tests/smoke/smoke_tests_env.json. It creates a provider Cognito
-user for a test email, writes that user's provider, license, and authorization
-records through the PSYPRO migration schemas, and deletes the user and that
-partition at the end. The provider id is the one the migration derives from the
-email. A passing run leaves every execution it started in Succeeded, except a
+The script reads tests/smoke/smoke_tests_env.json. provider_fixture creates a
+provider Cognito user for a test email, writes that user's provider, license, and
+authorization records through the PSYPRO migration schemas, and deletes the user
+and that partition at the end. The provider id is the one the migration derives
+from the email. A passing run leaves every execution it started in Succeeded, except a
 generation an abort scenario stopped. A failed run stops only this run's
 still-running executions.
 
@@ -31,20 +31,17 @@ so the scenario can read the application items after reopen. An empty value is
 treated as unset.
 """
 
-import importlib.util
 import os
 import time
-from datetime import date, timedelta
-from pathlib import Path
 from uuid import uuid4
 
 import boto3
 import requests
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
+from provider_fixture import PROVIDER_PASSWORD, disposable_provider
 from smoke_common import (
     SmokeTestFailureException,
-    cleanup_test_provider_records,
     config,
     create_test_staff_user,
     delete_test_staff_user,
@@ -73,7 +70,6 @@ SECTION_BODIES = {
 }
 COMPLETE_REVIEW_ACTIONS = frozenset({'ADVANCE', 'APPROVE', 'REJECT'})
 POLL_SECONDS = 90
-_PROVIDER_PASSWORD = 'TestPass123!'  # noqa: S105 test credential for the provider created by this run
 
 
 class _ProviderLogin:
@@ -95,7 +91,7 @@ class _ProviderLogin:
         if self.token is None:
             if not self.email:
                 raise SmokeTestFailureException('Provider login was not started')
-            tokens = get_user_tokens(self.email, _PROVIDER_PASSWORD, is_staff=False)
+            tokens = get_user_tokens(self.email, PROVIDER_PASSWORD, is_staff=False)
             self.token = tokens['IdToken']
         return {'Authorization': 'Bearer ' + self.token}
 
@@ -257,6 +253,7 @@ class ApplicationWalk:
                 if code != 'UnexpectedLambdaException' or attempt == 2:
                     raise
                 time.sleep(2)
+        raise SmokeTestFailureException(f'Staff auth headers were not returned for {email}')
 
     def _request(self, method: str, suffix: str, role: str, body: dict | None, params: dict | None):
         base = self.base if role == 'applicant' else self.staff_base
@@ -687,123 +684,6 @@ def expiry_then_reopen(compact: str, staff: dict[str, dict]):
     walk.deactivate()
 
 
-def _load_migrate():
-    """The migration module is the only place that dumps provider-table items."""
-    module_path = Path(__file__).resolve().parents[2] / 'lambdas' / 'python' / 'psypro-source-query' / 'migrate.py'
-    spec = importlib.util.spec_from_file_location('psypro_source_migrate', module_path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _migrated_provider_items(email: str) -> list[dict]:
-    """One approved practitioner, dumped by the same schemas the migration writes."""
-    migrate = _load_migrate()
-    expiration = (date.today() + timedelta(days=365)).isoformat()
-    result = migrate.plan_migration(
-        approval_rows=[
-            {
-                'UserId': 1,
-                'authorizationType': 'APIT',
-                'ApprovalDate': '2026-01-01',
-                'dateOfExpiration': expiration,
-                'renewalStatus': 0,
-            }
-        ],
-        home_rows=[{'UserId': 1, 'Abbreviation': 'CO'}],
-        demographics={
-            1: {
-                'firstName': 'Smoke',
-                'lastName': 'Provider',
-                'birthDate': '1980-01-02',
-                'ssn': '1234',
-                'mailingAddress1': '1 Main St',
-                'mailingCity': 'Denver',
-                'mailingState': 'CO',
-                'mailingZip': '80202',
-            }
-        },
-        emails={1: email},
-        licenses=[
-            {
-                'userId': 1,
-                'jurisdiction': 'CO',
-                'licenseType': 'Psychologist',
-                'licensureNumber': 'SMOKE-1',
-                'issueDate': '2019-05-01',
-                'status': 'Active',
-            }
-        ],
-        home_declarations=[
-            {
-                'userId': 1,
-                'StateAbbreviation': 'CO',
-                'validated': True,
-                'UpdatedAt': '2026-01-01T00:00:00+00:00',
-            }
-        ],
-    )
-    missing = {'provider', 'license', 'authorization'} - {item['type'] for item in result['items']}
-    if missing:
-        raise SmokeTestFailureException(
-            'Migration schemas did not produce '
-            + ', '.join(sorted(missing))
-            + f' records (skippedProviders={result["skippedProviders"]}, skippedLicenses={result["skippedLicenses"]})'
-        )
-    provider_id = migrate.provider_id_for_email(email)
-    if any(item.get('providerId') != provider_id for item in result['items']):
-        raise SmokeTestFailureException(f'Migration did not use the email-derived provider id for {email}')
-    return result['items']
-
-
-def _provider_id(items: list[dict]) -> str:
-    provider = next(item for item in items if item.get('type') == 'provider')
-    return provider['providerId']
-
-
-def _require_empty_provider_partition(provider_id: str, compact: str) -> None:
-    partition_key = f'{compact}#PROVIDER#{provider_id}'
-    existing = config.provider_user_dynamodb_table.query(KeyConditionExpression=Key('pk').eq(partition_key), Limit=1)
-    if existing.get('Items'):
-        raise SmokeTestFailureException(
-            f'Provider {provider_id} already has records. Refusing to replace them for this run.'
-        )
-
-
-def _create_provider_user(email: str, provider_id: str, compact: str) -> None:
-    """Create the Cognito user whose token carries the email-derived provider id."""
-    config.cognito_client.admin_create_user(
-        UserPoolId=config.cognito_provider_user_pool_id,
-        Username=email,
-        UserAttributes=[
-            {'Name': 'email', 'Value': email},
-            {'Name': 'email_verified', 'Value': 'true'},
-            {'Name': 'custom:compact', 'Value': compact},
-            {'Name': 'custom:providerId', 'Value': provider_id},
-        ],
-        MessageAction='SUPPRESS',
-    )
-    config.cognito_client.admin_set_user_password(
-        UserPoolId=config.cognito_provider_user_pool_id,
-        Username=email,
-        Password=_PROVIDER_PASSWORD,
-        Permanent=True,
-    )
-    logger.info('Created provider user %s', email)
-
-
-def _delete_provider_user(email: str) -> None:
-    config.cognito_client.admin_delete_user(UserPoolId=config.cognito_provider_user_pool_id, Username=email)
-    logger.info('Deleted provider user %s', email)
-
-
-def _put_provider_records(items: list[dict]) -> None:
-    with config.provider_user_dynamodb_table.batch_writer() as batch:
-        for item in items:
-            batch.put_item(Item=item)
-    logger.info('Wrote %s migrated provider records', len(items))
-
-
 def _call_provider_me() -> dict:
     """A cold start can take longer than the shared helper's 10 second timeout."""
     url = config.api_base_url + '/v1/provider-users/me'
@@ -899,56 +779,44 @@ def _create_staff(compact: str) -> list[tuple[str, str, str]]:
 def main():
     load_smoke_test_env()
     _OWNED.reset()
-    provider_email = f'application-provider-{uuid4().hex[:8]}@example.com'
     created = []
-    provider_id = None
     compact = 'psypact'
-    created_provider_user = False
-    wrote_provider_records = False
     passed = False
-    try:
-        items = _migrated_provider_items(provider_email)
-        provider_id = _provider_id(items)
-        _require_empty_provider_partition(provider_id, compact)
-        _create_provider_user(provider_email, provider_id, compact)
-        created_provider_user = True
-        _PROVIDER.start(provider_email)
-        _put_provider_records(items)
-        wrote_provider_records = True
-        provider = _call_provider_me()
-        compact = provider['compact']
-        if provider.get('providerId') != provider_id:
-            raise SmokeTestFailureException(
-                f'Signed-in provider id {provider.get("providerId")} does not match {provider_id}'
-            )
-        created = _create_staff(compact)
-        staff = {role: {'email': email, 'sub': sub} for role, email, sub in created}
-        expiry_wait = _env('CC_TEST_APPLICATION_EXPIRY_WAIT_SECONDS')
-        if expiry_wait:
-            logger.info('Running the expiry scenario only')
-            expiry_then_reopen(compact, staff)
-        else:
-            logger.info('Expiry scenario skipped. Set CC_TEST_APPLICATION_EXPIRY_WAIT_SECONDS to run it alone.')
-            first_review_loops_then_approve(compact, staff)
-            second_review_loops_then_reject(compact, staff)
-            final_review_loops_then_approve_from_committee(compact, staff)
-            committee_changes_then_final_committee_reject(compact, staff)
-            admin_override_and_deactivate(compact, staff)
-            reopen_preserves_reviews(compact, staff)
-        _assert_owned_executions_finished()
-        passed = True
-        logger.info('Application workflow smoke tests passed')
-    finally:
-        for role, email, sub in created:
-            delete_test_staff_user(email, sub, compact)
-            logger.info('Deleted %s reviewer %s', role, email)
-        if wrote_provider_records and provider_id:
-            cleanup_test_provider_records(provider_id, compact)
-        if created_provider_user:
-            _delete_provider_user(provider_email)
-        _PROVIDER.clear()
-        if not passed:
-            _stop_owned_running_executions()
+    with disposable_provider('application-provider') as created_provider:
+        provider_email = created_provider['email']
+        provider_id = created_provider['provider_id']
+        try:
+            _PROVIDER.start(provider_email)
+            provider = _call_provider_me()
+            compact = provider['compact']
+            if provider.get('providerId') != provider_id:
+                raise SmokeTestFailureException(
+                    f'Signed-in provider id {provider.get("providerId")} does not match {provider_id}'
+                )
+            created = _create_staff(compact)
+            staff = {role: {'email': email, 'sub': sub} for role, email, sub in created}
+            expiry_wait = _env('CC_TEST_APPLICATION_EXPIRY_WAIT_SECONDS')
+            if expiry_wait:
+                logger.info('Running the expiry scenario only')
+                expiry_then_reopen(compact, staff)
+            else:
+                logger.info('Expiry scenario skipped. Set CC_TEST_APPLICATION_EXPIRY_WAIT_SECONDS to run it alone.')
+                first_review_loops_then_approve(compact, staff)
+                second_review_loops_then_reject(compact, staff)
+                final_review_loops_then_approve_from_committee(compact, staff)
+                committee_changes_then_final_committee_reject(compact, staff)
+                admin_override_and_deactivate(compact, staff)
+                reopen_preserves_reviews(compact, staff)
+            _assert_owned_executions_finished()
+            passed = True
+            logger.info('Application workflow smoke tests passed')
+        finally:
+            for role, email, sub in created:
+                delete_test_staff_user(email, sub, compact)
+                logger.info('Deleted %s reviewer %s', role, email)
+            _PROVIDER.clear()
+            if not passed:
+                _stop_owned_running_executions()
 
 
 if __name__ == '__main__':

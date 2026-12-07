@@ -10,6 +10,7 @@ from _common_smoke import add_common_python_to_path
 add_common_python_to_path()
 
 from common_smoke_test import investigation_smoke_tests as shared  # noqa: E402
+from provider_fixture import disposable_provider  # noqa: E402
 from smoke_common import JURISDICTIONS  # noqa: E402
 
 
@@ -18,11 +19,15 @@ def main():
     shared.INVESTIGATION_SMOKE_COMPACT = 'psypact'
     shared.logger.info('Starting investigation smoke tests...')
 
+    shared.load_smoke_test_env()
+    with disposable_provider('investigation'):
+        _run_investigation_cases()
+
+
+def _run_investigation_cases():
     staff_user_email = None
     staff_user_sub = None
-
     try:
-        shared.load_smoke_test_env()
         shared.setup_test_environment()
 
         staff_user_email = 'test-investigation-admin@example.com'

@@ -6,6 +6,7 @@ class CompactConfigUtility:
         'coun': 'Counseling',
         'octp': 'Occupational Therapy',
         'aslp': 'Audiology and Speech Language Pathology',
+        'psypact': 'Psychology Interjurisdictional Compact',
     }
 
     # Mapping of jurisdiction postal abbreviations to full state names

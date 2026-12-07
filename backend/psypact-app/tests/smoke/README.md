@@ -18,14 +18,11 @@ You must have access to a deployed sandbox environment of the Compact Connect AP
 
 - **Security Profile**: Your `cdk.context.json` file must have `"security_profile": "VULNERABLE"` set. This allows the smoke tests to create users programmatically using the boto3 Cognito client.
 
-### 2. Registered Provider User
+### 2. Provider user
 
-You must have a registered provider user in your sandbox environment. This user will be used by the smoke tests to authenticate and perform various operations.
+Query provider, account recovery, home jurisdiction, investigation, public search, encumbrance, military affiliation, and the application workflow each create a Cognito user and provider records for that run, then delete them. Those scripts do not use a pre-registered practitioner.
 
-**To create a registered provider user:**
-1. Register a provider user through the normal registration flow in your sandbox environment
-2. Ensure the user has at least one active license record
-3. Note the user's email address and password - you'll need these for the environment variables
+`practitioner_email_update_smoke_tests.py` still signs in as the practitioner named by `CC_TEST_PROVIDER_USER_USERNAME` and `CC_TEST_PROVIDER_USER_PASSWORD`.
 
 ### 3. AWS Credentials
 
@@ -77,9 +74,9 @@ Install the required Python packages. The smoke tests use the same dependencies 
    - `CC_TEST_COGNITO_STAFF_USER_POOL_CLIENT_ID`: Cognito client ID for staff users
    - `CC_TEST_COGNITO_PROVIDER_USER_POOL_ID`: Cognito user pool ID for provider users
    - `CC_TEST_COGNITO_PROVIDER_USER_POOL_CLIENT_ID`: Cognito client ID for provider users
-   - `CC_TEST_PROVIDER_ID`: Provider id of a practitioner who already has license records. Encumbrance, investigation, and public search use this id. Privileges are generated when that provider is read; they are not stored.
-   - `CC_TEST_PROVIDER_USER_USERNAME`: Email address of your registered provider user
-   - `CC_TEST_PROVIDER_USER_PASSWORD`: Password for your registered provider user
+   - `CC_TEST_PROVIDER_ID`: Only `practitioner_email_update_smoke_tests.py` reads the standing provider id. The other provider scripts replace this for the run.
+   - `CC_TEST_PROVIDER_USER_USERNAME`: Email address for `practitioner_email_update_smoke_tests.py`
+   - `CC_TEST_PROVIDER_USER_PASSWORD`: Password for that email-update user
    - `ENVIRONMENT_NAME`: Name of your sandbox environment
    - `AWS_DEFAULT_REGION`: AWS region where your sandbox is deployed (e.g., `us-east-1`)
 
@@ -120,12 +117,15 @@ python3 tests/smoke/application_workflow_smoke_tests.py
 Some tests require manual interaction:
 
 - **`practitioner_email_update_smoke_tests.py`**: Requires you to manually enter email verification codes sent to your email address.
+- **`account_recovery_smoke_tests.py`**: The wrong-password checks run on their own. The recovery flow after that waits for the recovery email. Run the file directly when you can read that inbox.
 
 ### Tests Creating Test Data
 
 Many tests create temporary test data (staff users, configurations, etc.) and clean it up automatically. However, if a test fails partway through, you may need to manually clean up test data.
 
-`application_workflow_smoke_tests.py` creates a provider Cognito user for a test email, writes that user's provider, license, and authorization records by calling the PSYPRO migration planner, and deletes the user and that partition when the run ends. The provider id is the one the migration derives from the email. A passing run checks that every execution it started reached Succeeded, except a generation an abort scenario stopped. A failed run stops only this run's still-running executions. The caller-driven run reopens an application after an admin deactivation and after the script aborts its running execution. Each of those stops is run once before reviewers exist and once after section reviews have been saved. After reopen, the same reviewers edit those reviews, and the script checks that the original review objects were updated. The script will not replace records that are already there.
+`provider_fixture.py` creates a provider Cognito user for a test email, writes that user's provider, license, and authorization records by calling the PSYPRO migration planner, and deletes the user and that partition when the run ends. Query provider, account recovery, home jurisdiction, investigation, public search, encumbrance, military affiliation, and the application workflow use it. The provider id is the one the migration derives from the email. The fixture will not replace records that are already there.
+
+`application_workflow_smoke_tests.py` uses that fixture. A passing run checks that every execution it started reached Succeeded, except a generation an abort scenario stopped. A failed run stops only this run's still-running executions. The caller-driven run reopens an application after an admin deactivation and after the script aborts its running execution. Each of those stops is run once before reviewers exist and once after section reviews have been saved. After reopen, the same reviewers edit those reviews, and the script checks that the original review objects were updated.
 
 ## Troubleshooting
 
@@ -137,8 +137,7 @@ Many tests create temporary test data (staff users, configurations, etc.) and cl
    - Check that the tables exist in the specified region
 
 2. **"Failed to authenticate" or Cognito errors**
-   - Verify that `CC_TEST_PROVIDER_USER_USERNAME` and `CC_TEST_PROVIDER_USER_PASSWORD` are correct
-   - Ensure the provider user exists and is registered in your sandbox environment
+   - For the email-update script, verify that `CC_TEST_PROVIDER_USER_USERNAME` and `CC_TEST_PROVIDER_USER_PASSWORD` are correct
    - Check that `security_profile: "VULNERABLE"` is set in your `cdk.context.json`
 
 

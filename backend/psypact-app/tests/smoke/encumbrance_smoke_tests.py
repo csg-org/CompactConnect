@@ -12,6 +12,7 @@ live PsyPact member, so a privilege is generated in the other live member.
 import time
 
 import requests
+from provider_fixture import disposable_provider
 from smoke_common import (
     SmokeTestFailureException,
     call_provider_details_endpoint,
@@ -778,8 +779,6 @@ def run_encumbrance_smoke_tests():
 
 
 if __name__ == '__main__':
-    # Load environment variables from smoke_tests_env.json
     load_smoke_test_env()
-
-    # Run the complete test suite
-    run_encumbrance_smoke_tests()
+    with disposable_provider('encumbrance'):
+        run_encumbrance_smoke_tests()
