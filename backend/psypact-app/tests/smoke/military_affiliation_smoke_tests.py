@@ -102,7 +102,8 @@ def test_military_affiliation_patch_update():
     military_affiliations = provider_data.get('militaryAffiliations')
     if not military_affiliations or not all(ma['status'] == 'inactive' for ma in military_affiliations):
         raise SmokeTestFailureException(f'Not all military affiliation records are inactive: {military_affiliations}')
-    if provider_data.get('militaryStatus') is not None:
+    # Ending an affiliation removes the stored field. The response schema then fills notApplicable.
+    if provider_data.get('militaryStatus') not in (None, 'notApplicable'):
         raise SmokeTestFailureException(
             f'Military status was not removed. Status: {provider_data.get("militaryStatus")}'
         )

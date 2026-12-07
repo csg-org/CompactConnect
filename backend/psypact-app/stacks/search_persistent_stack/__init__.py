@@ -106,6 +106,7 @@ class SearchPersistentStack(AppStack):
             self,
             construct_id='searchHandler',
             opensearch_domain=self.provider_search_domain.domain,
+            compact_configuration_table=persistent_stack.compact_configuration_table,
             vpc_stack=vpc_stack,
             vpc_subnets=self.provider_search_domain.vpc_subnets,
             lambda_role=self.search_api_lambda_role,
