@@ -22,10 +22,10 @@ from cdk_nag import NagSuppressions
 from common_constructs.access_logs_bucket import AccessLogsBucket
 from common_constructs.backup_plan import CCBackupPlan
 from common_constructs.bucket import Bucket
-from common_constructs.python_function import PythonFunction
 from common_constructs.stack import Stack
 from constructs import Construct
 
+from common_constructs.psypact_python_function import PythonFunction
 from stacks.backup_infrastructure_stack import BackupInfrastructureStack
 
 

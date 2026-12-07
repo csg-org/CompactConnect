@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from aws_cdk.aws_secretsmanager import Secret
 from cdk_nag import NagSuppressions
-from common_constructs.python_function import PythonFunction
 from common_constructs.stack import Stack
 
+from common_constructs.psypact_python_function import PythonFunction
 from stacks import persistent_stack as ps
 
 

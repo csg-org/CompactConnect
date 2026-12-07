@@ -27,9 +27,10 @@ from aws_cdk.aws_stepfunctions import (
 )
 from aws_cdk.aws_stepfunctions_tasks import LambdaInvoke
 from cdk_nag import NagSuppressions
-from common_constructs.python_function import PythonFunction
 from common_constructs.stack import Stack
 from constructs import Construct
+
+from common_constructs.psypact_python_function import PythonFunction
 
 _APP_ROOT = Path(__file__).resolve().parents[2]
 _COMMON = _APP_ROOT / 'lambdas' / 'python' / 'common'
