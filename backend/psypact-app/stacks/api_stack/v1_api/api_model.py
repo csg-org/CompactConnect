@@ -132,7 +132,7 @@ class ApiModel:
                             'providerId': JsonSchema(
                                 type=JsonSchemaType.STRING,
                                 description='Internal UUID for the provider',
-                                pattern=cc_api.UUID_FORMAT,
+                                pattern=cc_api.UUID4_FORMAT,
                             ),
                             'jurisdiction': JsonSchema(
                                 type=JsonSchemaType.STRING,

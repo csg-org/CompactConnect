@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import unittest
+import uuid
 from datetime import date
 from pathlib import Path
 
@@ -115,6 +116,7 @@ class TestPsyproMigration(unittest.TestCase):
         by_type = {item['type']: item for item in result['items']}
         provider_id = migrate.provider_id_for_email('ada@example.com')
         partition_key = f'psypact#PROVIDER#{provider_id}'
+        self.assertEqual(4, uuid.UUID(provider_id).version)
         self.assertEqual(provider_id, migrate.provider_id_for_email('Ada@Example.com'))
         self.assertTrue(by_type['authorization']['isActive'])
         self.assertEqual('Suspended', by_type['authorization']['renewalStatus'])
