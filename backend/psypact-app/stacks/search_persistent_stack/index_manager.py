@@ -185,7 +185,5 @@ class IndexManagerCustomResource(Construct):
                 'numberOfReplicas': PROD_NUMBER_OF_REPLICAS
                 if self._is_prod_environment
                 else NON_PROD_NUMBER_OF_REPLICAS,
-                # Changing this value runs the alias move onto an index with nested licenses.
-                'mappingRevision': 'licenses-nested',
             },
         )
