@@ -15,7 +15,6 @@ import {
     autoLogoutConfig,
     getCognitoConfig
 } from '@utils/auth';
-import { refreshAmplifySession } from '@utils/cognitoAuth';
 import localStorage from '@store/local.storage';
 import { Compact } from '@models/Compact/Compact.model';
 import { PurchaseFlowStep } from '@/models/PurchaseFlowStep/PurchaseFlowStep.model';
@@ -313,7 +312,6 @@ export default {
             expires_in: expiresIn,
             id_token: idToken,
             refresh_token: refreshToken,
-            amplify_session: amplifySession,
         } = tokenResponse || {};
 
         authStorage.setItem(AUTH_TYPE, authType);
@@ -328,10 +326,6 @@ export default {
 
         if (refreshToken) {
             authStorage.setItem(tokens[authType].REFRESH_TOKEN, refreshToken);
-        }
-
-        if (amplifySession) {
-            authStorage.setItem(tokens[authType].AMPLIFY_SESSION, 'true');
         }
 
         if (expiresIn) {
@@ -359,36 +353,20 @@ export default {
     setRefreshTokenTimeout: async ({ rootState, commit, dispatch }, { refreshToken, expiresIn, authType }) => {
         const { appMode } = rootState;
         const { clientId: cognitoClientId, authDomain: cognitoAuthDomain } = getCognitoConfig(appMode, authType);
+        const params = new URLSearchParams();
         const refreshInMs = moment().add(expiresIn, 'seconds').subtract(1, 'minutes').diff(moment(), 'milliseconds');
         const refreshTokens = async () => {
-            const usesAmplify = authStorage.getItem(tokens[authType]?.AMPLIFY_SESSION) === 'true';
             let isError = false;
-            let data = {};
 
-            if (usesAmplify) {
-                // Custom auth keeps the Cognito device inside Amplify and refreshes through it.
-                const tokenResponse = await refreshAmplifySession(appMode, authType).catch(() => null);
+            params.append('grant_type', 'refresh_token');
+            params.append('client_id', cognitoClientId || '');
+            params.append('refresh_token', refreshToken);
 
-                if (tokenResponse?.access_token) {
-                    data = tokenResponse;
-                } else {
-                    isError = true;
-                }
-            } else {
-                const params = new URLSearchParams();
+            const { data } = await axios.post(`${cognitoAuthDomain}/oauth2/token`, params).catch(() => {
+                isError = true;
 
-                params.append('grant_type', 'refresh_token');
-                params.append('client_id', cognitoClientId || '');
-                params.append('refresh_token', refreshToken);
-
-                const response = await axios.post(`${cognitoAuthDomain}/oauth2/token`, params).catch(() => {
-                    isError = true;
-
-                    return { data: {}};
-                });
-
-                data = response.data;
-            }
+                return { data: {}};
+            });
 
             if (!isError) {
                 dispatch('storeAuthTokens', { tokenResponse: data, authType });

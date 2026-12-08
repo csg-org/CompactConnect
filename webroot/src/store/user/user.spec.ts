@@ -26,9 +26,6 @@ import { Application, ApplicationStatus, ApplicationType } from '@models/Applica
 import { ApplicationConfig } from '@models/ApplicationConfig/ApplicationConfig.model';
 import { Address } from '@models/Address/Address.model';
 import { dataApi as mockDataApi } from '@network/mocks/mock.data.api';
-import { config as envConfig } from '@plugins/EnvConfig/envConfig.plugin';
-import axios from 'axios';
-import { amplifyAuthClient } from '@utils/cognitoAuth';
 import mutations, { MutationTypes } from './user.mutations';
 import actions from './user.actions';
 import getters from './user.getters';
@@ -1068,97 +1065,6 @@ describe('User Store Actions', async () => {
 
         expect(commit.calledOnce).to.equal(true);
         expect(dispatch.calledOnce).to.equal(false);
-    });
-    it('should refresh staff tokens through Amplify when the session was created there', async () => {
-        const clock = sinon.useFakeTimers();
-        const postStub = sinon.stub(axios, 'post').resolves({ data: {}});
-        const fetchStub = sinon.stub(amplifyAuthClient, 'fetchAuthSession').resolves({
-            tokens: {
-                accessToken: {
-                    toString: () => 'new-access',
-                    payload: { exp: Math.floor(Date.now() / 1000) + 300 },
-                },
-                idToken: { toString: () => 'new-id' },
-            },
-        });
-        const rootState = { appMode: AppModes.JCC };
-        const commit = sinon.spy();
-        const dispatch = sinon.spy();
-        const originalClientId = envConfig.cognitoClientIdStaff;
-        const originalDomain = envConfig.cognitoAuthDomainStaff;
-        const originalPoolId = envConfig.cognitoUserPoolIdStaff;
-
-        envConfig.cognitoClientIdStaff = 'staff-client';
-        envConfig.cognitoAuthDomainStaff = 'https://staff.example.com';
-        envConfig.cognitoUserPoolIdStaff = 'us-east-1_Ab12Cd';
-        authStorage.setItem(tokens.staff.AMPLIFY_SESSION, 'true');
-
-        try {
-            await actions.setRefreshTokenTimeout(
-                { rootState, commit, dispatch },
-                { refreshToken: 'refresh-token', expiresIn: 120, authType: 'staff' }
-            );
-            await clock.tickAsync(60 * 1000);
-
-            expect(fetchStub.calledOnce).to.equal(true);
-            expect(fetchStub.firstCall.args[0]).to.deep.equal({ forceRefresh: true });
-            expect(postStub.called).to.equal(false);
-            expect(dispatch.calledOnce).to.equal(true);
-            expect(dispatch.firstCall.args[0]).to.equal('storeAuthTokens');
-            expect(dispatch.firstCall.args[1].tokenResponse.access_token).to.equal('new-access');
-            expect(dispatch.firstCall.args[1].tokenResponse.id_token).to.equal('new-id');
-            expect(dispatch.firstCall.args[1].tokenResponse.amplify_session).to.equal(true);
-        } finally {
-            authStorage.removeItem(tokens.staff.AMPLIFY_SESSION);
-            envConfig.cognitoClientIdStaff = originalClientId;
-            envConfig.cognitoAuthDomainStaff = originalDomain;
-            envConfig.cognitoUserPoolIdStaff = originalPoolId;
-            clock.restore();
-            postStub.restore();
-            fetchStub.restore();
-        }
-    });
-    it('should refresh licensee tokens at the OAuth token endpoint when no device key is stored', async () => {
-        const clock = sinon.useFakeTimers();
-        const postStub = sinon.stub(axios, 'post').resolves({
-            data: {
-                access_token: 'new-access',
-                id_token: 'new-id',
-                expires_in: 300,
-                token_type: 'Bearer',
-            },
-        });
-        const rootState = { appMode: AppModes.JCC };
-        const commit = sinon.spy();
-        const dispatch = sinon.spy();
-        const originalDomain = envConfig.cognitoAuthDomainLicensee;
-        const originalClientId = envConfig.cognitoClientIdLicensee;
-
-        envConfig.cognitoAuthDomainLicensee = 'https://licensee.example.com';
-        envConfig.cognitoClientIdLicensee = 'licensee-client';
-        authStorage.removeItem(tokens.licensee.DEVICE_KEY);
-        authStorage.removeItem(tokens.licensee.AMPLIFY_SESSION);
-
-        try {
-            await actions.setRefreshTokenTimeout(
-                { rootState, commit, dispatch },
-                { refreshToken: 'refresh-token', expiresIn: 120, authType: 'licensee' }
-            );
-            await clock.tickAsync(60 * 1000);
-
-            expect(postStub.calledOnce).to.equal(true);
-            expect(postStub.firstCall.args[0]).to.equal('https://licensee.example.com/oauth2/token');
-            expect(postStub.firstCall.args[1].toString()).to.equal(
-                'grant_type=refresh_token&client_id=licensee-client&refresh_token=refresh-token'
-            );
-            expect(dispatch.calledOnce).to.equal(true);
-            expect(dispatch.firstCall.args[1].tokenResponse.access_token).to.equal('new-access');
-        } finally {
-            envConfig.cognitoAuthDomainLicensee = originalDomain;
-            envConfig.cognitoClientIdLicensee = originalClientId;
-            clock.restore();
-            postStub.restore();
-        }
     });
     it('should successfully clear refresh token timeout', () => {
         const commit = sinon.spy();

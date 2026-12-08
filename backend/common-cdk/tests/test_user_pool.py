@@ -74,6 +74,15 @@ class TestUserPool(TestCase):
             },
         )
 
+    def test_device_tracking_is_disabled(self):
+        _make_pool(self.stack)
+
+        template = Template.from_stack(self.stack)
+        pools = template.find_resources(CfnUserPool.CFN_RESOURCE_TYPE_NAME)
+        self.assertEqual(1, len(pools))
+        for pool in pools.values():
+            self.assertNotIn('DeviceConfiguration', pool['Properties'])
+
     # --- password policy ----------------------------------------------------
 
     def test_password_policy_min_length_12(self):
