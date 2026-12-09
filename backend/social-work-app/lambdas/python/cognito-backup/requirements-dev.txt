@@ -41,7 +41,7 @@ markupsafe==3.0.3
     # via werkzeug
 moto[cognitoidp,s3]==5.2.5
     # via -r cognito-backup/requirements-dev.in
-packaging==26.2
+packaging==26.3
     # via pytest
 pluggy==1.6.0
     # via pytest
