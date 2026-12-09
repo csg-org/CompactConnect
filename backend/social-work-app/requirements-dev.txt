@@ -28,7 +28,7 @@ defusedxml==0.7.1
     # via py-serializable
 faker==40.44.0
     # via -r requirements-dev.in
-filelock==4.2.4
+filelock==4.4.1
     # via cachecontrol
 idna==3.19
     # via requests
@@ -98,9 +98,6 @@ tomli==2.4.1
 tomli-w==1.2.0
     # via pip-audit
 urllib3==2.8.0
-typing-extensions==4.16.0
-    # via cyclonedx-python-lib
-urllib3==2.7.0
     # via requests
 wheel==0.48.0
     # via pip-tools
