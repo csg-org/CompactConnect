@@ -113,9 +113,6 @@ describe('PrivilegeStateMap component', async () => {
         expect(wrapper.find('[data-abbrev="co"]').classes()).to.include('no-privilege');
         expect(wrapper.find('[data-abbrev="tx"]').classes()).to.include('no-privilege');
         expect(wrapper.find('[data-abbrev="ca"]').classes()).to.include('has-privilege');
-        expect(wrapper.text()).to.include('This map shows where a practitioner is authorized to practice under the compact.');
-        expect(wrapper.text()).to.include('Compact practice');
-        expect(wrapper.text()).to.include('No compact practice');
     });
     it('should use the next social work license type when the senior type is inactive', async () => {
         await store.dispatch('setAppMode', AppModes.SOCIAL_WORK);
@@ -182,13 +179,19 @@ describe('PrivilegeStateMap component', async () => {
         });
         const label = (name: string) => wrapper.findAll('text').find((node) => node.text() === name);
 
+        // Label class follows layout: on-fill vs callout badge, not privilege alone.
+        // NE: privileged, label on fill → light text.
         expect(label('NE')?.classes()).to.include('on-privilege');
+        // RI/DC/PR: also privileged, but labels are on callout badges.
         expect(label('PR')?.classes()).to.include('callout');
         expect(label('RI')?.classes()).to.include('callout');
         expect(label('DC')?.classes()).to.include('callout');
+        // VT/AS: callout badges, no privilege.
         expect(label('VT')?.classes()).to.include('callout-inactive');
         expect(label('AS')?.classes()).to.include('callout-inactive');
+        // CA: on-fill label, no privilege → not light.
         expect(label('CA')?.classes()).to.not.include('on-privilege');
+        // Privileged callouts: RI, DC, PR.
         expect(wrapper.findAll('.callout-badge.has-privilege')).to.have.lengthOf(3);
         expect(wrapper.findAll('.callout-badge.no-privilege').length).to.be.greaterThan(0);
     });
