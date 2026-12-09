@@ -124,4 +124,19 @@ describe('InputPhone component', async () => {
         expect(formInput.isValid).to.equal(true);
         expect(formInput.errorMessage).to.equal('');
     });
+    it('should keep unparseable input and mark it invalid on blur', async () => {
+        const formInput = createFormInput();
+        const wrapper = await mountFull(InputPhone, { props: { formInput }});
+        const input = wrapper.find('#phone');
+
+        await input.setValue('not-a-phone');
+        await input.trigger('blur');
+
+        expect((input.element as HTMLInputElement).value).to.equal('not-a-phone');
+        expect(formInput.value).to.equal('not-a-phone');
+        expect(formInput.isValid).to.equal(false);
+        expect(formInput.errorMessage).to.equal(
+            'Must be a valid phone number, including area code, for the selected country'
+        );
+    });
 });

@@ -21,7 +21,6 @@ import InfoCircleIcon from '@components/Icons/InfoCircle/InfoCircle.vue';
 import { ApplicationAccreditingContact, ApplicationSection } from '@models/Application/Application.model';
 import { FormInput } from '@models/FormInput/FormInput.model';
 import Joi from 'joi';
-import moment from 'moment';
 
 export const accreditedProgramsSearchUrl = 'https://accreditation.apa.org/accredited-programs';
 export const historicalVerificationUrl = 'https://accreditation.apa.org/contact';
@@ -83,15 +82,7 @@ class Education extends mixins(MixinApplicationSection) {
     // Methods
     //
     conferredDateValidation(): Joi.StringSchema {
-        return this.dateValidation().custom((value, helpers) => {
-            const parsed = moment(value, 'MM/DD/YYYY', true);
-            const isFuture = parsed.isValid() && parsed.isAfter(moment(), 'day');
-
-            return (isFuture) ? helpers.error('date.future') : value;
-        }).messages({
-            ...this.joiMessages.dateWithFormat('MM/DD/YYYY'),
-            'date.future': this.$t('inputErrors.futureDate'),
-        }) as Joi.StringSchema;
+        return this.dateValidation();
     }
 
     initFormInputs(): void {

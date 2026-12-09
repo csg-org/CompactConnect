@@ -210,10 +210,15 @@ describe('LicenseHistory page', async () => {
         expect(component.licenses.length).to.equal(2);
         expect(component.licenses[0].licenseNumber).to.equal('9999');
 
-        component.removeLicense(1);
+        const focusSpy = sinon.spy(HTMLElement.prototype, 'focus');
+
+        await component.removeLicense(1);
+        await nextTick();
+        focusSpy.restore();
 
         expect(component.licenses.length).to.equal(1);
         expect(component.licenses[0].state).to.equal('co');
+        expect(focusSpy.lastCall.thisValue).to.equal(wrapper.find('.license-menu-toggle').element);
     });
     it('should prep the section request data', async () => {
         const wrapper = await mountPage('1', mountShallow);

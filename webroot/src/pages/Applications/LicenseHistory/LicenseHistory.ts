@@ -230,9 +230,13 @@ class LicenseHistory extends mixins(MixinApplicationSection) {
     focusTrapLicenseModal(event: KeyboardEvent): void {
         const firstTabIndex = (document.getElementById('license-state') as HTMLElement | null);
         const lastTabIndex = document.getElementById('submit-license');
+        const modalContent = this.$el.querySelector('.modal-content') as HTMLElement | null;
 
         if (event.key === 'Tab' && firstTabIndex && lastTabIndex) {
-            if (event.shiftKey && document.activeElement === firstTabIndex) {
+            const isAtStart = document.activeElement === firstTabIndex
+                || document.activeElement === modalContent;
+
+            if (event.shiftKey && isAtStart) {
                 lastTabIndex.focus();
                 event.preventDefault();
             } else if (!event.shiftKey && document.activeElement === lastTabIndex) {
@@ -289,10 +293,20 @@ class LicenseHistory extends mixins(MixinApplicationSection) {
         }
     }
 
-    removeLicense(index: number): void {
+    async removeLicense(index: number): Promise<void> {
         if (!this.isFormLoading) {
             this.openMenuIndex = null;
             this.updateLicenses(this.licenses.filter((license, licenseIndex) => licenseIndex !== index));
+            await nextTick();
+
+            const menuToggles = this.$el.querySelectorAll('.license-menu-toggle');
+            const focusIndex = Math.min(index, menuToggles.length - 1);
+
+            if (menuToggles.length) {
+                (menuToggles[focusIndex] as HTMLElement).focus();
+            } else {
+                (this.$el.querySelector('.add-license-button input') as HTMLElement)?.focus();
+            }
         }
     }
 

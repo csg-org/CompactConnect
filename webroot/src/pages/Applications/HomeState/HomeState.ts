@@ -200,27 +200,33 @@ class HomeState extends mixins(MixinApplicationSection) {
 
             if (isShown) {
                 const isActiveMilitary = formValues[`${type}IsActiveMilitary`] === true;
+                const attestations = this.prepAttestations(homeState.attestations, {
+                    prefix: this.attestationPrefix(type),
+                });
+                const state = formValues[`${type}State`];
+                const startDate = formValues[`${type}StartDate`];
+                const militaryDocuments = (isActiveMilitary)
+                    ? await this.prepFiles(this.existingDocuments[type], formValues[`${type}MilitaryDocuments`])
+                    : [];
 
                 prepped = {
                     applicationType: type,
-                    state: formValues[`${type}State`],
-                    startDate: formValues[`${type}StartDate`],
+                    state,
+                    startDate,
                     isActiveMilitary,
-                    militaryDocuments: (isActiveMilitary)
-                        ? await this.prepFiles(this.existingDocuments[type], formValues[`${type}MilitaryDocuments`])
-                        : [],
-                    attestations: this.prepAttestations(homeState.attestations, {
-                        prefix: this.attestationPrefix(type),
-                    }),
+                    militaryDocuments,
+                    attestations,
                 };
             } else {
+                const attestations = this.prepAttestations(homeState.attestations);
+
                 prepped = {
                     applicationType: type,
                     state: homeState.state ?? null,
                     startDate: homeState.startDate ?? null,
                     isActiveMilitary: homeState.isActiveMilitary === true,
                     militaryDocuments: await this.prepFiles(homeState.militaryDocuments),
-                    attestations: this.prepAttestations(homeState.attestations),
+                    attestations,
                 };
             }
 

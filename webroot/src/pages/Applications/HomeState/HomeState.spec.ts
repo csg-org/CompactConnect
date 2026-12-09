@@ -48,7 +48,7 @@ describe('HomeState page', async () => {
         expect(wrapper.findComponent(HomeState).exists()).to.equal(true);
     });
     it('should mock populate a valid form, then scroll to the save button, then clear the form', async () => {
-        const wrapper = await mountPage('1', mountShallow);
+        const wrapper = await mountPage('1');
         const component = wrapper.vm;
         const scrollStub = sinon.stub(component, 'scrollToElement');
 

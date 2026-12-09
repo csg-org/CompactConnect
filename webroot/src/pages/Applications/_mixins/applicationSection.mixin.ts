@@ -24,6 +24,7 @@ import { FormInput } from '@models/FormInput/FormInput.model';
 import { State } from '@models/State/State.model';
 import Joi from 'joi';
 import { isValidPhoneNumber } from 'libphonenumber-js';
+import moment from 'moment';
 
 export interface SelectOption {
     value: string | number | boolean | null;
@@ -245,10 +246,18 @@ class MixinApplicationSection extends mixins(MixinForm) {
     }
 
     dateValidation(isRequired = true): Joi.StringSchema {
-        const validation = Joi.string().pattern(/^\d{2}\/\d{2}\/\d{4}$/);
+        const validation = Joi.string().pattern(/^\d{2}\/\d{2}\/\d{4}$/).custom((value, helpers) => {
+            const parsed = moment(value, 'MM/DD/YYYY', true);
+            const isFuture = parsed.isValid() && parsed.isAfter(moment(), 'day');
+
+            return (isFuture) ? helpers.error('date.future') : value;
+        });
 
         return ((isRequired) ? validation.required() : validation.allow(''))
-            .messages(this.joiMessages.dateWithFormat('MM/DD/YYYY')) as Joi.StringSchema;
+            .messages({
+                ...this.joiMessages.dateWithFormat('MM/DD/YYYY'),
+                'date.future': this.$t('inputErrors.futureDate'),
+            }) as Joi.StringSchema;
     }
 
     phoneValidation(isRequired = true): Joi.StringSchema {
@@ -442,16 +451,16 @@ class MixinApplicationSection extends mixins(MixinForm) {
         this.afterClearForm();
     }
 
-    async remountFormInputs(): Promise<void> {
+    async remountFormInputs(config: { asTouched?: boolean } = {}): Promise<void> {
         // Some inputs (e.g. file) only read their value on mount, so re-render them after programmatic changes
         this.formRenderKey += 1;
         await nextTick();
-        this.validateAll({ skipErrorScroll: true });
+        this.validateAll({ skipErrorScroll: true, ...config });
     }
 
     async handleMockPopulate(): Promise<void> {
         this.mockPopulate();
-        await this.remountFormInputs();
+        await this.remountFormInputs({ asTouched: true });
         this.scrollToElement(this.formData.submit?.id);
     }
 

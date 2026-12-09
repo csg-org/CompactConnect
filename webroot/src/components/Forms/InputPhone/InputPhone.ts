@@ -136,7 +136,17 @@ class InputPhone extends mixins(MixinInput) {
     }
 
     emitValue(): void {
-        this.formInput.value = this.phoneRaw;
+        const trimmedLocalValue = (this.localValue || '').trim();
+
+        // Empty field → empty model; unparseable text stays non-empty so submit validation fails
+        if (!trimmedLocalValue) {
+            this.formInput.value = '';
+        } else if (this.phoneRaw) {
+            this.formInput.value = this.phoneRaw;
+        } else {
+            this.formInput.value = trimmedLocalValue;
+        }
+
         this.validate();
     }
 
@@ -162,11 +172,16 @@ class InputPhone extends mixins(MixinInput) {
 
         if (this.phoneRaw) {
             this.syncFromValue(this.phoneRaw);
-        } else {
-            this.localValue = new AsYouType(this.selectedCountry).input(this.localValue);
+        } else if (this.localValue) {
+            const formattedValue = new AsYouType(this.selectedCountry).input(this.localValue);
+
+            // Preserve unparseable input when AsYouType yields nothing
+            if (formattedValue) {
+                this.localValue = formattedValue;
+            }
         }
 
-        this.validate();
+        this.emitValue();
     }
 
     inputCountry(): void {

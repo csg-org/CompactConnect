@@ -55,4 +55,56 @@ describe('InputFile component', async () => {
         expect(component.formInput.errorMessage).to.equal('Required field');
         expect(wrapper.find('.form-field-error').exists()).to.equal(true);
     });
+    it('should keep a rejected selection invalid when validateAll re-runs validate', async () => {
+        const formInput = new FormInput({
+            fileConfig: {
+                accepts: ['application/pdf'],
+                allowMultiple: false,
+                maxSizeMbPer: 1,
+                maxSizeMbAll: 1,
+            },
+        });
+        const wrapper = await mountShallow(InputFile, { props: { formInput }});
+        const component = wrapper.vm;
+        const rejectedFile = new File(['x'], 'bad.txt', { type: 'text/plain' });
+
+        component.selectedFiles = [rejectedFile];
+        component.validateSelectedFiles(formInput);
+
+        expect(formInput.isValid).to.equal(false);
+        expect(formInput.value).to.equal(component.selectedFiles);
+
+        formInput.validate();
+
+        expect(formInput.isValid).to.equal(false);
+        expect(formInput.errorMessage).to.equal('Wrong file type');
+    });
+    it('should ignore drops while the section fieldset is disabled', async () => {
+        const formInput = new FormInput({
+            fileConfig: {
+                accepts: ['application/pdf'],
+                allowMultiple: false,
+                maxSizeMbPer: 1,
+                maxSizeMbAll: 1,
+            },
+        });
+        const wrapper = await mountShallow(InputFile, { props: { formInput }});
+        const component = wrapper.vm;
+        const fieldset = document.createElement('fieldset');
+        const dropFile = new File(['x'], 'doc.pdf', { type: 'application/pdf' });
+
+        fieldset.disabled = true;
+        fieldset.appendChild(wrapper.element);
+        document.body.appendChild(fieldset);
+        component.drop({
+            dataTransfer: { files: [dropFile] },
+            stopPropagation: () => undefined,
+            preventDefault: () => undefined,
+        } as any);
+        await nextTick();
+        fieldset.remove();
+
+        expect(component.selectedFiles.length).to.equal(0);
+        expect(formInput.isValid).to.equal(false);
+    });
 });

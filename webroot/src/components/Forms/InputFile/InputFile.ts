@@ -26,6 +26,13 @@ class InputFile extends mixins(MixinInput) {
     isDragOver = false;
 
     //
+    // Lifecycle
+    //
+    created() {
+        this.updateFormInputValidate();
+    }
+
+    //
     // Computed
     //
     get selectLabel(): string {
@@ -39,9 +46,24 @@ class InputFile extends mixins(MixinInput) {
         return label;
     }
 
+    get isInteractionDisabled(): boolean {
+        const fieldset = (this.$el as HTMLElement | undefined)?.closest?.('fieldset') as HTMLFieldSetElement | null;
+
+        return Boolean(this.formInput.isDisabled) || Boolean(fieldset?.disabled);
+    }
+
     //
     // Methods
     //
+    updateFormInputValidate(): void {
+        const { formInput } = this;
+
+        // validateAll / FormInput.validate would otherwise clear InputFile rejection state
+        formInput.validate = () => {
+            this.validateSelectedFiles(formInput);
+        };
+    }
+
     formatBytes(bytes: number, decimals = 2): string {
         const kilo = 1024;
         const deci = (decimals < 0) ? 0 : decimals;
@@ -72,7 +94,7 @@ class InputFile extends mixins(MixinInput) {
         event.stopPropagation();
         event.preventDefault();
 
-        if (dragTypes.includes('Files')) {
+        if (!this.isInteractionDisabled && dragTypes.includes('Files')) {
             this.isDragOver = true;
         }
     }
@@ -91,7 +113,7 @@ class InputFile extends mixins(MixinInput) {
         event.stopPropagation();
         event.preventDefault();
 
-        if (dropFiles.length) {
+        if (!this.isInteractionDisabled && dropFiles.length) {
             input.files = dropFiles; // FileLists are read-only, so we can't manipulate based on allowMultiple here
             this.input(this.formInput);
         }
@@ -158,6 +180,9 @@ class InputFile extends mixins(MixinInput) {
             areAllTooLarge = true;
         }
 
+        // Keep value bound to the current selection (including rejected files) for submit checks
+        (formInput as any).value = files;
+
         // Update formInput validation fields
         if (areMissing) {
             formInput.errorMessage = this.$t('inputErrors.required');
@@ -187,7 +212,6 @@ class InputFile extends mixins(MixinInput) {
         } else {
             formInput.errorMessage = '';
             formInput.isValid = true;
-            (formInput as any).value = files;
         }
     }
 }
