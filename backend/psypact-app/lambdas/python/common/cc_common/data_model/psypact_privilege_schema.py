@@ -12,6 +12,7 @@ import common_lambdas.data_model.schema.provider.api as provider_api
 import common_lambdas.data_model.schema.provider.jcc_provider_api as jcc_provider_api
 from cc_common.schema.authorization import AUTHORIZATION_TYPES
 from common_lambdas.data_model.schema.base_record import ForgivingSchema
+from common_lambdas.data_model.schema.license.api import LicensePublicResponseSchema
 from marshmallow.fields import Boolean, List, Nested, String
 from marshmallow.validate import OneOf
 
@@ -85,7 +86,15 @@ class PsypactJccProviderReadPrivateResponseSchema(jcc_provider_api.ProviderReadP
 
 
 class PsypactJccProviderPublicResponseSchema(jcc_provider_api.ProviderPublicResponseSchema):
+    """Public provider detail.
+
+    Privileges are generated, so this uses the generated-privilege schema rather than the
+    purchase schema that requires a privilege id and issuance dates. Licenses use the public
+    license fields.
+    """
+
     privileges = _privilege_list(PsypactPrivilegePublicResponseSchema)
+    licenses = _privilege_list(LicensePublicResponseSchema)
 
 
 class PsypactProviderDetailGeneralResponseSchema(jcc_provider_api.ProviderGeneralResponseSchema):

@@ -91,6 +91,27 @@ Install the required Python packages. The smoke tests use the same dependencies 
 
 3. **Important:** Never commit `smoke_tests_env.json` to version control. It contains sensitive credentials and should be in `.gitignore`.
 
+### Compact configuration
+
+Provider smoke tests use the compact configuration that is already in the environment. They do not create it. Home jurisdiction, investigation, and encumbrance generate privileges for every live member other than the provider's home state. In the internal test lane those live members are Colorado and Utah.
+
+Set `configuredStates` on the existing compact item. Do not replace the rest of the item. `CC_TEST_COMPACT_CONFIGURATION_DYNAMO_TABLE_NAME` is the table name.
+
+```bash
+aws dynamodb update-item \
+  --table-name "$CC_TEST_COMPACT_CONFIGURATION_DYNAMO_TABLE_NAME" \
+  --key '{"pk":{"S":"psypact#CONFIGURATION"},"sk":{"S":"psypact#CONFIGURATION"}}' \
+  --update-expression "SET configuredStates = :states" \
+  --expression-attribute-values '{
+    ":states": {"L": [
+      {"M": {"postalAbbreviation": {"S": "co"}, "isLive": {"BOOL": true}}},
+      {"M": {"postalAbbreviation": {"S": "ut"}, "isLive": {"BOOL": true}}}
+    ]}
+  }'
+```
+
+`compact_configuration_smoke_tests.py` only checks the public active-member list. The shared write tests it used to call replace the compact item and a jurisdiction item, and they do not put the previous records back. Do not run those writes in a lane that already has configuration you need to keep. That includes beta, prod, and any shared lane other people are using.
+
 ## Running Smoke Tests
 
 ### Running Individual Test Files
@@ -121,7 +142,7 @@ Some tests require manual interaction:
 
 ### Tests Creating Test Data
 
-Many tests create temporary test data (staff users, configurations, etc.) and clean it up automatically. However, if a test fails partway through, you may need to manually clean up test data.
+Many tests create temporary staff users and provider records and delete those when the run ends. They do not create or clean up compact and jurisdiction configuration records. If a test fails partway through, you may need to manually clean up the staff user or provider it created.
 
 `provider_fixture.py` creates a provider Cognito user for a test email, writes that user's provider, license, and authorization records by calling the PSYPRO migration planner, and deletes the user and that partition when the run ends. Query provider, account recovery, home jurisdiction, investigation, public search, encumbrance, military affiliation, and the application workflow use it. The provider id is the one the migration derives from the email. The fixture will not replace records that are already there.
 
