@@ -26,15 +26,15 @@
     "@smithy/util-stream": "^4.5.25",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^18.3.12",
-    "@typescript-eslint/eslint-plugin": "^8.72.1",
-    "@typescript-eslint/parser": "^8.72.1",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "aws-sdk-client-mock": "^4.1.0",
     "aws-sdk-client-mock-jest": "^4.1.0",
     "chai": "^4.1.2",
     "chai-match-pattern": "^1.1.0",
     "chalk": "^4.1.2",
     "esbuild": "0.28.2",
-    "eslint": "10.14.0",
+    "eslint": "10.16.0",
     "jest": "^30.5.2",
     "lambda-local": "^2.2.0",
     "mocha": "^11.0.0",
@@ -47,13 +47,13 @@
     "typescript": "6.0.3"
   },
   "dependencies": {
-    "@aws-lambda-powertools/logger": "^2.36.0",
-    "@aws-sdk/client-dynamodb": "^3.1161.0",
-    "@aws-sdk/client-s3": "^3.1161.0",
-    "@aws-sdk/client-sesv2": "^3.1161.0",
+    "@aws-lambda-powertools/logger": "^2.37.0",
+    "@aws-sdk/client-dynamodb": "^3.1180.0",
+    "@aws-sdk/client-s3": "^3.1180.0",
+    "@aws-sdk/client-sesv2": "^3.1180.0",
     "@aws-sdk/util-dynamodb": "^3.996.9",
     "@csg-org/email-builder": "^0.0.15",
-    "nodemailer": "^10.3.1",
+    "nodemailer": "^10.6.1",
     "zod": "^4.6.6"
   }
 }
