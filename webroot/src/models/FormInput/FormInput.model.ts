@@ -101,6 +101,7 @@ export class FormInput implements InterfaceFormInput {
         Object.assign(this, cleanDataObject);
 
         if (this.validation && typeof this.validation === 'object') {
+            // Use markRaw to prevent Vue's reactivity from observing deeply-nested Joi props.
             this.validation = markRaw(this.validation);
         }
     }
