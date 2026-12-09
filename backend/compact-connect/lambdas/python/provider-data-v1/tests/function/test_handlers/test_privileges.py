@@ -195,11 +195,11 @@ class TestDeactivatePrivilege(TstFunction):
 
     def test_deactivate_privilege_handler_sends_expected_email_notifications(self):
         """
-        If a board admin has admin permission in the privilege jurisdiction, they can deactivate a privilege
+        Deactivating a privilege sends deactivation emails to the provider and to the privilege jurisdiction.
         """
         self._load_provider_data()
 
-        # The user has admin permission for ne
+        # The user has compact admin permission for aslp
         with patch('handlers.privileges.config.email_service_client') as mock_email_service_client:
             resp = self._request_deactivation_with_scopes('openid email aslp/admin')
 
@@ -221,8 +221,7 @@ class TestDeactivatePrivilege(TstFunction):
 
     def test_invalid_request_exception_raised_if_privilege_already_deactivated(self):
         """
-        If a board admin does not have admin permission in the privilege jurisdiction, they cannot deactivate a
-        privilege.
+        Requesting deactivation of a privilege that is already deactivated returns an error.
         """
         self._load_provider_data()
         with open('../common/tests/resources/dynamo/privilege.json') as f:

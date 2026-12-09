@@ -119,6 +119,14 @@ class TestAuthorizeCompactOrMatchingJurisdictionAction(TstLambdas):
         with self.assertRaises(CCAccessDeniedException):
             self._entrypoint()(event, self.mock_context)
 
+    def test_other_compact_jurisdiction_admin_denied(self):
+        from cc_common.exceptions import CCAccessDeniedException
+
+        # ne matches the path jurisdiction, but the admin scope is for a different compact
+        event = self._event(scopes='openid email ne/octp.admin')
+        with self.assertRaises(CCAccessDeniedException):
+            self._entrypoint()(event, self.mock_context)
+
     def test_write_scope_denied(self):
         from cc_common.exceptions import CCAccessDeniedException
 

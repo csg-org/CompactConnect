@@ -335,7 +335,7 @@ class authorize_compact_or_matching_jurisdiction_action:  # noqa: N801 invalid-n
     jurisdiction in the compact. Jurisdiction-level scope is ``{jurisdiction}/{compact}.{action}``
     (i.e. ne/aslp.admin), which allows the action only when the path jurisdiction matches.
 
-    A jurisdiction scope for a different jurisdiction than the one in the path is not accepted.
+    A jurisdiction scope for a different jurisdiction, or for a different compact, is not accepted.
     """
 
     def __init__(self, action: str):
