@@ -415,14 +415,18 @@ class ProviderRegistrationRequestSchema(CCRequestSchema):
     """
     Schema for PSYPACT provider registration requests.
 
-    Signup accepts only an email. The compact is always psypact, and the provider id is
-    derived from the address. This is not the Compact Connect license-match request.
+    Signup accepts an email, a name, and a reCAPTCHA token. The compact is always psypact,
+    and the provider id is derived from the address. Names are stored on the provider record.
+    They are not used to find a provider. This is not the Compact Connect license-match request.
 
     Serialization direction:
     API -> load() -> Python
     """
 
+    givenName = String(required=True, allow_none=False, validate=Length(1, 100))
+    familyName = String(required=True, allow_none=False, validate=Length(1, 100))
     email = Email(required=True, allow_none=False)
+    token = String(required=True, allow_none=False)
 
 
 class QueryProvidersRequestSchema(CCRequestSchema):

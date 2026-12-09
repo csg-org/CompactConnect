@@ -11,6 +11,9 @@ from moto import mock_aws
 from .. import TstFunction
 
 SIGNUP_EMAIL = 'Test@Example.com'
+SIGNUP_GIVEN_NAME = 'Ada'
+SIGNUP_FAMILY_NAME = 'Lovelace'
+RECAPTCHA_RESPONSE = 'valid-recaptcha'
 MOCK_IP_ADDRESS = '127.0.0.1'
 
 
@@ -35,12 +38,20 @@ class TestProviderRegistration(TstFunction):
 
         self.register_provider = register_provider
         self.provider_id = provider_id_for_email(SIGNUP_EMAIL)
+        patch('handlers.registration.verify_recaptcha', return_value=True).start()
 
     def _event(self, body=None):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
         event['requestContext']['identity']['sourceIp'] = MOCK_IP_ADDRESS
-        event['body'] = json.dumps({'email': SIGNUP_EMAIL} if body is None else body)
+        if body is None:
+            body = {
+                'givenName': SIGNUP_GIVEN_NAME,
+                'familyName': SIGNUP_FAMILY_NAME,
+                'email': SIGNUP_EMAIL,
+                'token': RECAPTCHA_RESPONSE,
+            }
+        event['body'] = json.dumps(body)
         return event
 
     def _provider_key(self):
@@ -95,6 +106,8 @@ class TestProviderRegistration(TstFunction):
                 'compact': 'psypact',
                 'providerId': self.provider_id,
                 'compactConnectRegisteredEmailAddress': SIGNUP_EMAIL,
+                'givenName': SIGNUP_GIVEN_NAME,
+                'familyName': SIGNUP_FAMILY_NAME,
                 'dateOfUpdate': DEFAULT_DATE_OF_UPDATE_TIMESTAMP,
             },
             shell,
@@ -113,7 +126,9 @@ class TestProviderRegistration(TstFunction):
         provider = self.config.provider_table.get_item(Key=self._provider_key())['Item']
         self.assertEqual(SIGNUP_EMAIL, provider['compactConnectRegisteredEmailAddress'])
         self.assertEqual('oh', provider['currentHomeJurisdiction'])
-        self.assertEqual('Björk', provider['givenName'])
+        self.assertEqual(SIGNUP_GIVEN_NAME, provider['givenName'])
+        self.assertEqual(SIGNUP_FAMILY_NAME, provider['familyName'])
+        self.assertEqual('lovelace#ada#gunnar', provider['providerFamGivMid'])
 
         license_after = self.config.provider_table.get_item(
             Key={'pk': license_before['pk'], 'sk': license_before['sk']}
@@ -126,9 +141,15 @@ class TestProviderRegistration(TstFunction):
         self.assertEqual(1, len(updates))
         self.assertEqual('registration', updates[0]['updateType'])
         self.assertEqual(
-            {'compactConnectRegisteredEmailAddress': SIGNUP_EMAIL},
+            {
+                'compactConnectRegisteredEmailAddress': SIGNUP_EMAIL,
+                'givenName': SIGNUP_GIVEN_NAME,
+                'familyName': SIGNUP_FAMILY_NAME,
+            },
             updates[0]['updatedValues'],
         )
+        self.assertEqual('Björk', updates[0]['previous']['givenName'])
+        self.assertEqual('Guðmundsdóttir', updates[0]['previous']['familyName'])
         self.assertNotIn('compactConnectRegisteredEmailAddress', updates[0]['previous'])
 
     def test_live_account_does_not_create_a_second_user(self):
@@ -151,6 +172,9 @@ class TestProviderRegistration(TstFunction):
         users = self.config.cognito_client.list_users(UserPoolId=self.config.provider_user_pool_id)['Users']
         self.assertEqual(1, len(users))
         self.assertEqual('CONFIRMED', users[0]['UserStatus'])
+        provider = self.config.provider_table.get_item(Key=self._provider_key())['Item']
+        self.assertEqual('Björk', provider['givenName'])
+        self.assertEqual('Guðmundsdóttir', provider['familyName'])
 
     def test_stale_invite_is_resent(self):
         self._put_migrated_provider(registered_email=SIGNUP_EMAIL)
@@ -185,9 +209,34 @@ class TestProviderRegistration(TstFunction):
             Username=SIGNUP_EMAIL,
             MessageAction='RESEND',
         )
+        provider = self.config.provider_table.get_item(Key=self._provider_key())['Item']
+        self.assertEqual('Björk', provider['givenName'])
+        self.assertEqual('Guðmundsdóttir', provider['familyName'])
+
+    def test_invalid_recaptcha_is_rejected(self):
+        with patch('handlers.registration.verify_recaptcha', return_value=False) as mock_recaptcha:
+            response = self.register_provider(self._event(), self.mock_context)
+
+        self.assertEqual(403, response['statusCode'])
+        self.assertEqual({'message': 'Access denied'}, json.loads(response['body']))
+        mock_recaptcha.assert_called_once_with(RECAPTCHA_RESPONSE)
+        users = self.config.cognito_client.list_users(UserPoolId=self.config.provider_user_pool_id)['Users']
+        self.assertEqual([], users)
+        self.assertNotIn('Item', self.config.provider_table.get_item(Key=self._provider_key()))
 
     def test_registration_rejects_extra_fields(self):
-        response = self.register_provider(self._event({'email': SIGNUP_EMAIL, 'token': 'unused'}), self.mock_context)
+        response = self.register_provider(
+            self._event(
+                {
+                    'givenName': SIGNUP_GIVEN_NAME,
+                    'familyName': SIGNUP_FAMILY_NAME,
+                    'email': SIGNUP_EMAIL,
+                    'token': RECAPTCHA_RESPONSE,
+                    'compact': 'psypact',
+                }
+            ),
+            self.mock_context,
+        )
 
         self.assertEqual(400, response['statusCode'])
         users = self.config.cognito_client.list_users(UserPoolId=self.config.provider_user_pool_id)['Users']

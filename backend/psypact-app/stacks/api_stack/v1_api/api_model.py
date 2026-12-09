@@ -2250,14 +2250,30 @@ class ApiModel:
             description='Provider registration request model',
             schema=JsonSchema(
                 type=JsonSchemaType.OBJECT,
-                required=['email'],
+                required=['givenName', 'familyName', 'email', 'token'],
                 properties={
+                    'givenName': JsonSchema(
+                        type=JsonSchemaType.STRING,
+                        description="Provider's given name",
+                        min_length=1,
+                        max_length=100,
+                    ),
+                    'familyName': JsonSchema(
+                        type=JsonSchemaType.STRING,
+                        description="Provider's family name",
+                        min_length=1,
+                        max_length=100,
+                    ),
                     'email': JsonSchema(
                         type=JsonSchemaType.STRING,
                         description="Provider's email address",
                         format='email',
                         min_length=5,
                         max_length=100,
+                    ),
+                    'token': JsonSchema(
+                        type=JsonSchemaType.STRING,
+                        description='ReCAPTCHA token',
                     ),
                 },
             ),

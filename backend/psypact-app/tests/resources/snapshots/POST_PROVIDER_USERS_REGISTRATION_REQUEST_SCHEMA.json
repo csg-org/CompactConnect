@@ -6,10 +6,29 @@
       "maxLength": 100,
       "minLength": 5,
       "type": "string"
+    },
+    "familyName": {
+      "description": "Provider's family name",
+      "maxLength": 100,
+      "minLength": 1,
+      "type": "string"
+    },
+    "givenName": {
+      "description": "Provider's given name",
+      "maxLength": 100,
+      "minLength": 1,
+      "type": "string"
+    },
+    "token": {
+      "description": "ReCAPTCHA token",
+      "type": "string"
     }
   },
   "required": [
-    "email"
+    "givenName",
+    "familyName",
+    "email",
+    "token"
   ],
   "type": "object",
   "$schema": "http://json-schema.org/draft-04/schema#"
