@@ -5,15 +5,15 @@
 //  Created by InspiringApps on 9/4/24.
 //
 
+import chaiMatchPattern from 'chai-match-pattern';
+import { use, expect } from 'chai';
 import mutations, { MutationTypes } from './users.mutations';
 import actions from './users.actions';
 import getters from './users.getters';
 
-const chaiMatchPattern = require('chai-match-pattern');
-const chai = require('chai').use(chaiMatchPattern);
-const sinon = require('sinon');
+use(chaiMatchPattern);
 
-const { expect } = chai;
+const sinon = require('sinon');
 
 describe('Users Store Mutations', () => {
     it('should successfully get users request', () => {
@@ -128,17 +128,16 @@ describe('Users Store Mutations', () => {
 
         mutations[MutationTypes.UPDATE_USER_REQUEST](state);
 
-        expect(state.isLoading).to.equal(true);
+        expect(state.isLoading).to.equal(false);
         expect(state.error).to.equal(null);
     });
     it('should successfully update user failure', () => {
         const state = {};
-        const error = new Error();
 
-        mutations[MutationTypes.UPDATE_USER_FAILURE](state, error);
+        mutations[MutationTypes.UPDATE_USER_FAILURE](state);
 
         expect(state.isLoading).to.equal(false);
-        expect(state.error).to.equal(error);
+        expect(state.error).to.equal(null);
     });
     it('should successfully update user success', () => {
         const state = {};

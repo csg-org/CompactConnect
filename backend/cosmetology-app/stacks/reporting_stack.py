@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from aws_cdk import Duration
 from aws_cdk.aws_cloudwatch import Alarm, ComparisonOperator, Stats, TreatMissingData
 from aws_cdk.aws_cloudwatch_actions import SnsAction
@@ -8,6 +10,7 @@ from aws_cdk.aws_events_targets import LambdaFunction
 from aws_cdk.aws_logs import QueryDefinition, QueryString
 from cdk_nag import NagSuppressions
 from common_constructs.nodejs_function import NodejsFunction
+from common_constructs.python_function import PythonFunction
 from common_constructs.stack import AppStack
 from constructs import Construct
 
@@ -26,6 +29,7 @@ class ReportingStack(AppStack):
     ):
         super().__init__(scope, construct_id, environment_name=environment_name, **kwargs)
         self._add_ingest_event_reporting_chain(persistent_stack)
+        self._add_invoice_reporting(persistent_stack)
 
     def _add_ingest_event_reporting_chain(self, persistent_stack: ps.PersistentStack):
         from_address = f'noreply@{persistent_stack.user_email_notifications.email_identity.email_identity_name}'
@@ -124,6 +128,75 @@ class ReportingStack(AppStack):
                 sort='@timestamp desc',
             ),
             log_groups=[event_collector.log_group],
+        )
+
+    def _add_invoice_reporting(self, persistent_stack: ps.PersistentStack):
+        # Python writes the zip. The Node email service reads it and sends the message.
+        invoice_reporter = PythonFunction(
+            self,
+            'InvoiceReporter',
+            description='Monthly compact invoice reporter',
+            lambda_dir='reporting',
+            index=os.path.join('handlers', 'invoice_reporting.py'),
+            handler='generate_invoice_reports',
+            timeout=Duration.minutes(15),
+            # This lambda sends email notifications, so we do not want it to retry in the event of a failure
+            # we will instead trigger an alert for support to investigate and address as needed.
+            retry_attempts=0,
+            memory_size=2048,
+            environment={
+                'PROVIDER_TABLE_NAME': persistent_stack.provider_table.table_name,
+                'LICENSE_UPLOAD_DATE_INVOICE_INDEX_NAME': (
+                    persistent_stack.provider_table.license_upload_date_invoice_gsi_name
+                ),
+                'COMPACT_CONFIGURATION_TABLE_NAME': persistent_stack.compact_configuration_table.table_name,
+                'INVOICE_REPORTS_BUCKET_NAME': persistent_stack.invoice_reports_bucket.bucket_name,
+                'EMAIL_NOTIFICATION_SERVICE_LAMBDA_NAME': (
+                    persistent_stack.email_notification_service_lambda.function_name
+                ),
+                'FEE_PER_LICENSE': '25',
+                **self.common_env_vars,
+            },
+        )
+        persistent_stack.provider_table.grant_read_data(invoice_reporter)
+        persistent_stack.compact_configuration_table.grant_read_data(invoice_reporter)
+        persistent_stack.invoice_reports_bucket.grant_read_write(invoice_reporter)
+        persistent_stack.email_notification_service_lambda.grant_invoke(invoice_reporter)
+
+        NagSuppressions.add_resource_suppressions_by_path(
+            self,
+            f'{invoice_reporter.role.node.path}/DefaultPolicy/Resource',
+            suppressions=[
+                {
+                    'id': 'AwsSolutions-IAM5',
+                    'reason': """
+                    This policy contains wild-carded actions and resources but they are scoped to the
+                    specific actions, KMS key, invoice bucket, and tables that this lambda needs access to.
+                    """,
+                },
+            ],
+        )
+
+        Alarm(
+            self,
+            'InvoiceReporterFailure',
+            metric=invoice_reporter.metric_errors(statistic=Stats.SUM),
+            evaluation_periods=1,
+            threshold=1,
+            actions_enabled=True,
+            alarm_description=f'{invoice_reporter.node.path} failed to generate an invoice',
+            comparison_operator=ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            treat_missing_data=TreatMissingData.NOT_BREACHING,
+        ).add_alarm_action(SnsAction(persistent_stack.alarm_topic))
+
+        # The 2nd of the month, so the prior month's uploads are complete.
+        Rule(
+            self,
+            'MonthlyInvoiceRule',
+            schedule=Schedule.cron(minute='0', hour='6', day='2', month='*', year='*'),
+            targets=[
+                LambdaFunction(handler=invoice_reporter, event=RuleTargetInput.from_object({'eventType': 'monthly'}))
+            ],
         )
 
     def _get_ui_base_path_url(self) -> str:

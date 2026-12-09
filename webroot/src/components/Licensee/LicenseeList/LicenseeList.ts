@@ -115,6 +115,22 @@ class LicenseeList extends Vue {
         return (homeState) ? `${this.$t('licensing.homeState')}: ${new State({ abbrev: homeState }).name()}` : '';
     }
 
+    get searchDisplayLicenseScope(): string {
+        const { licenseScope } = this.searchParams;
+        let displayScope = '';
+
+        if (licenseScope) {
+            const scopeOptions = this.$tm('licensing.licenseScopes') || [];
+            const selectedOption = scopeOptions.find((scopeOption) => scopeOption.key === licenseScope);
+
+            if (selectedOption?.name) {
+                displayScope = `${this.$t('licensing.licenseScope')}: ${selectedOption.name}`;
+            }
+        }
+
+        return displayScope;
+    }
+
     get searchDisplayPrivilegeState(): string {
         const { privilegeState } = this.searchParams;
 
@@ -207,6 +223,7 @@ class LicenseeList extends Vue {
             this.searchDisplayFullName,
             this.searchDisplayDob,
             this.searchDisplayHomeState,
+            this.searchDisplayLicenseScope,
             this.searchDisplayPrivilegeState,
             this.searchDisplayPrivilegePurchaseDates,
             this.searchDisplayMilitaryStatus,
@@ -233,8 +250,8 @@ class LicenseeList extends Vue {
             : this.$t('licensing.licensingListDescription');
     }
 
-    get headerRecord() {
-        const cosmetologySpecificColumns = {
+    get headerRecord(): object {
+        const multiStateColumns = {
             licenseNumber: this.$t('licensing.stateLicenseNumber'),
             ...(this.isPublicSearch)
                 ? {
@@ -247,9 +264,15 @@ class LicenseeList extends Vue {
         const record = {
             firstName: this.$t('common.firstName'),
             lastName: this.$t('common.lastName'),
+            ...(this.$isAppModeSocialWork)
+                ? {
+                    isPublicSearch: false,
+                    bestLicensePhoneNumberDisplay: () => this.$t('common.phoneNumber'),
+                }
+                : {},
             homeJurisdictionDisplay: () => this.$t('licensing.homeState'),
             ...(this.$isAppGroupModeMultiState
-                ? { ...cosmetologySpecificColumns }
+                ? { ...multiStateColumns }
                 : {
                     privilegeStatesDisplay: () => this.$t('licensing.privileges'),
                 }
@@ -383,6 +406,9 @@ class LicenseeList extends Vue {
         }
         if (searchParams?.homeState) {
             requestConfig.homeState = searchParams.homeState.toLowerCase();
+        }
+        if (searchParams?.licenseScope) {
+            requestConfig.licenseScope = searchParams.licenseScope;
         }
         if (searchParams?.privilegeState) {
             requestConfig.privilegeState = searchParams.privilegeState.toLowerCase();

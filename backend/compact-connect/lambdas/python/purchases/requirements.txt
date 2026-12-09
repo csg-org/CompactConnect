@@ -6,7 +6,7 @@
 #
 authorizenet==1.1.6
     # via -r requirements.in
-certifi==2026.7.22
+certifi==2026.10.19
     # via requests
 charset-normalizer==3.4.9
     # via requests
@@ -18,7 +18,7 @@ pyxb-x==1.2.6.4
     # via authorizenet
 requests==2.34.2
     # via authorizenet
-urllib3==2.7.0
+urllib3==2.8.0
     # via
     #   -r requirements.in
     #   requests

@@ -52,6 +52,12 @@ const routes: Array<RouteConfig> = [
         beforeEnter: guards.noAuthGuard,
     },
     {
+        path: '/Register/Psypact',
+        name: 'RegisterLicenseePsypact',
+        component: () => import(/* webpackChunkName: "register" */ '@pages/RegisterLicenseePsypact/RegisterLicenseePsypact.vue'),
+        beforeEnter: guards.noAuthGuard,
+    },
+    {
         path: '/MfaResetStart',
         name: 'MfaResetStartLicensee',
         component: () => import(/* webpackChunkName: "register" */ '@pages/MfaResetStartLicensee/MfaResetStartLicensee.vue'),
@@ -62,6 +68,12 @@ const routes: Array<RouteConfig> = [
         name: 'MfaResetConfirmLicensee',
         component: () => import(/* webpackChunkName: "register" */ '@pages/MfaResetConfirmLicensee/MfaResetConfirmLicensee.vue'),
         beforeEnter: guards.noAuthGuard,
+    },
+    {
+        path: '/auth/login/:authType/:appMode',
+        name: 'AuthLogin',
+        component: () => import(/* webpackChunkName: "home" */ '@pages/AuthLogin/AuthLogin.vue'),
+        beforeEnter: guards.customAuthGuard,
     },
     {
         path: '/auth/callback/staff/jcc',
@@ -82,9 +94,33 @@ const routes: Array<RouteConfig> = [
         meta: { skipTransition: true },
     },
     {
+        path: '/auth/callback/staff/psypact',
+        name: 'AuthCallbackStaffPsyPact',
+        component: () => import(/* webpackChunkName: "home" */ '@pages/AuthCallback/StaffPsyPact/StaffPsyPact.vue'),
+        meta: { skipTransition: true },
+    },
+    {
+        path: '/auth/callback/staff/dietitian',
+        name: 'AuthCallbackStaffDietitians',
+        component: () => import(/* webpackChunkName: "home" */ '@pages/AuthCallback/StaffDietitians/StaffDietitians.vue'),
+        meta: { skipTransition: true },
+    },
+    {
         path: '/auth/callback/licensee/jcc',
         name: 'AuthCallbackLicenseeJcc',
         component: () => import(/* webpackChunkName: "home" */ '@pages/AuthCallback/LicenseeJcc/LicenseeJcc.vue'),
+        meta: { skipTransition: true },
+    },
+    {
+        path: '/auth/callback/licensee/psypact',
+        name: 'AuthCallbackLicenseePsyPact',
+        component: () => import(/* webpackChunkName: "home" */ '@pages/AuthCallback/LicenseePsyPact/LicenseePsyPact.vue'),
+        meta: { skipTransition: true },
+    },
+    {
+        path: '/auth/callback/licensee/dietitian',
+        name: 'AuthCallbackLicenseeDietitians',
+        component: () => import(/* webpackChunkName: "home" */ '@pages/AuthCallback/LicenseeDietitians/LicenseeDietitians.vue'),
         meta: { skipTransition: true },
     },
     {
@@ -150,6 +186,18 @@ const routes: Array<RouteConfig> = [
         path: '/:compact/LicenseeDashboard',
         name: 'LicenseeDashboard',
         component: () => import(/* webpackChunkName: "licenseeDashboard" */ '@pages/LicenseeDashboard/LicenseeDashboard.vue'),
+        meta: { requiresAuth: true, licenseeAccess: true, },
+    },
+    {
+        path: '/:compact/Application/Start',
+        name: 'ApplicationStart',
+        component: () => import(/* webpackChunkName: "licenseeApplication" */ '@pages/ApplicationStart/ApplicationStart.vue'),
+        meta: { requiresAuth: true, licenseeAccess: true, },
+    },
+    {
+        path: '/:compact/Application/:applicationId',
+        name: 'ApplicationChecklist',
+        component: () => import(/* webpackChunkName: "licenseeApplication" */ '@pages/ApplicationChecklist/ApplicationChecklist.vue'),
         meta: { requiresAuth: true, licenseeAccess: true, },
     },
     {

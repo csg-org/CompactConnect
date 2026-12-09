@@ -5,6 +5,8 @@
 //  Created by InspiringApps on 5/6/20.
 //
 import { serverDateFormat, serverDatetimeFormat } from '@/app.config';
+import { CompactType } from '@models/Compact/Compact.model';
+import { LicenseType } from '@models/License/License.model';
 import moment from 'moment';
 
 export const userData = {
@@ -307,6 +309,112 @@ export const staffAccount = {
                 },
             },
         },
+        psypact: {
+            actions: {
+                admin: true,
+                readPrivate: true,
+                readSSN: true,
+            },
+            jurisdictions: {
+                al: {
+                    actions: {
+                        admin: true,
+                        write: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                },
+                co: {
+                    actions: {
+                        admin: true,
+                        write: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                },
+                ky: {
+                    actions: {
+                        admin: false,
+                        write: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                },
+                ne: {
+                    actions: {
+                        admin: false,
+                        write: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                },
+                oh: {
+                    actions: {
+                        admin: true,
+                        write: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                },
+                nv: {
+                    actions: {
+                        admin: true,
+                        write: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                },
+                ma: {
+                    actions: {
+                        admin: true,
+                        write: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                },
+                wy: {
+                    actions: {
+                        admin: true,
+                        write: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                },
+            },
+        },
+        diet: {
+            actions: {
+                admin: true,
+                readPrivate: true,
+                readSSN: true,
+            },
+            jurisdictions: {
+                ak: {
+                    actions: {
+                        admin: true,
+                        write: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                },
+                ar: {
+                    actions: {
+                        admin: true,
+                        write: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                },
+                co: {
+                    actions: {
+                        admin: true,
+                        write: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                },
+            },
+        },
     },
 };
 
@@ -321,24 +429,47 @@ export const uploadRequestData = {
     },
 };
 
+// Privilege fees for compacts in AppGroupModes.PRIVILEGE_PURCHASE.
+const mockPrivilegeFeesByCompact: Partial<Record<CompactType, Array<{
+    licenseTypeAbbreviation: string,
+    amount: number,
+    militaryAmount: number,
+}>>> = {
+    [CompactType.ASLP]: [
+        { licenseTypeAbbreviation: 'aud', amount: 200, militaryAmount: 90 },
+        { licenseTypeAbbreviation: 'slp', amount: 100, militaryAmount: 50 },
+    ],
+    [CompactType.OT]: [
+        { licenseTypeAbbreviation: 'ot', amount: 200, militaryAmount: 90 },
+        { licenseTypeAbbreviation: 'ota', amount: 100, militaryAmount: 50 },
+    ],
+    [CompactType.COUNSELING]: [
+        { licenseTypeAbbreviation: 'lpc', amount: 100, militaryAmount: 50 },
+    ],
+    [CompactType.DIETITIANS]: [
+        { licenseTypeAbbreviation: 'diet', amount: 100, militaryAmount: 50 },
+    ],
+};
+
 export const createStatePrivilegePurchaseOption = (config: any = {}) => {
+    const compact = (config?.compact) ? config.compact as CompactType : CompactType.OT;
+    const compactFees = mockPrivilegeFeesByCompact[compact];
+    const otFees = mockPrivilegeFeesByCompact[CompactType.OT] || [];
+    const feeTemplates = compactFees || otFees;
     const purchaseOption: any = {
         type: 'jurisdiction',
         postalAbbreviation: config?.stateAbbrev,
         jurisdictionName: config?.stateName,
-        compact: 'octp',
-        privilegeFees: [
-            {
-                licenseTypeAbbreviation: 'ot',
-                amount: 200,
-                militaryRate: (config?.hasMilitaryDiscount) ? 90 : undefined,
-            },
-            {
-                licenseTypeAbbreviation: 'ota',
-                amount: 100,
-                militaryRate: (config?.hasMilitaryDiscount) ? 50 : undefined,
-            }
-        ],
+        compact,
+        privilegeFees: feeTemplates.map((fee) => {
+            const privilegeFee = {
+                licenseTypeAbbreviation: fee.licenseTypeAbbreviation,
+                amount: fee.amount,
+                militaryRate: (config?.hasMilitaryDiscount) ? fee.militaryAmount : undefined,
+            };
+
+            return privilegeFee;
+        }),
         jurisprudenceRequirements: {
             required: Boolean(config?.hasJurisprudence),
         },
@@ -351,195 +482,209 @@ export const createStatePrivilegePurchaseOption = (config: any = {}) => {
     return purchaseOption;
 };
 
-export const privilegePurchaseOptionsResponse = {
-    items: [
-        {
-            compactAbbr: 'octp',
-            compactCommissionFee: {
-                feeType: 'FLAT_RATE',
-                feeAmount: 3.5
+const privilegePurchaseStateConfigs = [
+    {
+        stateAbbrev: 'ak',
+        stateName: 'alaska',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: true,
+    },
+    {
+        stateAbbrev: 'al',
+        stateName: 'alabama',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'ar',
+        stateName: 'arkansas',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'co',
+        stateName: 'colorado',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: true,
+    },
+    {
+        stateAbbrev: 'ct',
+        stateName: 'connecticut',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: false,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'ks',
+        stateName: 'kansas',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: false,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'ky',
+        stateName: 'kentucky',
+        hasMilitaryDiscount: true,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: true,
+    },
+    {
+        stateAbbrev: 'ma',
+        stateName: 'massachusetts',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'md',
+        stateName: 'maryland',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: false,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'me',
+        stateName: 'maine',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'mt',
+        stateName: 'montana',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: false,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'ne',
+        stateName: 'nebraska',
+        hasMilitaryDiscount: true,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'nh',
+        stateName: 'new hampshire',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: false,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'nm',
+        stateName: 'new mexico',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: false,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'nv',
+        stateName: 'nevada',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'oh',
+        stateName: 'ohio',
+        hasMilitaryDiscount: true,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'ok',
+        stateName: 'oklahoma',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: false,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'or',
+        stateName: 'oregon',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: false,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'ri',
+        stateName: 'rhode island',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'ut',
+        stateName: 'utah',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: false,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'va',
+        stateName: 'virginia',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: false,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'vt',
+        stateName: 'vermont',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: true,
+        hasJurisprudenceLink: false,
+    },
+    {
+        stateAbbrev: 'wa',
+        stateName: 'washington',
+        hasMilitaryDiscount: false,
+        hasJurisprudence: false,
+        hasJurisprudenceLink: false,
+    },
+];
+
+export const getPrivilegePurchaseOptionsResponse = (compactType?: string | null) => {
+    const requestedCompact = compactType as CompactType;
+    const hasPrivilegeFees = Boolean(mockPrivilegeFeesByCompact[requestedCompact]);
+    const compact = (hasPrivilegeFees) ? requestedCompact : CompactType.OT;
+    const stateOptions = privilegePurchaseStateConfigs.map((stateConfig) => createStatePrivilegePurchaseOption({
+        ...stateConfig,
+        compact,
+    }));
+
+    return {
+        items: [
+            {
+                compactAbbr: compact,
+                compactCommissionFee: {
+                    feeType: 'FLAT_RATE',
+                    feeAmount: 3.5,
+                },
+                transactionFeeConfiguration: {
+                    licenseeCharges: {
+                        active: true,
+                        chargeType: 'FLAT_FEE_PER_PRIVILEGE',
+                        chargeAmount: 2,
+                    },
+                },
+                type: 'compact',
+                isSandbox: true,
+                paymentProcessorPublicFields: {
+                    apiLoginId: process.env.VUE_APP_MOCK_API_PAYMENT_LOGIN_ID,
+                    publicClientKey: process.env.VUE_APP_MOCK_API_PAYMENT_CLIENT_KEY,
+                },
             },
-            transactionFeeConfiguration: {
-                licenseeCharges: {
-                    active: true,
-                    chargeType: 'FLAT_FEE_PER_PRIVILEGE',
-                    chargeAmount: 2
-                }
-            },
-            type: 'compact',
-            isSandbox: true,
-            paymentProcessorPublicFields: {
-                apiLoginId: process.env.VUE_APP_MOCK_API_PAYMENT_LOGIN_ID,
-                publicClientKey: process.env.VUE_APP_MOCK_API_PAYMENT_CLIENT_KEY,
-            },
+            ...stateOptions,
+        ],
+        pagination: {
+            pageSize: 100,
+            prevLastKey: null,
+            lastKey: null,
         },
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'ak',
-            stateName: 'alaska',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: true,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'al',
-            stateName: 'alabama',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'ar',
-            stateName: 'arkansas',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'co',
-            stateName: 'colorado',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: true,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'ct',
-            stateName: 'connecticut',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: false,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'ks',
-            stateName: 'kansas',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: false,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'ky',
-            stateName: 'kentucky',
-            hasMilitaryDiscount: true,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: true,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'ma',
-            stateName: 'massachusetts',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'md',
-            stateName: 'maryland',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: false,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'me',
-            stateName: 'maine',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'mt',
-            stateName: 'montana',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: false,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'ne',
-            stateName: 'nebraska',
-            hasMilitaryDiscount: true,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'nh',
-            stateName: 'new hampshire',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: false,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'nm',
-            stateName: 'new mexico',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: false,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'nv',
-            stateName: 'nevada',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'oh',
-            stateName: 'ohio',
-            hasMilitaryDiscount: true,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'ok',
-            stateName: 'oklahoma',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: false,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'or',
-            stateName: 'oregon',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: false,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'ri',
-            stateName: 'rhode island',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'ut',
-            stateName: 'utah',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: false,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'va',
-            stateName: 'virginia',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: false,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'vt',
-            stateName: 'vermont',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: true,
-            hasJurisprudenceLink: false,
-        }),
-        createStatePrivilegePurchaseOption({
-            stateAbbrev: 'wa',
-            stateName: 'washington',
-            hasMilitaryDiscount: false,
-            hasJurisprudence: false,
-            hasJurisprudenceLink: false,
-        }),
-    ],
-    pagination: {
-        pageSize: 100,
-        prevLastKey: null,
-        lastKey: null
-    }
+    };
 };
 
 export const attestationResponses = [
@@ -638,6 +783,7 @@ export const licensees = {
                     homeAddressCity: 'Denver',
                     homeAddressState: 'co',
                     homeAddressPostalCode: '80203',
+                    phoneNumber: '+17179511820',
                     npi: '1234567890',
                     licenseNumber: 'A-987654321',
                     type: 'license-home',
@@ -666,6 +812,7 @@ export const licensees = {
                     homeAddressCity: 'Los Angeles',
                     homeAddressState: 'ca',
                     homeAddressPostalCode: '90046',
+                    phoneNumber: '+17179511821',
                     npi: '1234567890',
                     licenseNumber: 'A-555666777',
                     type: 'license-home',
@@ -782,6 +929,7 @@ export const licensees = {
                     homeAddressCity: 'Denver',
                     homeAddressState: 'co',
                     homeAddressPostalCode: '80203',
+                    phoneNumber: '+17179511822',
                     npi: '6441445289',
                     licenseNumber: 'A-441445289',
                     type: 'license-home',
@@ -809,6 +957,7 @@ export const licensees = {
                     homeAddressCity: 'Riverside',
                     homeAddressState: 'co',
                     homeAddressPostalCode: '',
+                    phoneNumber: '+17179511823',
                     npi: '6441445289',
                     licenseNumber: 'A-921445289',
                     type: 'license-home',
@@ -836,6 +985,7 @@ export const licensees = {
                     homeAddressCity: 'Riverside',
                     homeAddressState: 'co',
                     homeAddressPostalCode: '',
+                    phoneNumber: '+17179511824',
                     npi: '6441445289',
                     licenseNumber: 'A-944945289',
                     type: 'license-home',
@@ -864,6 +1014,7 @@ export const licensees = {
                     homeAddressCity: 'Riverside',
                     homeAddressState: 'co',
                     homeAddressPostalCode: '',
+                    phoneNumber: '',
                     licenseNumber: 'A-421445219',
                     npi: '6441445289',
                     type: 'license-home',
@@ -891,6 +1042,7 @@ export const licensees = {
                     homeAddressCity: 'Riverside',
                     homeAddressState: 'co',
                     homeAddressPostalCode: '',
+                    phoneNumber: '',
                     licenseNumber: 'A-531445219',
                     npi: '6441445289',
                     type: 'license-home',
@@ -904,6 +1056,32 @@ export const licensees = {
                     licenseStatus: 'inactive',
                     licenseStatusName: '',
                     compactEligibility: 'ineligible',
+                    history: [
+                        {
+                            updateType: 'issuance',
+                            effectiveDate: '2023-08-29',
+                            createDate: moment().subtract(2, 'years').format(serverDatetimeFormat),
+                        },
+                        {
+                            updateType: 'encumbrance',
+                            effectiveDate: moment().subtract(1, 'year').format(serverDateFormat),
+                            createDate: moment().subtract(1, 'year').format(serverDatetimeFormat),
+                            encumbranceType: 'fine',
+                            npdbCategories: ['Non-compliance With Requirements'],
+                        },
+                        {
+                            updateType: 'liftingEncumbrance',
+                            effectiveDate: moment().subtract(1, 'month').format(serverDateFormat),
+                            createDate: moment().subtract(1, 'month').format(serverDatetimeFormat),
+                        },
+                        {
+                            updateType: 'encumbrance',
+                            effectiveDate: moment().subtract(1, 'month').format(serverDateFormat),
+                            createDate: moment().subtract(1, 'week').format(serverDatetimeFormat),
+                            encumbranceType: 'fine',
+                            npdbCategories: ['Non-compliance With Requirements'],
+                        },
+                    ],
                     adverseActions: [
                         {
                             adverseActionId: '12345-MNO',
@@ -1040,6 +1218,20 @@ export const licensees = {
                     dateOfRenewal: '2025-03-26T15:56:58+00:00',
                     dateOfExpiration: moment().format(serverDateFormat),
                     attestations: attestationResponses.map((response) => ({ ...response })),
+                    history: [
+                        {
+                            updateType: 'issuance',
+                            effectiveDate: '2024-03-19T21:30:27+00:00',
+                            createDate: '2024-03-19T21:30:27+00:00',
+                        },
+                        {
+                            updateType: 'encumbrance',
+                            effectiveDate: moment().subtract(1, 'month').format(serverDateFormat),
+                            createDate: moment().subtract(1, 'week').format(serverDatetimeFormat),
+                            encumbranceType: 'fine',
+                            npdbCategories: ['Non-compliance With Requirements'],
+                        },
+                    ],
                     adverseActions: [
                         {
                             adverseActionId: '12345-ABC',
@@ -1300,6 +1492,7 @@ export const licensees = {
                     homeAddressCity: 'Boulder',
                     homeAddressState: 'co',
                     homeAddressPostalCode: '80302',
+                    phoneNumber: '+17179511825',
                     npi: '2522457223',
                     licenseNumber: 'A-312445289',
                     type: 'license-home',
@@ -1379,6 +1572,7 @@ export const licensees = {
                     homeAddressCity: 'Boulder',
                     homeAddressState: 'co',
                     homeAddressPostalCode: '80301',
+                    phoneNumber: null,
                     npi: '6944447283',
                     licenseNumber: 'A-1234567890',
                     type: 'license-home',
@@ -1458,6 +1652,7 @@ export const licensees = {
                     homeAddressCity: 'Riverside',
                     homeAddressState: 'co',
                     homeAddressPostalCode: '',
+                    phoneNumber: null,
                     npi: '6441445289',
                     licenseNumber: null,
                     type: 'license-home',
@@ -1540,7 +1735,8 @@ export const users = {
     lastKey: 'abc',
     items: [
         {
-            userId: '10',
+            userId: staffAccount.userId,
+            status: 'active',
             attributes: {
                 givenName: 'Miles',
                 familyName: 'Bennet-Dyson',
@@ -1712,10 +1908,77 @@ export const users = {
                         },
                     },
                 },
+                psypact: {
+                    actions: {
+                        admin: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                    jurisdictions: {
+                        al: {
+                            actions: {
+                                admin: true,
+                                write: true,
+                                readPrivate: true,
+                                readSSN: true,
+                            },
+                        },
+                        co: {
+                            actions: {
+                                admin: true,
+                                write: true,
+                                readPrivate: true,
+                                readSSN: true,
+                            },
+                        },
+                        ky: {
+                            actions: {
+                                admin: true,
+                                write: true,
+                                readPrivate: true,
+                                readSSN: true,
+                            },
+                        },
+                    },
+                },
+                diet: {
+                    actions: {
+                        admin: true,
+                        readPrivate: true,
+                        readSSN: true,
+                    },
+                    jurisdictions: {
+                        al: {
+                            actions: {
+                                admin: true,
+                                write: true,
+                                readPrivate: true,
+                                readSSN: true,
+                            },
+                        },
+                        co: {
+                            actions: {
+                                admin: true,
+                                write: true,
+                                readPrivate: true,
+                                readSSN: true,
+                            },
+                        },
+                        ky: {
+                            actions: {
+                                admin: true,
+                                write: true,
+                                readPrivate: true,
+                                readSSN: true,
+                            },
+                        },
+                    },
+                },
             },
         },
         {
             userId: '11',
+            status: 'pending',
             attributes: {
                 givenName: 'John',
                 familyName: 'Conner',
@@ -1759,6 +2022,7 @@ export const users = {
         },
         {
             userId: '12',
+            status: '',
             attributes: {
                 givenName: 'Sarah',
                 familyName: 'Conner',
@@ -1804,6 +2068,9 @@ export const getAttestation = (attestationId) => {
     const attestationObj = { ...attestation };
 
     switch (attestationId) {
+    //
+    // PRIVILEGE PURCHASE
+    //
     case 'personal-information-address-attestation':
         attestationObj.text = 'I hereby attest and affirm that the address information I have provided herein and is my current address. I further consent to accept service of process at this address. I will notify the Commission of a change in my Home State address or email address via updating personal information records in this system. I understand that I am only eligible for a Compact Privilege if I am a licensee in my Home State as defined by the Compact. If I mislead the Compact Commission about my Home State, the appropriate board may take action against my Compact Privilege, which may result in the revocation of other Compact Privileges I may hold. I will also be prohibited from obtaining any other Compact Privileges for a period of at least two (2) years.*';
         break;
@@ -1839,6 +2106,114 @@ export const getAttestation = (attestationId) => {
 
         If I violate the practice act, the appropriate board may take action against my Compact Privilege, which may result in the revocation of other Compact Privileges or licenses I may hold. I will also be prohibited from obtaining any other Compact Privileges for a period of at least two (2) years.`;
         break;
+    //
+    // APPLICATION FOR AUTHORIZATION
+    //
+    case 'education-institutional-verification':
+        attestationObj.text = `I certify this information is complete and accurate. When you submit your full application, we'll email your institutional contact to verify it.`;
+        break;
+    case 'rejected-or-denied-licensure-application':
+        attestationObj.text = `Has any jurisdiction (e.g., state, province, the District of Columbia, or US possession or territory) rejected or denied your application for licensure/certification/registration as a psychologist or any other profession?`;
+        break;
+    case 'disciplined-by-licensing-board':
+        attestationObj.text = `Have you ever been disciplined (i.e., revocation, suspension, reprimand, censure, or any other publicly reported disciplinary action) by a psychology licensing board?`;
+        break;
+    case 'jurisdiction-limited-practice':
+        attestationObj.text = `Has any jurisdiction limited your practice in any way or by any other action?`;
+        break;
+    case 'publicly-reported-non-disciplinary-action':
+        attestationObj.text = `Have you ever been issued a publicly reported non-disciplinary action on any professional license by any licensing board through an order, settlement, and/or agreement?`;
+        break;
+    case 'disciplined-while-holding-professional-license':
+        attestationObj.text = `Have you ever been disciplined while holding any other professional license/registration/certificate?`;
+        break;
+    case 'voluntarily-surrendered-or-restricted-professional-license':
+        attestationObj.text = `Have you ever voluntarily surrendered or restricted your professional license/registration/certificate in any jurisdiction?`;
+        break;
+    case 'disciplinary-action-as-professional':
+        attestationObj.text = `Have you ever been censured, reprimanded, dismissed, suspended, terminated, or asked to resign, or has any disciplinary action been taken against you during your education, training, or employment as a mental health professional?`;
+        break;
+    case 'refused-renewal-of-any-professional-license':
+        attestationObj.text = `Have you ever been refused renewal of any professional license/registration/certificate for any reason in any jurisdiction?`;
+        break;
+    case 'registered-sex-offender':
+        attestationObj.text = `Are you registered as a sex offender?`;
+        break;
+    case 'subject-of-current-proceeding-or-investigation':
+        attestationObj.text = `Are you the subject of a current proceeding or outstanding/unresolved complaint or investigation in relation to the profession of psychology or any other profession?`;
+        break;
+    case 'aided-or-abetted-another-individual-practicing-psychology':
+        attestationObj.text = `Have you ever aided or abetted another individual in practicing psychology without a license or an exemption in any jurisdiction?`;
+        break;
+    case 'practiced-psychology-without-license-or-exemption':
+        attestationObj.text = `Have you ever practiced psychology without a license or an exemption in any jurisdiction?`;
+        break;
+    case 'physically-or-mentally-incapable':
+        attestationObj.text = `Are you physically or mentally incapable to render psychological services with reasonable skill, safety, and competency at present?`;
+        break;
+    case 'drugs-or-alcohol-affecting-competency':
+        attestationObj.text = `Do you use drugs and/or alcohol to an extent that affects your professional competency?`;
+        break;
+    case 'malpractice-action-or-settlement':
+        attestationObj.text = `Have you ever been party to a malpractice action or had a malpractice action brought against you or entered into a malpractice settlement?`;
+        break;
+    case 'action-by-ethics-committee':
+        attestationObj.text = `Have you ever been the subject of an action by an ethics committee of any professional organization in any jurisdiction?`;
+        break;
+    case 'denied-revoked-suspended-restricted-staff-membership':
+        attestationObj.text = `Have you ever been denied staff membership or privileges in any hospital or health care facility or had such membership or privileges revoked, suspended, or subjected to restriction or have been requested to withdraw or resign?`;
+        break;
+    case 'status-as-provider-revoked-suspended-restricted-by-payor':
+        attestationObj.text = `Has any third party payor (including Medicare and Medicaid), terminated, suspended, restricted, or revoked your status as a provider for reasons related to your professional practice?`;
+        break;
+    case 'professional-liability-insurance-canceled':
+        attestationObj.text = `Have you ever had professional liability insurance canceled?`;
+        break;
+    case 'governmental-agency-substantiated-allegations':
+        attestationObj.text = `Has any governmental agency ever substantiated allegations made against you for physical, mental, emotional abuse or neglect, sexual abuse, or exploitation of (1) child, (2) resident of an adult care home, medical care facility, psychiatric hospital or state institution for intellectual disabilities, or (3) an adult?`;
+        break;
+    case 'information-true-and-complete':
+        attestationObj.text = `I attest that all information in this section is true and complete to the best of my knowledge.`;
+        break;
+    case 'comply-with-state-requirements':
+        attestationObj.text = `I acknowledge I must comply with this state's requirements and will update my home state within 30 days of any change.`;
+        break;
+    case 'home-state-is-psypact-state-with-active-license':
+        attestationObj.text = `I acknowledge and agree that my declared Home State is a PSYPACT participating jurisdiction in which I hold a current active license.`;
+        break;
+    case 'telepsychology-only-while-present-in-home-state':
+        attestationObj.text = `I acknowledge and agree that when practicing under the authority of PSYPACT, I will only provide telepsychology services while physically present and located in my declared PSYPACT Home State of license. This does not pertain to providing telepsychology services to clients located within my home state or any other state where I may hold a current active license to practice as a psychologist.`;
+        break;
+    case 'update-home-state-within-30-days':
+        attestationObj.text = `I acknowledge and agree to update my Home State within 30 days if my Home State changes. PSYPACT Policy 2.4`;
+        break;
+    case 'not-make-false-or-misleading-representations':
+        attestationObj.text = `I acknowledge and agree to only represent my participation in PSYPACT as defined by PSYPACT Policy 2.6 so as to not make any false or misleading representations about myself or PSYPACT. PSYPACT Policy 2.6`;
+        break;
+    case 'protect-health-and-safety-of-citizens':
+        attestationObj.text = `I acknowledge and agree to be aware of and abide by the Receiving PSYPACT State's laws to protect the health and safety of its citizens as defined in PSYPACT Rule 4.10. PSYPACT Rule 4.10`;
+        break;
+    case 'failure-to-abide-by-acknowledgements-will-result-in-revocation':
+        attestationObj.text = `I acknowledge and agree that failure to abide by the above acknowledgements will result in revocation of my PSYPACT authorization. `;
+        break;
+    case 'agree-to-report-complaint-or-discipline':
+        attestationObj.text = `I acknowledge and agree to report to the PSYPACT Commission any complaint and/or discipline taken against any psychology license I hold within thirty (30) days.`;
+        break;
+    case 'sign-and-submit':
+        attestationObj.text = `I understand failing to abide by the above acknowledgements may be grounds for revocation of any authorization granted to me based on this information. I understand that additional information may be requested.
+
+        I acknowledge and agree that submission of this application does not create any right to a legal review of any application decision, nor does such submission create any cause of action against the PSYPACT Commission or its Committee members, or any claim for damages if I am denied authorization status.
+
+        I acknowledge that I have not been promised or guaranteed that my qualifications will result in the granting of any authorization by the PSYPACT Commission.
+
+        By completing the electronic signature information below, you are signing this form electronically. You agree your electronic signature is the legal equivalent of your manual signature on this form.`;
+        break;
+    case 'information-presented-is-factual':
+        attestationObj.text = `I hereby attest that all information presented is factual to the best of my knowledge.`;
+        break;
+    case 'submission-does-not-guarantee-approval':
+        attestationObj.text = `I acknowledge this submission does not guarantee approval and that my application fee is non-refundable.`;
+        break;
     default:
         break;
     }
@@ -1867,12 +2242,22 @@ export const compactStates = [
         compact: 'octp',
         postalAbbreviation: 'oh',
     },
+    {
+        compact: 'octp',
+        postalAbbreviation: 'tn',
+    },
+    {
+        compact: 'octp',
+        postalAbbreviation: 'wa',
+    },
 ];
 
 export const compactStatesForRegistration = {
     aslp: [ 'al', 'co', 'fl', 'ga', 'il', 'ia', 'ky', 'ne' ],
     coun: [ 'al', 'ak', 'co', 'il', 'ia', 'ky', 'ne', 'nm' ],
     octp: [ 'al', 'ar', 'co', 'ct', 'il', 'ky' ],
+    psypact: [ 'al', 'co', 'fl', 'ga', 'il', 'ia', 'ky', 'ne' ],
+    diet: [ 'al', 'co', 'fl', 'ga', 'il', 'ia', 'ky', 'ne' ],
 };
 
 export const compactConfig = {
@@ -1903,6 +2288,7 @@ export const compactConfig = {
         {
             postalAbbreviation: 'al',
             isLive: false,
+            jurisdictionAdverseActionsNotificationEmails: [`adverse@example.com`],
         },
         {
             postalAbbreviation: 'co',
@@ -2400,6 +2786,1129 @@ export const mockPrivilegeHistoryResponses = [
     }
 ];
 
+// =========================================================================================
+// =                                   APPLICATIONS                                        =
+// =========================================================================================
+export const attestationResponsesEducation = [
+    {
+        attestationId: 'education-institutional-verification',
+        version: '1',
+    },
+];
+
+export const attestationResponsesConduct = [
+    {
+        attestationId: 'rejected-or-denied-licensure-application',
+        version: '1',
+    },
+    {
+        attestationId: 'disciplined-by-licensing-board',
+        version: '1',
+    },
+    {
+        attestationId: 'jurisdiction-limited-practice',
+        version: '1',
+    },
+    {
+        attestationId: 'publicly-reported-non-disciplinary-action',
+        version: '1',
+    },
+    {
+        attestationId: 'disciplined-while-holding-professional-license',
+        version: '1',
+    },
+    {
+        attestationId: 'voluntarily-surrendered-or-restricted-professional-license',
+        version: '1',
+    },
+    {
+        attestationId: 'disciplinary-action-as-professional',
+        version: '1',
+    },
+    {
+        attestationId: 'refused-renewal-of-any-professional-license',
+        version: '1',
+    },
+    {
+        attestationId: 'registered-sex-offender',
+        version: '1',
+    },
+    {
+        attestationId: 'subject-of-current-proceeding-or-investigation',
+        version: '1',
+    },
+    {
+        attestationId: 'aided-or-abetted-another-individual-practicing-psychology',
+        version: '1',
+    },
+    {
+        attestationId: 'practiced-psychology-without-license-or-exemption',
+        version: '1',
+    },
+    {
+        attestationId: 'physically-or-mentally-incapable',
+        version: '1',
+    },
+    {
+        attestationId: 'drugs-or-alcohol-affecting-competency',
+        version: '1',
+    },
+    {
+        attestationId: 'malpractice-action-or-settlement',
+        version: '1',
+    },
+    {
+        attestationId: 'action-by-ethics-committee',
+        version: '1',
+    },
+    {
+        attestationId: 'denied-revoked-suspended-restricted-staff-membership',
+        version: '1',
+    },
+    {
+        attestationId: 'status-as-provider-revoked-suspended-restricted-by-payor',
+        version: '1',
+    },
+    {
+        attestationId: 'professional-liability-insurance-canceled',
+        version: '1',
+    },
+    {
+        attestationId: 'governmental-agency-substantiated-allegations',
+        version: '1',
+    },
+    {
+        attestationId: 'information-true-and-complete',
+        version: '1',
+    },
+];
+
+export const attestationResponsesHomeState = [
+    {
+        attestationId: 'comply-with-state-requirements',
+        version: '1',
+    },
+];
+
+export const attestationResponsesAcknowledgements = [
+    {
+        attestationId: 'home-state-is-psypact-state-with-active-license',
+        version: '1',
+    },
+    {
+        attestationId: 'telepsychology-only-while-present-in-home-state',
+        version: '1',
+    },
+    {
+        attestationId: 'update-home-state-within-30-days',
+        version: '1',
+    },
+    {
+        attestationId: 'not-make-false-or-misleading-representations',
+        version: '1',
+    },
+    {
+        attestationId: 'protect-health-and-safety-of-citizens',
+        version: '1',
+    },
+    {
+        attestationId: 'failure-to-abide-by-acknowledgements-will-result-in-revocation',
+        version: '1',
+    },
+    {
+        attestationId: 'agree-to-report-complaint-or-discipline',
+        version: '1',
+    },
+    {
+        attestationId: 'sign-and-submit',
+        version: '1',
+    },
+    {
+        attestationId: 'information-presented-is-factual',
+        version: '1',
+    },
+];
+
+export const attestationResponsesSubmit = [
+    {
+        attestationId: 'submission-does-not-guarantee-approval',
+        version: '1',
+    },
+];
+
+export const applicantApplications = [
+    // ========================================================
+    // =              STARTED BUT BLANK (APIT)                =
+    // ========================================================
+    {
+        id: '1',
+        created: moment().subtract(2, 'weeks').format(serverDatetimeFormat),
+        submitted: null,
+        completed: null,
+        types: ['apit'],
+        isRenewal: false,
+        status: 'started',
+        reviews: [],
+        attestations: [],
+        paymentCompensated: [],
+        personalInformation: {
+            applicantStatus: 'incomplete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            firstName: null,
+            middleName: null,
+            lastName: null,
+            suffix: null,
+            phone: null,
+            altPhone: null,
+            dob: null,
+            ssnLastFour: null,
+            npi: null,
+            gender: null,
+            professionalName: null,
+            citizenship: null,
+            placeOfBirth: null,
+            languages: [],
+            mailingAddress1: null,
+            mailingAddress2: null,
+            mailingCity: null,
+            mailingState: null,
+            mailingZip: null,
+        },
+        licenseHistory: {
+            applicantStatus: 'incomplete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            ePassport: {
+                mobilityNumber: null,
+                issueDate: null,
+            },
+            ipc: {
+                mobilityNumber: null,
+                issueDate: null,
+            },
+            licenses: [],
+        },
+        education: {
+            applicantStatus: 'incomplete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            nameAtTime: null,
+            institution: null,
+            city: null,
+            state: null,
+            degreeType: null,
+            program: null,
+            department: null,
+            conferredDate: null,
+            isCompleted: false,
+            accreditingBody: null,
+            accreditingYear: null,
+            isAccreditedByAuthority: false,
+            isProgramEquivalent: false,
+            accreditingContact: null,
+            hasResidence: false,
+            transcripts: [],
+        },
+        conductHistory: {
+            applicantStatus: 'incomplete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            attestations: [],
+            convictions: [],
+            notes: null,
+            documents: [],
+        },
+        homeState: {
+            applicantStatus: 'incomplete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            applicationTypes: [],
+        },
+        acknowledgements: {
+            applicantStatus: 'incomplete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            attestations: [],
+            signatureName: null,
+        },
+    },
+    // ========================================================
+    // =         COMPLETED READY TO SUBMIT (APIT + TAP)       =
+    // ========================================================
+    {
+        id: '2',
+        created: moment().subtract(2, 'weeks').format(serverDatetimeFormat),
+        submitted: null,
+        completed: null,
+        types: ['apit', 'tap'],
+        isRenewal: false,
+        status: 'started',
+        reviews: [],
+        attestations: [],
+        paymentCompensated: ['apit', 'tap'],
+        personalInformation: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            firstName: 'Test',
+            middleName: null,
+            lastName: 'Applicant',
+            suffix: null,
+            phone: '+12223334444',
+            altPhone: null,
+            dob: moment().subtract(50, 'years').format(serverDateFormat),
+            ssnLastFour: '1111',
+            npi: '1111111111',
+            gender: 'male',
+            professionalName: 'Test Applicant, PhD.',
+            citizenship: 'us',
+            placeOfBirth: 'Springfield',
+            languages: ['en', 'es'],
+            mailingAddress1: '123 Fake St',
+            mailingAddress2: 'Apt 1',
+            mailingCity: 'Springfield',
+            mailingState: 'co',
+            mailingZip: '11111',
+        },
+        licenseHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            ePassport: {
+                mobilityNumber: '1111111',
+                issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+            },
+            ipc: {
+                mobilityNumber: '2222222',
+                issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+            },
+            licenses: [
+                {
+                    state: 'co',
+                    issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    licenseNumber: '1111111111',
+                    status: 'active',
+                },
+                {
+                    state: 'ky',
+                    issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    licenseNumber: '2222222222',
+                    status: 'active',
+                },
+            ],
+        },
+        education: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            nameAtTime: 'Test Applicant',
+            institution: 'University of Psychology',
+            city: 'Springfield',
+            state: 'co',
+            degreeType: 'phd',
+            program: 'Family, friends, & family friends',
+            department: 'Psychology',
+            conferredDate: moment().subtract(7, 'months').format(serverDateFormat),
+            isCompleted: true,
+            accreditingBody: 'University of Psychology',
+            accreditingYear: moment().subtract(7, 'months').format('YYYY'),
+            isAccreditedByAuthority: true,
+            isProgramEquivalent: true,
+            accreditingContact: null,
+            hasResidence: true,
+            transcripts: [],
+        },
+        conductHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            attestations: attestationResponsesConduct.map((response) => ({ ...response })),
+            convictions: [],
+            notes: 'Adding some files just in case.',
+            documents: [
+                {
+                    filename: 'document_1.pdf',
+                    sizeBytes: 2500000,
+                    downloadUri: '/examples/military-document.pdf',
+                },
+            ],
+        },
+        homeState: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            applicationTypes: [
+                {
+                    applicationType: 'apit',
+                    state: 'co',
+                    startDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    isActiveMilitary: false,
+                    militaryDocuments: [],
+                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
+                },
+                {
+                    applicationType: 'tap',
+                    state: 'ky',
+                    startDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    isActiveMilitary: false,
+                    militaryDocuments: [],
+                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
+                },
+            ],
+        },
+        acknowledgements: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            attestations: attestationResponsesAcknowledgements.map((response) => ({ ...response })),
+            signatureName: 'Test Applicant',
+        },
+    },
+    // ========================================================
+    // =         SUBMITTED IN REVIEW (APIT + TAP)             =
+    // ========================================================
+    {
+        id: '3',
+        created: moment().subtract(2, 'weeks').format(serverDatetimeFormat),
+        submitted: moment().subtract(1, 'day').format(serverDatetimeFormat),
+        completed: null,
+        types: ['apit', 'tap'],
+        isRenewal: false,
+        status: 'staff-review',
+        reviews: [],
+        attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        paymentCompensated: [],
+        personalInformation: {
+            applicantStatus: 'complete',
+            reviewStatus: 'pending',
+            reviews: [],
+            firstName: 'Test',
+            middleName: null,
+            lastName: 'Applicant',
+            suffix: null,
+            phone: '+12223334444',
+            altPhone: null,
+            dob: moment().subtract(50, 'years').format(serverDateFormat),
+            ssnLastFour: '1111',
+            npi: '1111111111',
+            gender: 'male',
+            professionalName: 'Test Applicant, PhD.',
+            citizenship: 'us',
+            placeOfBirth: 'Springfield',
+            languages: ['en', 'es'],
+            mailingAddress1: '123 Fake St',
+            mailingAddress2: 'Apt 1',
+            mailingCity: 'Springfield',
+            mailingState: 'co',
+            mailingZip: '11111',
+        },
+        licenseHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'pending',
+            reviews: [],
+            ePassport: {
+                mobilityNumber: '1111111',
+                issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+            },
+            ipc: {
+                mobilityNumber: '2222222',
+                issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+            },
+            licenses: [
+                {
+                    state: 'co',
+                    issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    licenseNumber: '1111111111',
+                    status: 'active',
+                },
+                {
+                    state: 'ky',
+                    issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    licenseNumber: '2222222222',
+                    status: 'active',
+                },
+            ],
+        },
+        education: {
+            applicantStatus: 'complete',
+            reviewStatus: 'pending',
+            reviews: [],
+            nameAtTime: 'Test Applicant',
+            institution: 'University of Psychology',
+            city: 'Springfield',
+            state: 'co',
+            degreeType: 'phd',
+            program: 'Family, friends, & family friends',
+            department: 'Psychology',
+            conferredDate: moment().subtract(7, 'months').format(serverDateFormat),
+            isCompleted: true,
+            accreditingBody: 'University of Psychology',
+            accreditingYear: moment().subtract(7, 'months').format('YYYY'),
+            isAccreditedByAuthority: true,
+            isProgramEquivalent: true,
+            accreditingContact: {
+                name: 'Joe Accreditor',
+                email: 'joe@example.com',
+                city: 'Springfield',
+                state: 'co',
+                zip: '11111',
+                phone: '+12223334444',
+                attestations: attestationResponsesEducation.map((response) => ({ ...response })),
+            },
+            hasResidence: true,
+            transcripts: [],
+        },
+        conductHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'pending',
+            reviews: [],
+            attestations: attestationResponsesConduct.map((response) => ({ ...response })),
+            convictions: [
+                {
+                    charge: 'Looting',
+                    location: 'Los Angeles',
+                    date: moment().subtract(35, 'years').format(serverDateFormat),
+                    type: 'Misdemenor',
+                },
+            ],
+            notes: 'Added a doc explaining the conviction',
+            documents: [
+                {
+                    filename: 'document_1.pdf',
+                    sizeBytes: 2500000,
+                    downloadUri: '/examples/military-document.pdf',
+                },
+            ],
+        },
+        homeState: {
+            applicantStatus: 'complete',
+            reviewStatus: 'pending',
+            reviews: [],
+            applicationTypes: [
+                {
+                    applicationType: 'apit',
+                    state: 'co',
+                    startDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    isActiveMilitary: true,
+                    militaryDocuments: [
+                        {
+                            filename: 'military_1.pdf',
+                            sizeBytes: 1400000,
+                            downloadUri: '/examples/military-document.pdf',
+                        },
+                    ],
+                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
+                },
+                {
+                    applicationType: 'tap',
+                    state: 'ky',
+                    startDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    isActiveMilitary: false,
+                    militaryDocuments: [],
+                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
+                },
+            ],
+        },
+        acknowledgements: {
+            applicantStatus: 'complete',
+            reviewStatus: 'pending',
+            reviews: [],
+            attestations: attestationResponsesAcknowledgements.map((response) => ({ ...response })),
+            signatureName: 'Test Applicant',
+        },
+    },
+    // ========================================================
+    // =       SUBMITTED NEEDS ATTENTION (APIT + TAP)         =
+    // ========================================================
+    {
+        id: '4',
+        created: moment().subtract(2, 'weeks').format(serverDatetimeFormat),
+        submitted: moment().subtract(2, 'days').format(serverDatetimeFormat),
+        completed: null,
+        types: ['apit', 'tap'],
+        isRenewal: false,
+        status: 'awaiting-applicant',
+        reviews: [],
+        attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        paymentCompensated: [],
+        personalInformation: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            firstName: 'Test',
+            middleName: null,
+            lastName: 'Applicant',
+            suffix: null,
+            phone: '+12223334444',
+            altPhone: null,
+            dob: moment().subtract(50, 'years').format(serverDateFormat),
+            ssnLastFour: '1111',
+            npi: '1111111111',
+            gender: 'male',
+            professionalName: 'Test Applicant, PhD.',
+            citizenship: 'us',
+            placeOfBirth: 'Springfield',
+            languages: ['en', 'es'],
+            mailingAddress1: '123 Fake St',
+            mailingAddress2: 'Apt 1',
+            mailingCity: 'Springfield',
+            mailingState: 'co',
+            mailingZip: '11111',
+        },
+        licenseHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            ePassport: {
+                mobilityNumber: '1111111',
+                issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+            },
+            ipc: {
+                mobilityNumber: '2222222',
+                issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+            },
+            licenses: [
+                {
+                    state: 'co',
+                    issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    licenseNumber: '1111111111',
+                    status: 'active',
+                },
+                {
+                    state: 'ky',
+                    issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    licenseNumber: '2222222222',
+                    status: 'active',
+                },
+            ],
+        },
+        education: {
+            applicantStatus: 'needs-attention',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [
+                {
+                    reviewerStatus: 'awaiting-applicant',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: 'Could not confirm your accredidation. Please provide an accrediting contact.',
+                },
+            ],
+            nameAtTime: 'Test Applicant',
+            institution: 'University of Psychology',
+            city: 'Springfield',
+            state: 'co',
+            degreeType: 'phd',
+            program: 'Family, friends, & family friends',
+            department: 'Psychology',
+            conferredDate: moment().subtract(7, 'months').format(serverDateFormat),
+            isCompleted: true,
+            accreditingBody: 'University of Psychology',
+            accreditingYear: moment().subtract(7, 'months').format('YYYY'),
+            isAccreditedByAuthority: true,
+            isProgramEquivalent: true,
+            accreditingContact: null,
+            hasResidence: true,
+            transcripts: [],
+        },
+        conductHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            attestations: attestationResponsesConduct.map((response) => ({ ...response })),
+            convictions: [],
+            notes: null,
+            documents: [],
+        },
+        homeState: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            applicationTypes: [
+                {
+                    applicationType: 'apit',
+                    state: 'co',
+                    startDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    isActiveMilitary: false,
+                    militaryDocuments: [],
+                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
+                },
+                {
+                    applicationType: 'tap',
+                    state: 'ky',
+                    startDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    isActiveMilitary: false,
+                    militaryDocuments: [],
+                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
+                },
+            ],
+        },
+        acknowledgements: {
+            applicantStatus: 'complete',
+            reviewStatus: 'pending',
+            reviews: [],
+            attestations: attestationResponsesAcknowledgements.map((response) => ({ ...response })),
+            signatureName: 'Test Applicant',
+        },
+    },
+    // ========================================================
+    // =           SUBMITTED AND APPROVED (APIT)              =
+    // ========================================================
+    {
+        id: '5',
+        created: moment().subtract(2, 'weeks').format(serverDatetimeFormat),
+        submitted: moment().subtract(2, 'days').format(serverDatetimeFormat),
+        completed: moment().subtract(1, 'day').format(serverDatetimeFormat),
+        types: ['apit'],
+        isRenewal: false,
+        status: 'approved',
+        reviews: [
+            {
+                reviewerStatus: 'approved',
+                reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                notesForApplicant: null,
+            },
+        ],
+        attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        paymentCompensated: [],
+        personalInformation: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            firstName: 'Test',
+            middleName: null,
+            lastName: 'Applicant',
+            suffix: null,
+            phone: '+12223334444',
+            altPhone: null,
+            dob: moment().subtract(50, 'years').format(serverDateFormat),
+            ssnLastFour: '1111',
+            npi: '1111111111',
+            gender: 'male',
+            professionalName: 'Test Applicant, PhD.',
+            citizenship: 'us',
+            placeOfBirth: 'Springfield',
+            languages: ['en', 'es'],
+            mailingAddress1: '123 Fake St',
+            mailingAddress2: 'Apt 1',
+            mailingCity: 'Springfield',
+            mailingState: 'co',
+            mailingZip: '11111',
+        },
+        licenseHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            ePassport: {
+                mobilityNumber: '1111111',
+                issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+            },
+            ipc: {
+                mobilityNumber: null,
+                issueDate: null,
+            },
+            licenses: [
+                {
+                    state: 'co',
+                    issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    licenseNumber: '1111111111',
+                    status: 'active',
+                },
+            ],
+        },
+        education: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            nameAtTime: 'Test Applicant',
+            institution: 'University of Psychology',
+            city: 'Springfield',
+            state: 'co',
+            degreeType: 'phd',
+            program: 'Family, friends, & family friends',
+            department: 'Psychology',
+            conferredDate: moment().subtract(7, 'months').format(serverDateFormat),
+            isCompleted: true,
+            accreditingBody: 'University of Psychology',
+            accreditingYear: moment().subtract(7, 'months').format('YYYY'),
+            isAccreditedByAuthority: true,
+            isProgramEquivalent: true,
+            accreditingContact: null,
+            hasResidence: true,
+            transcripts: [
+                {
+                    filename: 'transcript_1.pdf',
+                    sizeBytes: 2500000,
+                    downloadUri: '/examples/military-document.pdf',
+                },
+                {
+                    filename: 'transcript_2.pdf',
+                    sizeBytes: 1700000,
+                    downloadUri: '/examples/military-document.pdf',
+                },
+            ],
+        },
+        conductHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            attestations: attestationResponsesConduct.map((response) => ({ ...response })),
+            convictions: [],
+            notes: null,
+            documents: [],
+        },
+        homeState: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            applicationTypes: [
+                {
+                    applicationType: 'apit',
+                    state: 'co',
+                    startDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    isActiveMilitary: false,
+                    militaryDocuments: [],
+                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
+                },
+            ],
+        },
+        acknowledgements: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            attestations: attestationResponsesAcknowledgements.map((response) => ({ ...response })),
+            signatureName: 'Test Applicant',
+        },
+    },
+    // ========================================================
+    // =           SUBMITTED AND REJECTED (TAP)               =
+    // ========================================================
+    {
+        id: '6',
+        created: moment().subtract(2, 'weeks').format(serverDatetimeFormat),
+        submitted: moment().subtract(2, 'days').format(serverDatetimeFormat),
+        completed: moment().subtract(1, 'day').format(serverDatetimeFormat),
+        types: ['tap'],
+        isRenewal: false,
+        status: 'rejected',
+        reviews: [
+            {
+                reviewerStatus: 'rejected',
+                reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                notesForApplicant: 'Unable to verify education and license information.',
+            },
+        ],
+        attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        paymentCompensated: [],
+        personalInformation: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            firstName: 'Test',
+            middleName: null,
+            lastName: 'Applicant',
+            suffix: null,
+            phone: '+12223334444',
+            altPhone: null,
+            dob: moment().subtract(50, 'years').format(serverDateFormat),
+            ssnLastFour: '1111',
+            npi: '1111111111',
+            gender: 'male',
+            professionalName: 'Test Applicant, PhD.',
+            citizenship: 'us',
+            placeOfBirth: 'Springfield',
+            languages: ['en', 'es'],
+            mailingAddress1: '123 Fake St',
+            mailingAddress2: 'Apt 1',
+            mailingCity: 'Springfield',
+            mailingState: 'co',
+            mailingZip: '11111',
+        },
+        licenseHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'rejected',
+            reviews: [
+                {
+                    reviewerStatus: 'rejected',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: 'Unable to verify license history.',
+                },
+            ],
+            ePassport: {
+                mobilityNumber: null,
+                issueDate: null,
+            },
+            ipc: {
+                mobilityNumber: '2222222',
+                issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+            },
+            licenses: [
+                {
+                    state: 'co',
+                    issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    licenseNumber: '1111111111',
+                    status: 'active',
+                },
+            ],
+        },
+        education: {
+            applicantStatus: 'complete',
+            reviewStatus: 'rejected',
+            reviews: [
+                {
+                    reviewerStatus: 'rejected',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: 'Unable to verify transcripts.',
+                },
+            ],
+            nameAtTime: 'Test Applicant',
+            institution: 'University of Psychology',
+            city: 'Springfield',
+            state: 'co',
+            degreeType: 'phd',
+            program: 'Family, friends, & family friends',
+            department: 'Psychology',
+            conferredDate: moment().subtract(7, 'months').format(serverDateFormat),
+            isCompleted: true,
+            accreditingBody: 'University of Psychology',
+            accreditingYear: moment().subtract(7, 'months').format('YYYY'),
+            isAccreditedByAuthority: true,
+            isProgramEquivalent: true,
+            accreditingContact: null,
+            hasResidence: true,
+            transcripts: [],
+        },
+        conductHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            attestations: attestationResponsesConduct.map((response) => ({ ...response })),
+            convictions: [],
+            notes: null,
+            documents: [],
+        },
+        homeState: {
+            applicantStatus: 'complete',
+            reviewStatus: 'approved',
+            reviews: [
+                {
+                    reviewerStatus: 'approved',
+                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    notesForApplicant: null,
+                },
+            ],
+            applicationTypes: [
+                {
+                    applicationType: 'tap',
+                    state: 'co',
+                    startDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    isActiveMilitary: false,
+                    militaryDocuments: [],
+                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
+                },
+            ],
+        },
+        acknowledgements: {
+            applicantStatus: 'complete',
+            reviewStatus: 'pending',
+            reviews: [],
+            attestations: attestationResponsesAcknowledgements.map((response) => ({ ...response })),
+            signatureName: 'Test Applicant',
+        },
+    },
+];
+
+export const applicantAuthorizations = [
+    // This authorization is to allow the renewal workflow.
+    {
+        id: '1',
+        type: 'apit',
+        status: 'active',
+        issueDate: moment().subtract(11, 'months').format(serverDatetimeFormat),
+        renewalDate: null,
+        expireDate: moment().add(1, 'month').format(serverDatetimeFormat),
+    },
+    // If other authorizaion states are needed to test other workflows or to align with specific approved applications, add them below & comment out others as needed.
+];
+
+export const applicationConfig = {
+    compact: 'psypact',
+    applicationFees: [
+        {
+            applicationType: 'apit',
+            amount: 100,
+        },
+        {
+            applicationType: 'tap',
+            amount: 50,
+        },
+    ],
+};
+
+// =========================================================================================
+// =                            MOCK PROVIDER OVERLAY HELPERS                              =
+// =========================================================================================
+const MOCK_PROVIDER_NESTED_COLLECTIONS = ['licenses', 'privileges', 'militaryAffiliations'];
+
+// Compact-specific fields and collections applied to the shared mock practitioner at read time.
+// Add values here as a compact's mock data needs to diverge (privilege IDs, etc).
+export interface MockProviderCompactOverlay {
+    compact?: string;
+    licenseType?: string;
+    applications?: Array<any>;
+    authorizations?: Array<any>;
+}
+
+export const mockProviderCompactOverlays: Record<CompactType, MockProviderCompactOverlay> = {
+    [CompactType.ASLP]: {
+        compact: CompactType.ASLP,
+        licenseType: LicenseType.AUDIOLOGIST,
+    },
+    [CompactType.OT]: {
+        compact: CompactType.OT,
+        licenseType: LicenseType.OCCUPATIONAL_THERAPY_ASSISTANT,
+    },
+    [CompactType.COUNSELING]: {
+        compact: CompactType.COUNSELING,
+        licenseType: LicenseType.PROFESSIONAL_COUNSELOR,
+    },
+    [CompactType.COSMETOLOGY]: {
+        compact: CompactType.COSMETOLOGY,
+        licenseType: LicenseType.COSMETOLOGIST,
+    },
+    [CompactType.SOCIAL_WORK]: {
+        compact: CompactType.SOCIAL_WORK,
+        licenseType: LicenseType.LICENSED_CLINICAL_SOCIAL_WORKER,
+    },
+    [CompactType.PSYPACT]: {
+        compact: CompactType.PSYPACT,
+        licenseType: LicenseType.PSYCHOLOGIST,
+        applications: applicantApplications,
+        authorizations: applicantAuthorizations,
+    },
+    [CompactType.DIETITIANS]: {
+        compact: CompactType.DIETITIANS,
+        licenseType: LicenseType.DIETITIAN,
+    },
+};
+
+export const applyProviderCompactOverlay = (provider: any, overlay?: MockProviderCompactOverlay | null): any => {
+    if (!provider || !overlay) {
+        return provider;
+    }
+
+    const { applications, authorizations, ...fieldOverlay } = overlay;
+    const nextProvider = JSON.parse(JSON.stringify(provider));
+
+    Object.assign(nextProvider, fieldOverlay);
+
+    // Copied so that mutations of a returned provider can't leak into the shared module-level mock arrays
+    if (applications) {
+        nextProvider.applications = JSON.parse(JSON.stringify(applications));
+    }
+
+    if (authorizations) {
+        nextProvider.authorizations = JSON.parse(JSON.stringify(authorizations));
+    }
+
+    MOCK_PROVIDER_NESTED_COLLECTIONS.forEach((collectionKey) => {
+        const collection = nextProvider[collectionKey];
+
+        if (Array.isArray(collection)) {
+            nextProvider[collectionKey] = collection.map((item) => {
+                const nextItem = { ...item };
+
+                Object.keys(fieldOverlay).forEach((field) => {
+                    if (Object.prototype.hasOwnProperty.call(item, field)) {
+                        nextItem[field] = fieldOverlay[field];
+                    }
+                });
+
+                return nextItem;
+            });
+        }
+    });
+
+    return nextProvider;
+};
+
+export const getMockProviderForCompact = (provider: any, compactType?: string | null): any =>
+    applyProviderCompactOverlay(provider, mockProviderCompactOverlays[compactType as CompactType]);
+
+// =========================================================================================
+// =                         EXAMPLE API MOCKS (KEEP THIS LAST)                            =
+// =========================================================================================
 export const pets = [
     {
         id: 1,

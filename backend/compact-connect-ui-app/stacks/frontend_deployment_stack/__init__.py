@@ -50,8 +50,28 @@ class FrontendDeploymentStack(AppStack):
                 self, app_id=AppId.SOCIAL_WORK
             )
         )
+        persistent_stack_frontend_app_config_values_psypact = (
+            PersistentStackFrontendAppConfigValues.load_persistent_stack_values_from_ssm_parameter(
+                self, app_id=AppId.PSYPACT
+            )
+        )
+        persistent_stack_frontend_app_config_values_dietitian = (
+            PersistentStackFrontendAppConfigValues.load_persistent_stack_values_from_ssm_parameter(
+                self, app_id=AppId.DIETITIANS
+            )
+        )
         provider_users_stack_frontend_app_config_values = (
             ProviderUsersStackFrontendAppConfigValues.load_provider_users_stack_values_from_ssm_parameter(self)
+        )
+        provider_users_stack_frontend_app_config_values_psypact = (
+            ProviderUsersStackFrontendAppConfigValues.load_provider_users_stack_values_from_ssm_parameter(
+                self, app_id=AppId.PSYPACT
+            )
+        )
+        provider_users_stack_frontend_app_config_values_dietitian = (
+            ProviderUsersStackFrontendAppConfigValues.load_provider_users_stack_values_from_ssm_parameter(
+                self, app_id=AppId.DIETITIANS
+            )
         )
 
         # If these parameters could not be found, it means that the app_configuration values have not been deployed to
@@ -74,10 +94,34 @@ class FrontendDeploymentStack(AppStack):
                 'Make sure Social Work Persistent Stack resources have been deployed and the parameter '
                 'has been copied to this account.'
             )
+        if persistent_stack_frontend_app_config_values_psypact is None:
+            raise ValueError(
+            'Persistent Stack App Configuration (psypact) not found in SSM. '
+            'Make sure PsyPact Persistent Stack resources have been deployed and the parameter '
+            'has been copied to this account.'
+            )
+        if persistent_stack_frontend_app_config_values_dietitian is None:
+            raise ValueError(
+            'Persistent Stack App Configuration (dietitian) not found in SSM. '
+            'Make sure Dietitians Persistent Stack resources have been deployed and the parameter '
+            'has been copied to this account.'
+            )
         if provider_users_stack_frontend_app_config_values is None:
             raise ValueError(
                 'Provider Users Stack App Configuration not found in SSM. '
                 'Make sure Provider Users Stack resources have been deployed.'
+            )
+        if provider_users_stack_frontend_app_config_values_psypact is None:
+            raise ValueError(
+            'Provider Users Stack App Configuration (psypact) not found in SSM. '
+            'Make sure PsyPact Provider Users Stack resources have been deployed and the parameter '
+            'has been copied to this account.'
+            )
+        if provider_users_stack_frontend_app_config_values_dietitian is None:
+            raise ValueError(
+            'Provider Users Stack App Configuration (dietitian) not found in SSM. '
+            'Make sure Dietitians Provider Users Stack resources have been deployed and the parameter '
+            'has been copied to this account.'
             )
 
         security_profile = SecurityProfile[environment_context.get('security_profile', 'RECOMMENDED')]
@@ -125,7 +169,11 @@ class FrontendDeploymentStack(AppStack):
             persistent_stack_app_config_values=persistent_stack_frontend_app_config_values,
             persistent_stack_app_config_values_cosmetology=persistent_stack_frontend_app_config_values_cosmetology,
             persistent_stack_app_config_values_socialwork=persistent_stack_frontend_app_config_values_socialwork,
+            persistent_stack_app_config_values_psypact=persistent_stack_frontend_app_config_values_psypact,
+            persistent_stack_app_config_values_dietitian=persistent_stack_frontend_app_config_values_dietitian,
             provider_users_stack_app_config_values=provider_users_stack_frontend_app_config_values,
+            provider_users_stack_app_config_values_psypact=provider_users_stack_frontend_app_config_values_psypact,
+            provider_users_stack_app_config_values_dietitian=provider_users_stack_frontend_app_config_values_dietitian,
         )
 
         self.distribution = UIDistribution(
@@ -137,5 +185,9 @@ class FrontendDeploymentStack(AppStack):
             persistent_stack_frontend_app_config_values=persistent_stack_frontend_app_config_values,
             persistent_stack_frontend_app_config_values_cosmetology=persistent_stack_frontend_app_config_values_cosmetology,
             persistent_stack_frontend_app_config_values_socialwork=persistent_stack_frontend_app_config_values_socialwork,
+            persistent_stack_frontend_app_config_values_psypact=persistent_stack_frontend_app_config_values_psypact,
+            persistent_stack_frontend_app_config_values_dietitian=persistent_stack_frontend_app_config_values_dietitian,
             provider_users_stack_frontend_app_config_values=provider_users_stack_frontend_app_config_values,
+            provider_users_stack_frontend_app_config_values_psypact=provider_users_stack_frontend_app_config_values_psypact,
+            provider_users_stack_frontend_app_config_values_dietitian=provider_users_stack_frontend_app_config_values_dietitian,
         )

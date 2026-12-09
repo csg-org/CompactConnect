@@ -5,6 +5,8 @@
 //  Created by InspiringApps on 6/24/2026.
 //
 
+import chaiMatchPattern from 'chai-match-pattern';
+import { use, expect } from 'chai';
 import sinon from 'sinon';
 import axios from 'axios';
 import { mountShallow } from '@tests/helpers/setup';
@@ -19,10 +21,7 @@ import {
 } from '@utils/auth';
 import sessionStorage from '@store/session.storage';
 
-const chaiMatchPattern = require('chai-match-pattern');
-const chai = require('chai').use(chaiMatchPattern);
-
-const { expect } = chai;
+use(chaiMatchPattern);
 
 describe('AuthCallbackHandler mixin', async () => {
     it('should mount the component', async () => {
@@ -74,7 +73,7 @@ describe('AuthCallbackHandler mixin', async () => {
         expect(axiosPostStub.firstCall.args[1].get('grant_type')).to.equal('authorization_code');
         expect(axiosPostStub.firstCall.args[1].get('client_id')).to.equal(cognitoClientId);
         expect(axiosPostStub.firstCall.args[1].get('redirect_uri')).to.equal(
-            `${component.$envConfig.domain}${component.$route.path}`
+            `${component.$envConfig.origin}${component.$route.path}`
         );
         expect(axiosPostStub.firstCall.args[1].get('code')).to.equal('auth-code-123');
         expect(axiosPostStub.firstCall.args[1].get('code_verifier')).to.equal('pkce-verifier-123');

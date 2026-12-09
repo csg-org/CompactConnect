@@ -318,3 +318,31 @@ export const SAMPLE_UNMARSHALLED_COMPACT_CONFIGURATION = {
     'dateOfUpdate': '2024-12-10T19:27:28+00:00',
     'type': 'compact'
 };
+
+export const SAMPLE_JURISDICTION_CONFIGURATION_KY = {
+    'pk': {
+        'S': 'cosm#CONFIGURATION'
+    },
+    'sk': {
+        'S': 'cosm#JURISDICTION#ky'
+    },
+    'compact': {
+        'S': 'cosm'
+    },
+    'jurisdictionName': {
+        'S': 'Kentucky'
+    },
+    'jurisdictionOperationsTeamEmails': {
+        'L': [
+            {
+                'S': 'kentucky-ops@example.com'
+            }
+        ]
+    },
+    'postalAbbreviation': {
+        'S': 'ky'
+    },
+    'type': {
+        'S': 'jurisdiction'
+    }
+};

@@ -6,9 +6,14 @@
 //
 
 import { FeeTypes, AppModes } from '@/app.config';
-import { authStorage, tokens, AuthTypes } from '@utils/auth';
+import {
+    authStorage,
+    tokens,
+    AuthTypes,
+    autoLogoutConfig
+} from '@utils/auth';
 import chaiMatchPattern from 'chai-match-pattern';
-import chai from 'chai';
+import { use, expect } from 'chai';
 import { Compact, CompactType } from '@models/Compact/Compact.model';
 import { PrivilegePurchaseOption } from '@models/PrivilegePurchaseOption/PrivilegePurchaseOption.model';
 import { PurchaseFlowStep } from '@models/PurchaseFlowStep/PurchaseFlowStep.model';
@@ -17,15 +22,17 @@ import { State } from '@models/State/State.model';
 import { License } from '@models/License/License.model';
 import { LicenseeUser } from '@models/LicenseeUser/LicenseeUser.model';
 import { Licensee } from '@models/Licensee/Licensee.model';
+import { Application, ApplicationStatus, ApplicationType } from '@models/Application/Application.model';
+import { ApplicationConfig } from '@models/ApplicationConfig/ApplicationConfig.model';
 import { Address } from '@models/Address/Address.model';
+import { dataApi as mockDataApi } from '@network/mocks/mock.data.api';
 import mutations, { MutationTypes } from './user.mutations';
 import actions from './user.actions';
 import getters from './user.getters';
 
-chai.use(chaiMatchPattern);
-const sinon = require('sinon');
+use(chaiMatchPattern);
 
-const { expect } = chai;
+const sinon = require('sinon');
 
 describe('Use Store Mutations', () => {
     it('should successfully get login request', () => {
@@ -80,13 +87,18 @@ describe('Use Store Mutations', () => {
         expect(state.error).to.equal(error);
     });
     it('should successfully get logout success', () => {
-        const state = {};
+        const state = {
+            isLoggedInAsStaff: true,
+            isLoggedInAsLicensee: true,
+        };
 
         mutations[MutationTypes.LOGOUT_SUCCESS](state);
 
         expect(state.model).to.equal(null);
         expect(state.isLoadingAccount).to.equal(false);
         expect(state.isLoggedIn).to.equal(false);
+        expect(state.isLoggedInAsStaff).to.equal(false);
+        expect(state.isLoggedInAsLicensee).to.equal(false);
         expect(state.error).to.equal(null);
     });
     it('should successfully create licensee account request', () => {
@@ -206,13 +218,77 @@ describe('Use Store Mutations', () => {
 
         expect(state.model).to.equal(user);
     });
+    it('should successfully update user and keep existing applications for the same user', () => {
+        const existingApplications = [new Application({ id: 'test-application-id' })];
+        const state: any = {
+            model: new LicenseeUser({
+                id: 'test-user-id',
+                licensee: new Licensee({ applications: existingApplications }),
+            }),
+        };
+        const user = new LicenseeUser({
+            id: 'test-user-id',
+            licensee: new Licensee(),
+        });
+
+        mutations[MutationTypes.STORE_UPDATE_USER](state, user);
+
+        expect(state.model).to.equal(user);
+        expect(state.model.licensee.applications).to.equal(existingApplications);
+    });
+    it('should successfully update user and not keep existing applications for a different user', () => {
+        const state: any = {
+            model: new LicenseeUser({
+                id: 'test-user-id-1',
+                licensee: new Licensee({ applications: [new Application({ id: 'test-application-id' })] }),
+            }),
+        };
+        const user = new LicenseeUser({
+            id: 'test-user-id-2',
+            licensee: new Licensee(),
+        });
+
+        mutations[MutationTypes.STORE_UPDATE_USER](state, user);
+
+        expect(state.model).to.equal(user);
+        expect(state.model.licensee.applications).to.matchPattern([]);
+    });
+    it('should successfully update user and use incoming applications instead of existing applications for the same user', () => {
+        const incomingApplications = [new Application({ id: 'test-application-id-2' })];
+        const state: any = {
+            model: new LicenseeUser({
+                id: 'test-user-id',
+                licensee: new Licensee({ applications: [new Application({ id: 'test-application-id-1' })] }),
+            }),
+        };
+        const user = new LicenseeUser({
+            id: 'test-user-id',
+            licensee: new Licensee({ applications: incomingApplications }),
+        });
+
+        mutations[MutationTypes.STORE_UPDATE_USER](state, user);
+
+        expect(state.model).to.equal(user);
+        expect(state.model.licensee.applications).to.equal(incomingApplications);
+    });
     it('should successfully reset user', () => {
-        const state = {};
+        const state = {
+            isLoggedInAsStaff: true,
+            isLoggedInAsLicensee: true,
+            purchase: new PurchaseFlowState({
+                steps: [new PurchaseFlowStep({ stepNum: 0 })],
+            }),
+        };
 
         mutations[MutationTypes.STORE_RESET_USER](state);
 
         expect(state.model).to.equal(null);
         expect(state.isLoadingAccount).to.equal(false);
+        expect(state.isLoadingApplications).to.equal(false);
+        expect(state.isLoggedInAsStaff).to.equal(false);
+        expect(state.isLoggedInAsLicensee).to.equal(false);
+        expect(state.purchase).to.be.an.instanceof(PurchaseFlowState);
+        expect(state.purchase.steps).to.deep.equal([]);
         expect(state.error).to.equal(null);
     });
     it('should successfully update account request', () => {
@@ -547,6 +623,201 @@ describe('Use Store Mutations', () => {
         expect(state.isLoadingAccount).to.equal(false);
         expect(state.error).to.equal(null);
     });
+    it('should successfully get applications request', () => {
+        const state: any = {};
+
+        mutations[MutationTypes.GET_APPLICATIONS_REQUEST](state);
+
+        expect(state.isLoadingApplications).to.equal(true);
+        expect(state.error).to.equal(null);
+    });
+    it('should successfully get applications failure', () => {
+        const state: any = {};
+        const error = new Error();
+
+        mutations[MutationTypes.GET_APPLICATIONS_FAILURE](state, error);
+
+        expect(state.isLoadingApplications).to.equal(false);
+        expect(state.error).to.equal(error);
+    });
+    it('should successfully get applications success', () => {
+        const state: any = {
+            model: new LicenseeUser({ licensee: new Licensee() }),
+        };
+        const applications = [new Application({ id: 'test-application-id' })];
+
+        mutations[MutationTypes.GET_APPLICATIONS_SUCCESS](state, applications);
+
+        expect(state.isLoadingApplications).to.equal(false);
+        expect(state.error).to.equal(null);
+        expect(state.model.licensee.applications).to.equal(applications);
+    });
+    it('should successfully get applications success (no user model)', () => {
+        const state: any = { model: null };
+        const applications = [new Application({ id: 'test-application-id' })];
+
+        mutations[MutationTypes.GET_APPLICATIONS_SUCCESS](state, applications);
+
+        expect(state.isLoadingApplications).to.equal(false);
+        expect(state.error).to.equal(null);
+        expect(state.model).to.equal(null);
+    });
+    it('should successfully get application request', () => {
+        const state: any = {};
+
+        mutations[MutationTypes.GET_APPLICATION_REQUEST](state);
+
+        expect(state.isLoadingApplications).to.equal(true);
+        expect(state.error).to.equal(null);
+    });
+    it('should successfully get application failure', () => {
+        const state: any = {};
+        const error = new Error();
+
+        mutations[MutationTypes.GET_APPLICATION_FAILURE](state, error);
+
+        expect(state.isLoadingApplications).to.equal(false);
+        expect(state.error).to.equal(error);
+    });
+    it('should successfully get application success (replaces existing application with same id)', () => {
+        const otherApplication = new Application({ id: 'test-application-id-1' });
+        const existingApplication = new Application({
+            id: 'test-application-id-2',
+            status: ApplicationStatus.STARTED,
+        });
+        const state: any = {
+            model: new LicenseeUser({
+                licensee: new Licensee({
+                    applications: [otherApplication, existingApplication],
+                }),
+            }),
+        };
+        const application = new Application({
+            id: 'test-application-id-2',
+            status: ApplicationStatus.SUBMITTED,
+        });
+
+        mutations[MutationTypes.GET_APPLICATION_SUCCESS](state, application);
+
+        expect(state.isLoadingApplications).to.equal(false);
+        expect(state.error).to.equal(null);
+        expect(state.model.licensee.applications).to.have.length(2);
+        expect(state.model.licensee.applications[0]).to.equal(otherApplication);
+        expect(state.model.licensee.applications[1]).to.equal(application);
+        expect(state.model.licensee.applications[1]).to.not.equal(existingApplication);
+        expect(state.model.licensee.applications[1].status).to.equal(ApplicationStatus.SUBMITTED);
+    });
+    it('should successfully get application success (adds new application)', () => {
+        const otherApplication = new Application({ id: 'test-application-id-1' });
+        const state: any = {
+            model: new LicenseeUser({
+                licensee: new Licensee({ applications: [otherApplication] }),
+            }),
+        };
+        const application = new Application({ id: 'test-application-id-2' });
+
+        mutations[MutationTypes.GET_APPLICATION_SUCCESS](state, application);
+
+        expect(state.isLoadingApplications).to.equal(false);
+        expect(state.error).to.equal(null);
+        expect(state.model.licensee.applications).to.have.length(2);
+        expect(state.model.licensee.applications[0]).to.equal(otherApplication);
+        expect(state.model.licensee.applications[1]).to.equal(application);
+    });
+    it('should successfully get application success (no user model)', () => {
+        const state: any = { model: null };
+        const application = new Application({ id: 'test-application-id' });
+
+        mutations[MutationTypes.GET_APPLICATION_SUCCESS](state, application);
+
+        expect(state.isLoadingApplications).to.equal(false);
+        expect(state.error).to.equal(null);
+        expect(state.model).to.equal(null);
+    });
+    it('should successfully create application request', () => {
+        const state: any = {};
+
+        mutations[MutationTypes.CREATE_APPLICATION_REQUEST](state);
+
+        expect(state.isCreatingApplication).to.equal(true);
+        expect(state.error).to.equal(null);
+    });
+    it('should successfully create application failure', () => {
+        const state: any = {};
+        const error = new Error();
+
+        mutations[MutationTypes.CREATE_APPLICATION_FAILURE](state, error);
+
+        expect(state.isCreatingApplication).to.equal(false);
+        expect(state.error).to.equal(error);
+    });
+    it('should successfully create application success (adds new application)', () => {
+        const otherApplication = new Application({ id: 'test-application-id-1' });
+        const state: any = {
+            model: new LicenseeUser({
+                licensee: new Licensee({ applications: [otherApplication] }),
+            }),
+        };
+        const application = new Application({ id: 'test-application-id-2' });
+
+        mutations[MutationTypes.CREATE_APPLICATION_SUCCESS](state, application);
+
+        expect(state.isCreatingApplication).to.equal(false);
+        expect(state.error).to.equal(null);
+        expect(state.model.licensee.applications).to.have.length(2);
+        expect(state.model.licensee.applications[0]).to.equal(otherApplication);
+        expect(state.model.licensee.applications[1]).to.equal(application);
+    });
+    it('should successfully create application success (no existing applications)', () => {
+        const licensee = new Licensee();
+        const state: any = {
+            model: new LicenseeUser({ licensee }),
+        };
+        const application = new Application({ id: 'test-application-id' });
+
+        licensee.applications = undefined;
+        mutations[MutationTypes.CREATE_APPLICATION_SUCCESS](state, application);
+
+        expect(state.model.licensee.applications).to.have.length(1);
+        expect(state.model.licensee.applications[0]).to.equal(application);
+    });
+    it('should successfully create application success (no user model)', () => {
+        const state: any = { model: null };
+        const application = new Application({ id: 'test-application-id' });
+
+        mutations[MutationTypes.CREATE_APPLICATION_SUCCESS](state, application);
+
+        expect(state.isCreatingApplication).to.equal(false);
+        expect(state.error).to.equal(null);
+        expect(state.model).to.equal(null);
+    });
+    it('should successfully get application config request', () => {
+        const state: any = {};
+
+        mutations[MutationTypes.GET_APPLICATION_CONFIG_REQUEST](state);
+
+        expect(state.isLoadingApplicationConfig).to.equal(true);
+        expect(state.error).to.equal(null);
+    });
+    it('should successfully get application config failure', () => {
+        const state: any = {};
+        const error = new Error();
+
+        mutations[MutationTypes.GET_APPLICATION_CONFIG_FAILURE](state, error);
+
+        expect(state.isLoadingApplicationConfig).to.equal(false);
+        expect(state.error).to.equal(error);
+    });
+    it('should successfully get application config success', () => {
+        const state: any = {};
+        const applicationConfig = new ApplicationConfig({ compactType: 'psypact' });
+
+        mutations[MutationTypes.GET_APPLICATION_CONFIG_SUCCESS](state, applicationConfig);
+
+        expect(state.isLoadingApplicationConfig).to.equal(false);
+        expect(state.error).to.equal(null);
+        expect(state.applicationConfig).to.equal(applicationConfig);
+    });
 });
 describe('User Store Actions', async () => {
     it('should successfully start login request', () => {
@@ -632,6 +903,35 @@ describe('User Store Actions', async () => {
         expect(commit.calledOnce).to.equal(true);
         expect(commit.firstCall.args).to.matchPattern([MutationTypes.CREATE_LICENSEE_ACCOUNT_FAILURE, error]);
     });
+    it('should successfully create licensee account request (psypact)', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const payload = { data: {}};
+
+        await actions.createLicenseeAccountPsypactRequest({ commit, dispatch }, payload);
+
+        expect(commit.calledOnce, 'commit').to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.CREATE_LICENSEE_ACCOUNT_REQUEST]);
+        expect(dispatch.calledOnce, 'dispatch').to.equal(true);
+        expect(dispatch.firstCall.args).to.matchPattern(['createLicenseeAccountPsypactSuccess']);
+    });
+    it('should successfully create licensee account success (psypact)', () => {
+        const commit = sinon.spy();
+
+        actions.createLicenseeAccountPsypactSuccess({ commit });
+
+        expect(commit.calledOnce, 'commit').to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.CREATE_LICENSEE_ACCOUNT_SUCCESS]);
+    });
+    it('should successfully create licensee account failure (psypact)', () => {
+        const commit = sinon.spy();
+        const error = new Error();
+
+        actions.createLicenseeAccountPsypactFailure({ commit }, error);
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.CREATE_LICENSEE_ACCOUNT_FAILURE, error]);
+    });
     it('should successfully start staff account request', async () => {
         const commit = sinon.spy();
         const dispatch = sinon.spy();
@@ -683,9 +983,12 @@ describe('User Store Actions', async () => {
     });
     it('should successfully reset user', () => {
         const commit = sinon.spy();
+        const dispatch = sinon.spy();
 
-        actions.resetStoreUser({ commit });
+        actions.resetStoreUser({ commit, dispatch });
 
+        expect(dispatch.calledOnce).to.equal(true);
+        expect(dispatch.firstCall.args).to.matchPattern(['clearAutoLogoutTimeout']);
         expect(commit.calledOnce).to.equal(true);
         expect(commit.firstCall.args).to.matchPattern([MutationTypes.STORE_RESET_USER]);
     });
@@ -815,6 +1118,38 @@ describe('User Store Actions', async () => {
         actions.setAutoLogoutTimeout({ commit, dispatch, state });
 
         expect(commit.calledOnce).to.equal(true);
+    });
+    it('should successfully show auto logout warning when still logged in when the timer fires', () => {
+        const clock = sinon.useFakeTimers();
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { isLoggedIn: true, isLoggedInAsStaff: true };
+
+        try {
+            actions.setAutoLogoutTimeout({ commit, dispatch, state });
+            clock.tick(autoLogoutConfig.INACTIVITY_TIMER_STAFF_MS);
+
+            expect(dispatch.calledWith('clearAutoLogoutTimeout')).to.equal(true);
+            expect(dispatch.calledWith('updateAutoLogoutWarning', true)).to.equal(true);
+        } finally {
+            clock.restore();
+        }
+    });
+    it('should successfully skip auto logout warning if logged out when the timer fires', () => {
+        const clock = sinon.useFakeTimers();
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { isLoggedIn: false, isLoggedInAsStaff: true };
+
+        try {
+            actions.setAutoLogoutTimeout({ commit, dispatch, state });
+            clock.tick(autoLogoutConfig.INACTIVITY_TIMER_STAFF_MS);
+
+            expect(dispatch.calledWith('clearAutoLogoutTimeout')).to.equal(true);
+            expect(dispatch.calledWith('updateAutoLogoutWarning', true)).to.equal(false);
+        } finally {
+            clock.restore();
+        }
     });
     it('should successfully clear auto logout timeout', () => {
         const commit = sinon.spy();
@@ -1240,6 +1575,298 @@ describe('User Store Actions', async () => {
 
         expect(commit.calledOnce).to.equal(true);
         expect(commit.firstCall.args).to.matchPattern([MutationTypes.CONFIRM_MFA_LICENSEE_ACCOUNT_FAILURE, error]);
+    });
+    it('should successfully start applications request', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id' }) };
+
+        const applications = await actions.getApplicationsRequestLicensee({ commit, dispatch, state });
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATIONS_REQUEST]);
+        expect(dispatch.calledOnce).to.equal(true);
+        expect(dispatch.firstCall.args[0]).to.equal('getApplicationsSuccessLicensee');
+        expect(dispatch.firstCall.args[1]).to.equal(applications);
+        expect(applications).to.be.an('array').that.is.not.empty;
+        expect(applications.every((application) => application instanceof Application)).to.equal(true);
+    });
+    it('should successfully start applications request (user changed before response should return null & not dispatch mutation)', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id-1' }) };
+
+        const request = actions.getApplicationsRequestLicensee({ commit, dispatch, state });
+
+        state.model = new LicenseeUser({ id: 'test-user-id-2' });
+
+        const applications = await request;
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATIONS_REQUEST]);
+        expect(dispatch.notCalled).to.equal(true);
+        expect(applications).to.equal(null);
+    });
+    it('should successfully start applications success', () => {
+        const commit = sinon.spy();
+        const applications = [new Application()];
+
+        actions.getApplicationsSuccessLicensee({ commit }, applications);
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATIONS_SUCCESS, applications]);
+    });
+    it('should successfully start applications failure', () => {
+        const commit = sinon.spy();
+        const error = new Error();
+
+        actions.getApplicationsFailureLicensee({ commit }, error);
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATIONS_FAILURE, error]);
+    });
+    it('should successfully start application request', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id' }) };
+        const applicationId = '1';
+
+        const application = await actions.getApplicationRequestLicensee({ commit, dispatch, state }, { applicationId });
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATION_REQUEST]);
+        expect(dispatch.calledOnce).to.equal(true);
+        expect(dispatch.firstCall.args[0]).to.equal('getApplicationSuccessLicensee');
+        expect(dispatch.firstCall.args[1]).to.equal(application);
+        expect(application).to.be.an.instanceof(Application);
+        expect(application.id).to.equal(applicationId);
+    });
+    it('should successfully start application request (user changed before response should return null & not dispatch mutation)', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id-1' }) };
+
+        const request = actions.getApplicationRequestLicensee({ commit, dispatch, state }, { applicationId: '1' });
+
+        state.model = new LicenseeUser({ id: 'test-user-id-2' });
+
+        const application = await request;
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATION_REQUEST]);
+        expect(dispatch.notCalled).to.equal(true);
+        expect(application).to.equal(null);
+    });
+    it('should successfully start application request (not found)', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id' }) };
+
+        await actions.getApplicationRequestLicensee(
+            { commit, dispatch, state },
+            { applicationId: 'not-an-application-id' }
+        );
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATION_REQUEST]);
+        expect(dispatch.calledOnce).to.equal(true);
+        expect(dispatch.firstCall.args[0]).to.equal('getApplicationFailureLicensee');
+        expect(dispatch.firstCall.args[1]).to.be.an('error').with.property('message', 'not found');
+    });
+    it('should successfully start application request (not found, user changed before response)', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id-1' }) };
+
+        const request = actions.getApplicationRequestLicensee(
+            { commit, dispatch, state },
+            { applicationId: 'not-an-application-id' }
+        );
+
+        state.model = new LicenseeUser({ id: 'test-user-id-2' });
+
+        await request;
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATION_REQUEST]);
+        expect(dispatch.notCalled).to.equal(true);
+    });
+    it('should successfully start application success', () => {
+        const commit = sinon.spy();
+        const application = new Application();
+
+        actions.getApplicationSuccessLicensee({ commit }, application);
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATION_SUCCESS, application]);
+    });
+    it('should successfully start application failure', () => {
+        const commit = sinon.spy();
+        const error = new Error();
+
+        actions.getApplicationFailureLicensee({ commit }, error);
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATION_FAILURE, error]);
+    });
+    it('should successfully start create application request', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const data = { types: [ApplicationType.APIT], licenseJurisdiction: 'co' };
+        const state = { model: new LicenseeUser({ id: 'test-user-id' }) };
+
+        const application = await actions.createApplicationRequestLicensee({ commit, dispatch, state }, { data });
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.CREATE_APPLICATION_REQUEST]);
+        expect(dispatch.calledOnce).to.equal(true);
+        expect(dispatch.firstCall.args[0]).to.equal('createApplicationSuccessLicensee');
+        expect(application).to.be.an.instanceof(Application);
+        expect(application.types).to.matchPattern([ApplicationType.APIT]);
+        expect(application.status).to.equal(ApplicationStatus.STARTED);
+    });
+    it('should retain a created application in the mock API for later reads', async () => {
+        const state = { model: new LicenseeUser({ id: 'test-user-id' }) };
+        const data = { types: [ApplicationType.TAP], licenseJurisdiction: 'co' };
+
+        const created = await actions.createApplicationRequestLicensee(
+            { commit: sinon.spy(), dispatch: sinon.spy(), state },
+            { data }
+        );
+        const fetched = await actions.getApplicationRequestLicensee(
+            { commit: sinon.spy(), dispatch: sinon.spy(), state },
+            { applicationId: created.id }
+        );
+        const { applications } = await mockDataApi.getAuthenticatedLicenseeApplications();
+
+        mockDataApi.resetCreatedApplications();
+
+        expect(fetched).to.be.an.instanceof(Application);
+        expect(fetched.id).to.equal(created.id);
+        expect(fetched).to.not.equal(created);
+        expect(applications.some((application) => application.id === created.id)).to.equal(true);
+    });
+    it('should give mock applications created in the same millisecond unique retrievable IDs', async () => {
+        const nowStub = sinon.stub(Date, 'now').returns(1700000000000);
+        const [ first, second ] = await Promise.all([
+            mockDataApi.createAuthenticatedLicenseeApplication({ types: [ApplicationType.APIT] }),
+            mockDataApi.createAuthenticatedLicenseeApplication({ types: [ApplicationType.TAP] }),
+        ]);
+        const fetchedSecond = await mockDataApi.getAuthenticatedLicenseeApplication(second.id);
+
+        nowStub.restore();
+        mockDataApi.resetCreatedApplications();
+
+        expect(first.id).to.not.equal(second.id);
+        expect(fetchedSecond.id).to.equal(second.id);
+        expect(fetchedSecond.types).to.matchPattern([ApplicationType.TAP]);
+    });
+    it('should successfully start create application request (intentional error)', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id' }) };
+        let thrownError;
+
+        await actions.createApplicationRequestLicensee(
+            { commit, dispatch, state },
+            { data: { types: [] }}
+        ).catch((err) => {
+            thrownError = err;
+        });
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.CREATE_APPLICATION_REQUEST]);
+        expect(dispatch.calledOnce).to.equal(true);
+        expect(dispatch.firstCall.args[0]).to.equal('createApplicationFailureLicensee');
+        expect(thrownError).to.be.an('error').with.property('message', 'failed application create');
+    });
+    it('should successfully start create application request (user changed before response should return null & not dispatch mutation)', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id-1' }) };
+        const data = { types: [ApplicationType.APIT], licenseJurisdiction: 'co' };
+
+        const request = actions.createApplicationRequestLicensee({ commit, dispatch, state }, { data });
+
+        state.model = new LicenseeUser({ id: 'test-user-id-2' });
+
+        const application = await request;
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.CREATE_APPLICATION_REQUEST]);
+        expect(dispatch.notCalled).to.equal(true);
+        expect(application).to.equal(null);
+    });
+    it('should successfully start create application request (user changed before error should return null & not dispatch mutation)', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id-1' }) };
+
+        const request = actions.createApplicationRequestLicensee({ commit, dispatch, state }, { data: { types: [] }});
+
+        state.model = new LicenseeUser({ id: 'test-user-id-2' });
+
+        const application = await request;
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(dispatch.notCalled).to.equal(true);
+        expect(application).to.equal(null);
+    });
+    it('should successfully start create application success', () => {
+        const commit = sinon.spy();
+        const application = new Application();
+
+        actions.createApplicationSuccessLicensee({ commit }, application);
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.CREATE_APPLICATION_SUCCESS, application]);
+    });
+    it('should successfully start create application failure', () => {
+        const commit = sinon.spy();
+        const error = new Error();
+
+        actions.createApplicationFailureLicensee({ commit }, error);
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.CREATE_APPLICATION_FAILURE, error]);
+    });
+    it('should successfully start application config request', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+
+        const applicationConfig = await actions.getApplicationConfigRequest(
+            { commit, dispatch },
+            { compact: CompactType.PSYPACT }
+        );
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATION_CONFIG_REQUEST]);
+        expect(dispatch.calledOnce).to.equal(true);
+        expect(dispatch.firstCall.args[0]).to.equal('getApplicationConfigSuccess');
+        expect(applicationConfig).to.be.an.instanceof(ApplicationConfig);
+        expect(applicationConfig.compactType).to.equal(CompactType.PSYPACT);
+        expect(applicationConfig.totalFeeForTypes([ApplicationType.APIT, ApplicationType.TAP])).to.equal(150);
+    });
+    it('should successfully start application config success', () => {
+        const commit = sinon.spy();
+        const applicationConfig = new ApplicationConfig();
+
+        actions.getApplicationConfigSuccess({ commit }, applicationConfig);
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([
+            MutationTypes.GET_APPLICATION_CONFIG_SUCCESS,
+            applicationConfig,
+        ]);
+    });
+    it('should successfully start application config failure', () => {
+        const commit = sinon.spy();
+        const error = new Error();
+
+        actions.getApplicationConfigFailure({ commit }, error);
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.GET_APPLICATION_CONFIG_FAILURE, error]);
     });
 });
 describe('User Store Getters', async () => {

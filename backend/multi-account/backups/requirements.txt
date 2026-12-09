@@ -10,19 +10,19 @@ attrs==25.4.0
     #   jsii
 aws-cdk-asset-awscli-v1==2.2.292
     # via aws-cdk-lib
-aws-cdk-asset-node-proxy-agent-v6==2.1.2
+aws-cdk-asset-node-proxy-agent-v6==2.1.3
     # via aws-cdk-lib
-aws-cdk-cloud-assembly-schema==54.20.0
+aws-cdk-cloud-assembly-schema==55.7.0
     # via aws-cdk-lib
-aws-cdk-lib==2.265.0
-    # via -r requirements.in
+aws-cdk-lib==2.277.0
+    # via -r backups/requirements.in
 cattrs==25.3.0
     # via jsii
 constructs==10.8.1
     # via
-    #   -r requirements.in
+    #   -r backups/requirements.in
     #   aws-cdk-lib
-jsii==1.139.0
+jsii==1.142.0
     # via
     #   aws-cdk-asset-awscli-v1
     #   aws-cdk-asset-node-proxy-agent-v6
@@ -42,10 +42,8 @@ python-dateutil==2.9.0.post0
 six==1.17.0
     # via python-dateutil
 typeguard==2.13.3
-    # via
-    #   aws-cdk-asset-node-proxy-agent-v6
-    #   jsii
-typing-extensions==4.15.0
+    # via jsii
+typing-extensions==4.16.0
     # via
     #   cattrs
     #   jsii

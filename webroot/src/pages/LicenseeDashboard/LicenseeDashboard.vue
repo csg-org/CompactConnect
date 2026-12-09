@@ -10,7 +10,7 @@
         <div class="top-block">
             <div class="welcome-user">{{ $t('common.welcome') }}, {{ userFullName }}</div>
             <div class="button-block">
-                <div class="btn-container">
+                <div v-if="$isAppGroupModePrivilegePurchase" class="btn-container">
                     <InputButton
                         :label="$t('licensing.generateVerification')"
                         :aria-label="$t('licensing.generateVerification')"
@@ -21,7 +21,7 @@
                     />
                     <div class="btn-subtext">{{ $t('licensing.generateVerificationSubtext') }}</div>
                 </div>
-                <div class="btn-container">
+                <div v-if="$isAppGroupModePrivilegePurchase" class="btn-container">
                     <InputButton
                         :label="`+ ${this.$t('licensing.obtainPrivileges')}`"
                         :aria-label="$t('licensing.obtainPrivileges')"
@@ -64,6 +64,26 @@
                 />
             </div>
         </div>
+        <div v-if="$isAppModePsyPact" class="authorization-section">
+            <div
+                v-for="authorizationSlot in authorizationSlots"
+                :key="authorizationSlot.type"
+                class="no-touch-item authorization-chunk"
+            >
+                <AuthorizationCard
+                    :authorizationType="authorizationSlot.type"
+                    :authorization="authorizationSlot.authorization"
+                />
+            </div>
+        </div>
+        <div v-if="$isAppModePsyPact && licenseeApplications.length" class="application-section">
+            <ApplicationStatusCard
+                v-for="application in licenseeApplications"
+                :key="application.id"
+                :application="application"
+                class="application-chunk"
+            />
+        </div>
         <div class="privilege-section">
             <div class="privilege-section-title-row">
                 <div class="title-info">
@@ -74,14 +94,15 @@
                             :alt="$t('licensing.privilegeIcon')"
                         />
                     </div>
-                    <div class="title-text">{{ $t('licensing.privileges') }}</div>
-                    <ExpirationExplanationIcon />
+                    <div class="title-text">{{ licenseePrivilegesTitle }}</div>
+                    <ExpirationExplanationIcon v-if="!$isAppModePsyPact" />
                 </div>
-                <CollapseCaretButton
-                    @toggleCollapse="togglePrivsCollapsed"
-                />
+                <CollapseCaretButton @toggleCollapse="togglePrivsCollapsed" />
             </div>
-            <div v-if="!isPrivsCollapsed" class="privilege-card-list-container">
+            <div v-if="!isPrivsCollapsed && $isAppModePsyPact" class="privilege-list-container">
+                <PracticeStates :licensee="licensee" />
+            </div>
+            <div v-else-if="!isPrivsCollapsed" class="privilege-card-list-container">
                 <PrivilegeCard
                     v-for="(privilege, index) in licenseePrivileges"
                     :key="index"
@@ -89,6 +110,20 @@
                     :licensee="licensee"
                     class="no-touch-item"
                 />
+            </div>
+        </div>
+        <div v-if="$isAppModePsyPact" class="help-section">
+            <div class="help-title">{{ $t('application.needHelp') }}</div>
+            <div class="help-description">
+                {{ $t('application.helpInstructions') }}
+                <a
+                    href="mailto:info@psypact.gov"
+                    class="email-link"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    info@psypact.gov
+                </a>.
             </div>
         </div>
         <TransitionGroup>
@@ -122,7 +157,7 @@
                                     {{ $t('common.here') }}
                                 </router-link>.
                             </li>
-                            <li v-if="hasEncumbranceLiftedWithinWaitPeriod">
+                            <li v-if="isPurchaseBlockedByEncumbranceWaitPeriod">
                                 {{ $t('licensing.purchaseUnavailableEncumbranceLiftedWithinWaitPeriod') }}
                             </li>
                         </ol>

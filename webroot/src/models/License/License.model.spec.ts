@@ -5,7 +5,7 @@
 //  Created by InspiringApps on 7/8/2024.
 //
 import chaiMatchPattern from 'chai-match-pattern';
-import chai from 'chai';
+import { use, expect } from 'chai';
 import { serverDateFormat, displayDateFormat, serverDatetimeFormat } from '@/app.config';
 import {
     License,
@@ -24,9 +24,7 @@ import { Investigation } from '@models/Investigation/Investigation.model';
 import i18n from '@/i18n';
 import moment from 'moment';
 
-chai.use(chaiMatchPattern);
-
-const { expect } = chai;
+use(chaiMatchPattern);
 
 describe('License model', () => {
     before(() => {
@@ -61,6 +59,7 @@ describe('License model', () => {
         expect(license.privilegeId).to.equal(null);
         expect(license.mailingAddress).to.be.an.instanceof(Address);
         expect(license.email).to.equal(null);
+        expect(license.phoneNumber).to.equal(null);
         expect(license.licenseType).to.equal(null);
         expect(license.licenseScope).to.equal(null);
         expect(license.history).to.matchPattern([]);
@@ -85,6 +84,7 @@ describe('License model', () => {
         expect(license.isEncumbered()).to.equal(false);
         expect(license.isLatestLiftedEncumbranceWithinWaitPeriod()).to.equal(false);
         expect(license.isUnderInvestigation()).to.equal(false);
+        expect(license.phoneNumberDisplay()).to.equal('');
     });
     it('should create a License with specific values', () => {
         const data = {
@@ -101,6 +101,7 @@ describe('License model', () => {
             privilegeId: 'privilegeId',
             mailingAddress: new Address(),
             email: 'test@example.com',
+            phoneNumber: '+12223334444',
             npi: 'test-npi',
             licenseType: LicenseType.AUDIOLOGIST,
             licenseScope: LicenseScope.MULTI_STATE,
@@ -126,6 +127,7 @@ describe('License model', () => {
         expect(license.expireDate).to.equal(data.expireDate);
         expect(license.mailingAddress).to.be.an.instanceof(Address);
         expect(license.email).to.equal(data.email);
+        expect(license.phoneNumber).to.equal(data.phoneNumber);
         expect(license.npi).to.equal(data.npi);
         expect(license.licenseNumber).to.equal(data.licenseNumber);
         expect(license.privilegeId).to.equal(data.privilegeId);
@@ -154,6 +156,7 @@ describe('License model', () => {
         expect(license.isEncumbered()).to.equal(false);
         expect(license.isLatestLiftedEncumbranceWithinWaitPeriod()).to.equal(false);
         expect(license.isUnderInvestigation()).to.equal(false);
+        expect(license.phoneNumberDisplay()).to.equal('+1 222-333-4444');
     });
     it('should create a License with specific values (custom displayName delimiter)', () => {
         const data = {
@@ -187,9 +190,29 @@ describe('License model', () => {
             homeAddressState: 'co',
             homeAddressPostalCode: 'test-zip',
             emailAddress: 'test@example.com',
+            phoneNumber: '+12223334444',
             licenseType: LicenseType.AUDIOLOGIST,
             licenseScope: LicenseScope.SINGLE_STATE,
-            history: [],
+            history: [
+                {
+                    updateType: 'issuance',
+                    effectiveDate: '2021-03-15T00:00:00+00:00',
+                    createDate: '2021-03-15T00:00:00+00:00',
+                },
+                {
+                    updateType: 'encumbrance',
+                    effectiveDate: '2022-09-10',
+                    createDate: '2022-09-10T18:45:00+00:00',
+                    encumbranceType: 'required supervision',
+                    npdbCategories: ['Misconduct or Abuse'],
+                    jurisdiction: 'oh',
+                },
+                {
+                    updateType: 'liftingEncumbrance',
+                    effectiveDate: '2023-01-05',
+                    createDate: '2023-01-05T09:00:00+00:00',
+                },
+            ],
             licenseStatus: LicenseStatus.ACTIVE,
             licenseStatusName: 'test-status-desc',
             compactEligibility: EligibilityStatus.ELIGIBLE,
@@ -223,6 +246,7 @@ describe('License model', () => {
         expect(license.issueState).to.be.an.instanceof(State);
         expect(license.mailingAddress).to.be.an.instanceof(Address);
         expect(license.email).to.equal(data.emailAddress);
+        expect(license.phoneNumber).to.equal(data.phoneNumber);
         expect(license.issueState.abbrev).to.equal(data.jurisdiction);
         expect(license.issueDate).to.equal(data.dateOfIssuance);
         expect(license.renewalDate).to.equal(data.dateOfRenewal);
@@ -233,6 +257,18 @@ describe('License model', () => {
         expect(license.status).to.equal(data.licenseStatus);
         expect(license.statusDescription).to.equal(data.licenseStatusName);
         expect(license.eligibility).to.equal(data.compactEligibility);
+        expect(license.history).to.be.an('array').with.length(3);
+        expect(license.history[0]).to.be.an.instanceof(LicenseHistoryItem);
+        expect(license.history[0].type).to.equal('licenseUpdate');
+        expect(license.history[0].updateType).to.equal('issuance');
+        expect(license.history[0].licenseScope).to.equal(data.licenseScope);
+        expect(license.history[0].updateTypeDisplay()).to.equal('License issuance (single state)');
+        expect(license.history[0].state.abbrev).to.equal(data.jurisdiction);
+        expect(license.history[1].updateType).to.equal('encumbrance');
+        expect(license.history[1].encumbranceType).to.equal('required supervision');
+        expect(license.history[1].state.abbrev).to.equal(data.history[1].jurisdiction);
+        expect(license.history[2].updateType).to.equal('liftingEncumbrance');
+        expect(license.history[2].state.abbrev).to.equal(data.jurisdiction);
         expect(license.adverseActions).to.be.an('array').with.length(1);
         expect(license.adverseActions[0]).to.be.an.instanceof(AdverseAction);
         expect(license.investigations).to.be.an('array').with.length(1);
@@ -259,8 +295,9 @@ describe('License model', () => {
         expect(license.isEncumbered()).to.equal(true);
         expect(license.isLatestLiftedEncumbranceWithinWaitPeriod()).to.equal(false);
         expect(license.isUnderInvestigation()).to.equal(true);
+        expect(license.phoneNumberDisplay()).to.equal('+1 222-333-4444');
     });
-    it('should create a privilege with specific values through serializer', () => {
+    it('should create a Privilege with specific values through serializer', () => {
         const data = {
             dateOfUpdate: '2025-03-26T16:19:09+00:00',
             type: 'privilege',
@@ -624,10 +661,18 @@ describe('License model', () => {
         expect(license.licenseTypeDisplay()).to.equal('Occupational Therapy Assistant');
         expect(license.licenseTypeAbbreviation()).to.equal('OTA');
         expect(license.licenseScopeDisplay()).to.equal('Multi state');
-        expect(license.history.length).to.equal(0);
+        expect(license.history).to.be.an('array').with.length(3);
+        expect(license.history[0]).to.be.an.instanceof(LicenseHistoryItem);
+        expect(license.history[0].updateType).to.equal('deactivation');
+        expect(license.history[0].state.abbrev).to.equal(data.jurisdiction);
+        expect(license.history[0].effectiveDate).to.equal(data.history[0].dateOfUpdate);
+        expect(license.history[0].effectiveDateDisplay()).to.equal(
+            moment(data.history[0].dateOfUpdate, serverDatetimeFormat).format(displayDateFormat)
+        );
         expect(license.isEncumbered()).to.equal(false);
         expect(license.isLatestLiftedEncumbranceWithinWaitPeriod()).to.equal(true);
         expect(license.isUnderInvestigation()).to.equal(true);
+        expect(license.phoneNumberDisplay()).to.equal('');
     });
     it('should populate isDeactivated correctly given license history (deactivation)', () => {
         const data = {

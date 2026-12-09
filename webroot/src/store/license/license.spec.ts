@@ -4,16 +4,16 @@
 //
 //  Created by InspiringApps on 7/2/24.
 //
+import chaiMatchPattern from 'chai-match-pattern';
+import { use, expect } from 'chai';
 import { License } from '@/models/License/License.model';
 import mutations, { MutationTypes } from './license.mutations';
 import actions from './license.actions';
 import getters from './license.getters';
 
-const chaiMatchPattern = require('chai-match-pattern');
-const chai = require('chai').use(chaiMatchPattern);
-const sinon = require('sinon');
+use(chaiMatchPattern);
 
-const { expect } = chai;
+const sinon = require('sinon');
 
 describe('License Store Mutations', () => {
     it('should successfully get licensees request', () => {
@@ -104,6 +104,30 @@ describe('License Store Mutations', () => {
         mutations[MutationTypes.STORE_UPDATE_LICENSEE](state, licensee);
 
         expect(state.model).to.matchPattern([licensee]);
+    });
+    it('should successfully not update licensee (already in store - preserving list-only props)', () => {
+        const state = {
+            model: [{
+                id: 1, licenseNumber: 'A-123', eligibility: 'eligible', licenseType: 'social worker'
+            }]
+        };
+        const licensee = {
+            id: 1, licenseNumber: null, eligibility: null, licenseType: null
+        };
+
+        mutations[MutationTypes.STORE_UPDATE_LICENSEE](state, licensee);
+
+        expect(state.model).to.matchPattern([{
+            id: 1, licenseNumber: 'A-123', eligibility: 'eligible', licenseType: 'social worker'
+        }]);
+    });
+    it('should successfully update licensee (already in store - not overwriting new list-only props)', () => {
+        const state = { model: [{ id: 1, licenseType: 'social worker' }] };
+        const licensee = { id: 1, licenseType: 'clinical social worker' };
+
+        mutations[MutationTypes.STORE_UPDATE_LICENSEE](state, licensee);
+
+        expect(state.model).to.matchPattern([{ id: 1, licenseType: 'clinical social worker' }]);
     });
     it('should successfully remove licensee (id missing)', () => {
         const state = {};

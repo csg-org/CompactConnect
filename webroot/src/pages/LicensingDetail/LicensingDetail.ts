@@ -10,6 +10,7 @@ import { Permission } from '@/app.config';
 import LoadingSpinner from '@components/LoadingSpinner/LoadingSpinner.vue';
 import LicenseCard from '@/components/LicenseCard/LicenseCard.vue';
 import PrivilegeCard from '@/components/PrivilegeCard/PrivilegeCard.vue';
+import PracticeStates from '@/components/Licensee/PracticeStates/PracticeStates.vue';
 import MilitaryAffiliationInfoBlock from '@components/MilitaryAffiliationInfoBlock/MilitaryAffiliationInfoBlock.vue';
 import CollapseCaretButton from '@components/CollapseCaretButton/CollapseCaretButton.vue';
 import AlertTriangleIcon from '@components/Icons/AlertTriangle/AlertTriangle.vue';
@@ -21,7 +22,7 @@ import { StaffUser } from '@models/StaffUser/StaffUser.model';
 import { Licensee } from '@models/Licensee/Licensee.model';
 import { License, LicenseStatus } from '@models/License/License.model';
 import { State } from '@models/State/State.model';
-import { AdverseAction } from '@models/AdverseAction/AdverseAction.model';
+import { LicenseHistoryItem } from '@models/LicenseHistoryItem/LicenseHistoryItem.model';
 import { dataApi } from '@network/data.api';
 
 @Component({
@@ -30,6 +31,7 @@ import { dataApi } from '@network/data.api';
         LoadingSpinner,
         LicenseCard,
         PrivilegeCard,
+        PracticeStates,
         CollapseCaretButton,
         AlertTriangleIcon,
         AlertCircleIcon,
@@ -45,7 +47,7 @@ export default class LicensingDetail extends Vue {
     isPersonalInfoCollapsed = false;
     isLicensesCollapsed = false;
     isPrivsCollapsed = false;
-    isDisciplineCollapsed = false;
+    isHistoryCollapsed = false;
     licenseeFullSsnLoading = false;
     licenseeFullSsn = '';
     licenseeFullSsnError = '';
@@ -64,14 +66,18 @@ export default class LicensingDetail extends Vue {
     //
     // Computed
     //
+    get userStore() {
+        return this.$store.state.user;
+    }
+
+    get licenseStore(): any {
+        return this.$store.state.license;
+    }
+
     get compact(): string {
         const defaultCompactType = this.$store.state.user.currentCompact?.type;
 
         return this.$route.params.compact as string || defaultCompactType;
-    }
-
-    get userStore() {
-        return this.$store.state.user;
     }
 
     get loggedInUser(): StaffUser {
@@ -98,12 +104,12 @@ export default class LicensingDetail extends Vue {
         return hasLoggedInReadSsnAccess;
     }
 
-    get licenseeId(): string {
-        return this.$route.params.licenseeId as string || '';
+    get isLoading(): boolean {
+        return this.licenseStore?.isLoading || false;
     }
 
-    get licenseStore(): any {
-        return this.$store.state.license;
+    get licenseeId(): string {
+        return this.$route.params.licenseeId as string || '';
     }
 
     get licensee(): Licensee | null {
@@ -117,58 +123,20 @@ export default class LicensingDetail extends Vue {
         return storeRecord;
     }
 
-    get isLicenseeUnderInvestigation(): boolean {
-        return this.licensee?.isUnderInvestigation() || false;
-    }
-
-    get licenseeInvestigationAlertContent(): string {
-        const investigationStates = this.licensee?.underInvestigationStates() || [];
-        const statesContent = (investigationStates.length === 1)
-            ? investigationStates[0].name()
-            : this.$t('licensing.underInvestigationAlertMultipleLocations');
-        let alertContent = '';
-
-        if (investigationStates.length) {
-            alertContent += `${this.$t('licensing.underInvestigationAlertLocation', { locations: statesContent })}
-            ${this.$t('licensing.underInvestigationAlertStatus')}`;
-        }
-
-        return alertContent;
-    }
-
     get licenseeNameDisplay(): string {
         return this.licensee?.nameDisplay() || '';
     }
 
+    get homeState(): State | null {
+        return this.licensee?.homeJurisdiction || null;
+    }
+
+    get homeStateName(): string {
+        return this.homeState?.name() || '';
+    }
+
     get licenseeHomeStateDisplay(): string {
         return this.licensee?.homeJurisdictionDisplay() || '';
-    }
-
-    get licenseeLicenses(): Array<License> {
-        return (this.licensee?.licenses || []).slice().sort(this.sortLicenses);
-    }
-
-    get isLoading(): boolean {
-        return this.licenseStore?.isLoading || false;
-    }
-
-    get activeLicenses(): Array<License> {
-        return this.licenseeLicenses.filter((license) => (license.status === LicenseStatus.ACTIVE));
-    }
-
-    get licenseePrivileges(): Array<License> {
-        return (this.licensee?.privileges || []).slice().sort(this.sortPrivileges);
-    }
-
-    get licenseeStates(): Array<string> {
-        const licenseStates = this.activeLicenses
-            .map((license) => license.issueState?.abbrev || '')
-            .filter((state) => !!state);
-        const privilegeStates = this.licenseePrivileges
-            .map((privilege) => privilege.issueState?.abbrev || '')
-            .filter((state) => !!state);
-
-        return licenseStates.concat(privilegeStates);
     }
 
     get dob(): string {
@@ -208,32 +176,58 @@ export default class LicensingDetail extends Vue {
         return this.licensee?.bestLicense().email || '';
     }
 
+    get phoneNumber(): string {
+        return this.licensee?.bestLicensePhoneNumberDisplay() || '';
+    }
+
+    get licenseeLicenses(): Array<License> {
+        return (this.licensee?.licenses || []).slice().sort(this.sortLicenses);
+    }
+
+    get activeLicenses(): Array<License> {
+        return this.licenseeLicenses.filter((license) => (license.status === LicenseStatus.ACTIVE));
+    }
+
+    get licenseePrivileges(): Array<License> {
+        return (this.licensee?.privileges || []).slice().sort(this.sortPrivileges);
+    }
+
+    get licenseeStates(): Array<string> {
+        const licenseStates = this.activeLicenses
+            .map((license) => license.issueState?.abbrev || '')
+            .filter((state) => !!state);
+        const privilegeStates = this.licenseePrivileges
+            .map((privilege) => privilege.issueState?.abbrev || '')
+            .filter((state) => !!state);
+
+        return licenseStates.concat(privilegeStates);
+    }
+
     get privilegesTitle(): string {
-        return this.$t('licensing.privileges');
+        return (this.$isAppModePsyPact) ? this.$t('licensing.providerPracticeStates') : this.$t('licensing.privileges');
     }
 
-    get licenseDetails(): string {
-        return this.$t('licensing.licenseDetails');
+    get isLicenseeUnderInvestigation(): boolean {
+        return this.licensee?.isUnderInvestigation() || false;
     }
 
-    get personalInformationTitle(): string {
-        return this.$t('licensing.personalInformation');
+    get licenseeInvestigationAlertContent(): string {
+        const investigationStates = this.licensee?.underInvestigationStates() || [];
+        const statesContent = (investigationStates.length === 1)
+            ? investigationStates[0].name()
+            : this.$t('licensing.underInvestigationAlertMultipleLocations');
+        let alertContent = '';
+
+        if (investigationStates.length) {
+            alertContent += `${this.$t('licensing.underInvestigationAlertLocation', { locations: statesContent })}
+            ${this.$t('licensing.underInvestigationAlertStatus')}`;
+        }
+
+        return alertContent;
     }
 
-    get licenseExpiredMessage(): string {
-        return this.$t('licensing.licenseExpired');
-    }
-
-    get homeState(): State | null {
-        return this.licensee?.homeJurisdiction || null;
-    }
-
-    get homeStateName(): string {
-        return this.homeState?.name() || '';
-    }
-
-    get licenseeDiscipline(): Array<AdverseAction> {
-        return (this.licensee?.adverseActions || []).slice().sort(this.sortDiscipline);
+    get licenseeHistory(): Array<LicenseHistoryItem> {
+        return (this.licensee?.history() || []).slice().sort(this.sortHistory);
     }
 
     //
@@ -265,8 +259,8 @@ export default class LicensingDetail extends Vue {
         this.isPrivsCollapsed = !this.isPrivsCollapsed;
     }
 
-    toggleDisciplineCollapsed(): void {
-        this.isDisciplineCollapsed = !this.isDisciplineCollapsed;
+    toggleHistoryCollapsed(): void {
+        this.isHistoryCollapsed = !this.isHistoryCollapsed;
     }
 
     sortingChange(): boolean {
@@ -327,33 +321,51 @@ export default class LicensingDetail extends Vue {
         return sort;
     }
 
-    sortDiscipline(action1: AdverseAction, action2: AdverseAction): number {
-        let sort = this.sortByDisciplineStart(action1, action2);
+    sortHistory(event1: LicenseHistoryItem, event2: LicenseHistoryItem): number {
+        let sort = this.sortByHistoryDate(event1, event2);
 
         if (sort === 0) {
-            sort = this.sortByDisciplineState(action1, action2);
+            sort = this.sortByHistoryLicenseBeforePrivilege(event1, event2);
+        }
+
+        if (sort === 0) {
+            sort = this.sortByHistoryState(event1, event2);
         }
 
         return sort;
     }
 
-    sortByDisciplineStart(action1: AdverseAction, action2: AdverseAction): number {
-        const startDate1 = action1.startDate || '';
-        const startDate2 = action2.startDate || '';
+    sortByHistoryDate(event1: LicenseHistoryItem, event2: LicenseHistoryItem): number {
+        const date1 = event1.effectiveDateSortValue();
+        const date2 = event2.effectiveDateSortValue();
         let sort = 0;
 
-        if (startDate1 < startDate2) {
+        if (date1 < date2) {
             sort = -1;
-        } else if (startDate1 > startDate2) {
+        } else if (date1 > date2) {
             sort = 1;
         }
 
         return sort;
     }
 
-    sortByDisciplineState(action1: AdverseAction, action2: AdverseAction): number {
-        const state1 = action1.state?.name().toLowerCase() || '';
-        const state2 = action2.state?.name().toLowerCase() || '';
+    sortByHistoryLicenseBeforePrivilege(event1: LicenseHistoryItem, event2: LicenseHistoryItem): number {
+        const isLicense1 = event1.type === 'licenseUpdate';
+        const isLicense2 = event2.type === 'licenseUpdate';
+        let sort = 0;
+
+        if (isLicense1 && !isLicense2) {
+            sort = -1;
+        } else if (!isLicense1 && isLicense2) {
+            sort = 1;
+        }
+
+        return sort;
+    }
+
+    sortByHistoryState(event1: LicenseHistoryItem, event2: LicenseHistoryItem): number {
+        const state1 = event1.state?.name().toLowerCase() || '';
+        const state2 = event2.state?.name().toLowerCase() || '';
         let sort = 0;
 
         if (state1 < state2) {

@@ -41,6 +41,7 @@ export interface EnvConfig {
     isAppLocal?: boolean;
     baseUrl?: string;
     domain?: string;
+    origin?: string;
     apiUrlState?: string;
     apiUrlLicense?: string;
     apiUrlSearch?: string;
@@ -53,21 +54,46 @@ export interface EnvConfig {
     apiUrlLicenseSw?: string;
     apiUrlSearchSw?: string;
     apiUrlUserSw?: string;
+    apiUrlStatePsypact?: string;
+    apiUrlLicensePsypact?: string;
+    apiUrlSearchPsypact?: string;
+    apiUrlUserPsypact?: string;
+    apiUrlStateDiet?: string;
+    apiUrlLicenseDiet?: string;
+    apiUrlSearchDiet?: string;
+    apiUrlUserDiet?: string;
     apiUrlExample?: string;
     apiKeyExample?: string;
     cognitoRegion?: string;
     cognitoAuthDomainStaff?: string;
     cognitoClientIdStaff?: string;
+    cognitoUserPoolIdStaff?: string;
     cognitoAuthDomainLicensee?: string;
     cognitoClientIdLicensee?: string;
+    cognitoUserPoolIdLicensee?: string;
     cognitoAuthDomainStaffCosmo?: string;
     cognitoClientIdStaffCosmo?: string;
+    cognitoUserPoolIdStaffCosmo?: string;
     cognitoAuthDomainStaffSw?: string;
     cognitoClientIdStaffSw?: string;
+    cognitoUserPoolIdStaffSw?: string;
+    cognitoAuthDomainStaffPsypact?: string;
+    cognitoClientIdStaffPsypact?: string;
+    cognitoUserPoolIdStaffPsypact?: string;
+    cognitoAuthDomainLicenseePsypact?: string;
+    cognitoClientIdLicenseePsypact?: string;
+    cognitoUserPoolIdLicenseePsypact?: string;
+    cognitoAuthDomainStaffDiet?: string;
+    cognitoClientIdStaffDiet?: string;
+    cognitoUserPoolIdStaffDiet?: string;
+    cognitoAuthDomainLicenseeDiet?: string;
+    cognitoClientIdLicenseeDiet?: string;
+    cognitoUserPoolIdLicenseeDiet?: string;
     recaptchaKey?: string;
     statsigKey?: string;
     isStatsigDisabled?: boolean;
     isUsingMockApi?: boolean;
+    isCustomAuth?: boolean;
 }
 
 // @NOTE: Any custom keys in .env have to start with VUE_APP_ to be accessible at runtime
@@ -86,6 +112,8 @@ export const config: EnvConfig = {
     isAppLocal: (context.VUE_APP_ENV === appEnvironments.APP_LOCAL),
     baseUrl: context.BASE_URL,
     domain: context.VUE_APP_DOMAIN,
+    // The same build is served at multiple hostnames; auth redirects must return to the current one
+    origin: (typeof window !== 'undefined') ? window.location.origin : context.VUE_APP_DOMAIN,
     apiUrlState: context.VUE_APP_API_STATE_ROOT,
     apiUrlLicense: context.VUE_APP_API_LICENSE_ROOT,
     apiUrlSearch: context.VUE_APP_API_SEARCH_ROOT,
@@ -98,21 +126,46 @@ export const config: EnvConfig = {
     apiUrlLicenseSw: context.VUE_APP_API_LICENSE_ROOT_SW,
     apiUrlSearchSw: context.VUE_APP_API_SEARCH_ROOT_SW,
     apiUrlUserSw: context.VUE_APP_API_USER_ROOT_SW,
+    apiUrlStatePsypact: context.VUE_APP_API_STATE_ROOT_PSYPACT,
+    apiUrlLicensePsypact: context.VUE_APP_API_LICENSE_ROOT_PSYPACT,
+    apiUrlSearchPsypact: context.VUE_APP_API_SEARCH_ROOT_PSYPACT,
+    apiUrlUserPsypact: context.VUE_APP_API_USER_ROOT_PSYPACT,
+    apiUrlStateDiet: context.VUE_APP_API_STATE_ROOT_DIET,
+    apiUrlLicenseDiet: context.VUE_APP_API_LICENSE_ROOT_DIET,
+    apiUrlSearchDiet: context.VUE_APP_API_SEARCH_ROOT_DIET,
+    apiUrlUserDiet: context.VUE_APP_API_USER_ROOT_DIET,
     apiUrlExample: '/api',
     apiKeyExample: 'example',
     cognitoRegion: context.VUE_APP_COGNITO_REGION,
     cognitoAuthDomainStaff: context.VUE_APP_COGNITO_AUTH_DOMAIN_STAFF,
     cognitoClientIdStaff: context.VUE_APP_COGNITO_CLIENT_ID_STAFF,
+    cognitoUserPoolIdStaff: context.VUE_APP_COGNITO_USER_POOL_ID_STAFF,
     cognitoAuthDomainLicensee: context.VUE_APP_COGNITO_AUTH_DOMAIN_LICENSEE,
     cognitoClientIdLicensee: context.VUE_APP_COGNITO_CLIENT_ID_LICENSEE,
+    cognitoUserPoolIdLicensee: context.VUE_APP_COGNITO_USER_POOL_ID_LICENSEE,
     cognitoAuthDomainStaffCosmo: context.VUE_APP_COGNITO_AUTH_DOMAIN_STAFF_COSMO,
     cognitoClientIdStaffCosmo: context.VUE_APP_COGNITO_CLIENT_ID_STAFF_COSMO,
+    cognitoUserPoolIdStaffCosmo: context.VUE_APP_COGNITO_USER_POOL_ID_STAFF_COSMO,
     cognitoAuthDomainStaffSw: context.VUE_APP_COGNITO_AUTH_DOMAIN_STAFF_SW,
     cognitoClientIdStaffSw: context.VUE_APP_COGNITO_CLIENT_ID_STAFF_SW,
+    cognitoUserPoolIdStaffSw: context.VUE_APP_COGNITO_USER_POOL_ID_STAFF_SW,
+    cognitoAuthDomainStaffPsypact: context.VUE_APP_COGNITO_AUTH_DOMAIN_STAFF_PSYPACT,
+    cognitoClientIdStaffPsypact: context.VUE_APP_COGNITO_CLIENT_ID_STAFF_PSYPACT,
+    cognitoUserPoolIdStaffPsypact: context.VUE_APP_COGNITO_USER_POOL_ID_STAFF_PSYPACT,
+    cognitoAuthDomainLicenseePsypact: context.VUE_APP_COGNITO_AUTH_DOMAIN_LICENSEE_PSYPACT,
+    cognitoClientIdLicenseePsypact: context.VUE_APP_COGNITO_CLIENT_ID_LICENSEE_PSYPACT,
+    cognitoUserPoolIdLicenseePsypact: context.VUE_APP_COGNITO_USER_POOL_ID_LICENSEE_PSYPACT,
+    cognitoAuthDomainStaffDiet: context.VUE_APP_COGNITO_AUTH_DOMAIN_STAFF_DIET,
+    cognitoClientIdStaffDiet: context.VUE_APP_COGNITO_CLIENT_ID_STAFF_DIET,
+    cognitoUserPoolIdStaffDiet: context.VUE_APP_COGNITO_USER_POOL_ID_STAFF_DIET,
+    cognitoAuthDomainLicenseeDiet: context.VUE_APP_COGNITO_AUTH_DOMAIN_LICENSEE_DIET,
+    cognitoClientIdLicenseeDiet: context.VUE_APP_COGNITO_CLIENT_ID_LICENSEE_DIET,
+    cognitoUserPoolIdLicenseeDiet: context.VUE_APP_COGNITO_USER_POOL_ID_LICENSEE_DIET,
     recaptchaKey: context.VUE_APP_RECAPTCHA_KEY,
     statsigKey: context.VUE_APP_STATSIG_KEY,
     isStatsigDisabled: (context.VUE_APP_STATSIG_DISABLED === 'true'),
     isUsingMockApi: (context.VUE_APP_MOCK_API === 'true'),
+    isCustomAuth: (context.VUE_APP_CUSTOM_AUTH === 'true'),
 };
 
 export default {

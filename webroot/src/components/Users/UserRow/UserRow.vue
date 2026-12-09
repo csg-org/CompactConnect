@@ -59,6 +59,22 @@
                 }"></span>
             </div>
             <div
+                class="cell email"
+                :class="{ 'is-sort-enabled': isSortOptionEnabled('email') }"
+                @click="isSortOptionEnabled('email') && handleSortSelect('email')"
+                @keyup.enter="isSortOptionEnabled('email') && handleSortSelect('email')"
+                :tabindex="(isHeaderRow && isSortOptionEnabled('email')) ? 0 : -1"
+                :role="(isHeaderRow) ? 'columnheader' : 'cell'"
+            >
+                <span v-if="$matches.phone.only" class="cell-title">{{ $t('common.emailAddress') }}:</span>
+                <span class="cell-value email">{{ accountEmail || item.accountEmail }}</span>
+                <span v-if="isSortOptionEnabled('email')" class="sort-icon" :class="{
+                    'is-selected': isSortOptionSelected('email'),
+                    'asc': isSortOptionAscending('email'),
+                    'desc': isSortOptionDescending('email'),
+                }"></span>
+            </div>
+            <div
                 class="cell permissions"
                 :class="{ 'is-sort-enabled': isSortOptionEnabled('permissions') }"
                 @click="isSortOptionEnabled('permissions') && handleSortSelect('permissions')"
@@ -165,6 +181,7 @@
                                 {{ $t('account.editPermissions') }}
                             </li>
                             <li
+                                v-if="!isCurrentUser"
                                 class="row-menu-item"
                                 :class="{ 'disabled': isDeactivated, 'danger': !isDeactivated }"
                                 role="button"
@@ -188,6 +205,7 @@
             <div v-if="$matches.desktop.min" class="cell expand-collapse"></div>
             <div class="cell first-name"></div>
             <div class="cell last-name"></div>
+            <div class="cell email"></div>
             <div class="cell permissions" role="cell">
                 <div class="permissions-label">Permission details</div>
                 <ul class="permissions-full good-wrap">
@@ -209,7 +227,7 @@
             <div v-if="isEditUserModalDisplayed">
                 <div class="modal-mask"></div>
                 <div class="edit-user-modal">
-                    <UserRowEdit :user="item" @saved="closeEditUserModal" @cancel="closeEditUserModal" />
+                    <UserRowEdit :user="item" @cancel="closeEditUserModal" />
                 </div>
             </div>
             <Modal

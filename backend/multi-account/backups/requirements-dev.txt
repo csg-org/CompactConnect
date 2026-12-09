@@ -11,7 +11,7 @@ botocore==1.43.12
     #   boto3
     #   moto
     #   s3transfer
-certifi==2026.5.20
+certifi==2026.10.19
     # via requests
 cffi==2.0.0
     # via cryptography
@@ -29,8 +29,8 @@ jmespath==1.1.0
     #   botocore
 markupsafe==3.0.3
     # via werkzeug
-moto==5.2.2
-    # via -r requirements-dev.in
+moto==5.2.5
+    # via -r backups/requirements-dev.in
 packaging==26.2
     # via pytest
 pluggy==1.6.0
@@ -39,8 +39,8 @@ pycparser==3.0
     # via cffi
 pygments==2.20.0
     # via pytest
-pytest==9.1.1
-    # via -r requirements-dev.in
+pytest==9.2.0
+    # via -r backups/requirements-dev.in
 python-dateutil==2.9.0.post0
     # via botocore
 pyyaml==6.0.3
@@ -55,7 +55,7 @@ s3transfer==0.17.0
     # via boto3
 six==1.17.0
     # via python-dateutil
-urllib3==2.7.0
+urllib3==2.8.0
     # via
     #   botocore
     #   requests

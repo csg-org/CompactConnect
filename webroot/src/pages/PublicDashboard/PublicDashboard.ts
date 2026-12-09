@@ -5,7 +5,8 @@
 //  Created by InspiringApps on 8/12/2024.
 //
 
-import { Component, Vue } from 'vue-facing-decorator';
+import { Component, Vue, Watch } from 'vue-facing-decorator';
+import { reactive, computed } from 'vue';
 import { AppModes } from '@/app.config';
 import {
     authStorage,
@@ -17,24 +18,25 @@ import {
     AUTH_LOGIN_GOTO_PATH_AUTH_TYPE,
     AUTH_LOGIN_GOTO_COMPACT
 } from '@utils/auth';
+import AppTypeSelector from '@components/AppTypeSelector/AppTypeSelector.vue';
 import Card from '@components/Card/Card.vue';
 import SearchIcon from '@components/Icons/Search/Search.vue';
-import RegisterIcon from '@components/Icons/RegisterAlt/RegisterAlt.vue';
 import StaffUserIcon from '@components/Icons/StaffUser/StaffUser.vue';
 import LicenseeUserIcon from '@components/Icons/LicenseeUser/LicenseeUser.vue';
-import InputButton from '@components/Forms/InputButton/InputButton.vue';
+import InputSelect from '@components/Forms/InputSelect/InputSelect.vue';
 import { CompactConfig } from '@plugins/Compacts/compacts.plugin';
-import { CompactType } from '@models/Compact/Compact.model';
+import { CompactSerializer, CompactType } from '@models/Compact/Compact.model';
+import { FormInput } from '@models/FormInput/FormInput.model';
 
 @Component({
     name: 'DashboardPublic',
     components: {
+        AppTypeSelector,
         Card,
         SearchIcon,
-        RegisterIcon,
         StaffUserIcon,
         LicenseeUserIcon,
-        InputButton,
+        InputSelect,
     }
 })
 export default class DashboardPublic extends Vue {
@@ -43,6 +45,8 @@ export default class DashboardPublic extends Vue {
     //
     csrfState = '';
     pkceChallenge = '';
+    selectedCompactType: CompactType | null = null;
+    formData: any = {}; // Skip the form mixin for now; this page only has one dropdown
 
     //
     // Lifecycle
@@ -50,6 +54,17 @@ export default class DashboardPublic extends Vue {
     async created(): Promise<void> {
         this.csrfState = createAuthCsrfState();
         this.pkceChallenge = await createPkceChallenge();
+
+        const currentCompactType = this.$store.state.user.currentCompact?.type as CompactType | undefined;
+        const isCurrentCompactAvailable = Boolean(
+            currentCompactType && this.compactList.some((compact) => compact.type === currentCompactType)
+        );
+
+        if (this.$isAppModePsyPact) {
+            await this.selectCompact(CompactType.PSYPACT);
+        } else if (isCurrentCompactAvailable) {
+            await this.selectCompact(currentCompactType as CompactType);
+        }
 
         if (this.bypassQuery) {
             this.bypassRedirect();
@@ -59,6 +74,10 @@ export default class DashboardPublic extends Vue {
     //
     // Computed
     //
+    get appMode(): AppModes {
+        return this.$appMode;
+    }
+
     get bypassQuery(): string {
         const bypass: string = (this.$route.query?.bypass as string) || '';
 
@@ -75,18 +94,69 @@ export default class DashboardPublic extends Vue {
         return (this.shouldRemoteLogout) ? '/logout' : '/login';
     }
 
-    get hostedLoginUriLicensee(): string {
-        return getHostedLoginUri(
-            AppModes.JCC,
-            AuthTypes.LICENSEE,
-            this.hostedLoginUriPath,
-            this.csrfState,
-            this.pkceChallenge
-        );
-    }
-
     get isUsingMockApi(): boolean {
         return this.$envConfig.isUsingMockApi || false;
+    }
+
+    get isCustomAuth(): boolean {
+        return this.$envConfig.isCustomAuth || false;
+    }
+
+    get authTypes(): typeof AuthTypes {
+        return AuthTypes;
+    }
+
+    get isAppTypeSelectorEnabled(): boolean {
+        return Boolean(this.$envConfig.isAppLocal);
+    }
+
+    get compactList(): Array<CompactConfig> {
+        let list: Array<CompactConfig> = [];
+
+        if (this.$isAppModePsyPact) {
+            list = this.$compactsEnabled.filter((compact) => compact.type === CompactType.PSYPACT);
+        } else {
+            list = [...this.$compactsEnabledCompactConnect];
+        }
+
+        list.sort((a, b) => this.getCompactDisplay(a).localeCompare(this.getCompactDisplay(b)));
+
+        return list;
+    }
+
+    get compactSelectOptions(): Array<{ value: string, name: string }> {
+        const options = this.compactList.map((compact) => ({
+            value: compact.type,
+            name: this.getCompactDisplay(compact),
+        }));
+
+        return options;
+    }
+
+    get selectedCompact(): CompactConfig | null {
+        const selected = this.compactList.find((compact) => compact.type === this.selectedCompactType) || null;
+
+        return selected;
+    }
+
+    get isCompactSelected(): boolean {
+        return Boolean(this.selectedCompact);
+    }
+
+    get shouldShowCompactSelect(): boolean {
+        return this.isCompactSelected && this.compactList.length > 1;
+    }
+
+    get selectedAppMode(): AppModes {
+        return this.selectedCompact?.appMode || this.$appMode;
+    }
+
+    get hasPractitionerLogin(): boolean {
+        return Boolean(this.selectedCompact?.hasLicenseeLogin);
+    }
+
+    get registerRouteName(): string {
+        return (this.$isAppModePsyPact) ? 'RegisterLicenseePsypact' : 'RegisterLicensee';
     }
 
     //
@@ -103,10 +173,25 @@ export default class DashboardPublic extends Vue {
         case 'login-staff-sw':
             this.bypassToStaffLogin(AppModes.SOCIAL_WORK);
             break;
+        case 'login-staff-psypact':
+            this.bypassToStaffLogin(AppModes.PSYPACT);
+            break;
+        case 'login-staff-dietitian':
+            this.bypassToStaffLogin(AppModes.DIETITIANS);
+            break;
         case 'login-practitioner':
-            this.bypassToLicenseeLogin();
+            this.bypassToLicenseeLogin(AppModes.JCC);
+            break;
+        case 'login-practitioner-psypact':
+            this.bypassToLicenseeLogin(AppModes.PSYPACT);
+            break;
+        case 'login-practitioner-dietitian':
+            this.bypassToLicenseeLogin(AppModes.DIETITIANS);
             break;
         case 'recovery-practitioner':
+            this.bypassToLicenseeMfaRecovery();
+            break;
+        case 'recovery-practitioner-dietitian':
             this.bypassToLicenseeMfaRecovery();
             break;
         default:
@@ -124,24 +209,68 @@ export default class DashboardPublic extends Vue {
         );
     }
 
+    licenseeLoginUri(appMode: AppModes): string {
+        return getHostedLoginUri(
+            appMode,
+            AuthTypes.LICENSEE,
+            this.hostedLoginUriPath,
+            this.csrfState,
+            this.pkceChallenge
+        );
+    }
+
+    inAppLoginLocation(appMode: AppModes, authType: AuthTypes, step = ''): {
+        name: string;
+        params: { authType: AuthTypes; appMode: AppModes };
+        query?: { step: string };
+    } {
+        const location: {
+            name: string;
+            params: { authType: AuthTypes; appMode: AppModes };
+            query?: { step: string };
+        } = {
+            name: 'AuthLogin',
+            params: { authType, appMode },
+        };
+
+        if (step) {
+            location.query = { step };
+        }
+
+        return location;
+    }
+
     bypassToStaffLogin(appMode: AppModes, compactType?: CompactType): void {
         if (this.isUsingMockApi) {
             if (compactType) {
                 this.setGotoCompact(compactType);
             }
             this.mockStaffLogin(appMode);
+        } else if (this.isCustomAuth) {
+            if (compactType) {
+                this.setGotoCompact(compactType);
+            }
+            this.$router.push(this.inAppLoginLocation(appMode, AuthTypes.STAFF));
         } else {
             this.$store.dispatch('startLoading');
             window.location.replace(this.staffLoginUri(appMode));
         }
     }
 
-    bypassToLicenseeLogin(): void {
+    bypassToLicenseeLogin(appMode: AppModes, compactType?: CompactType): void {
         if (this.isUsingMockApi) {
-            this.mockLicenseeLogin();
+            if (compactType) {
+                this.setGotoCompact(compactType);
+            }
+            this.mockLicenseeLogin(appMode);
+        } else if (this.isCustomAuth) {
+            if (compactType) {
+                this.setGotoCompact(compactType);
+            }
+            this.$router.push(this.inAppLoginLocation(appMode, AuthTypes.LICENSEE));
         } else {
             this.$store.dispatch('startLoading');
-            window.location.replace(this.hostedLoginUriLicensee);
+            window.location.replace(this.licenseeLoginUri(appMode));
         }
     }
 
@@ -170,6 +299,73 @@ export default class DashboardPublic extends Vue {
         }
 
         return compactDisplay.trim();
+    }
+
+    initCompactSelect(): void {
+        this.formData = reactive({
+            compact: new FormInput({
+                id: 'compact-dashboard',
+                name: 'compact-dashboard',
+                label: computed(() => this.$t('navigation.selectYourCompact')),
+                shouldHideLabel: true,
+                shouldHideMargin: true,
+                value: this.selectedCompactType,
+                valueOptions: this.compactSelectOptions,
+            }),
+        });
+    }
+
+    async selectCompact(compactType: CompactType, shouldMoveFocus = false): Promise<void> {
+        this.selectedCompactType = compactType;
+        this.initCompactSelect();
+
+        await this.$store.dispatch('user/setCurrentCompact', CompactSerializer.fromServer({ type: compactType }));
+
+        const { search } = this.$store.state.license;
+
+        if (search.compact && search.compact !== compactType) {
+            await this.$store.dispatch('license/setStoreSearch', {
+                ...search,
+                compact: compactType,
+            });
+        }
+
+        if (shouldMoveFocus) {
+            await this.$nextTick();
+            this.focusStepHeading();
+        }
+    }
+
+    focusStepHeading(): void {
+        this.$el?.querySelector('#dashboard-step-heading')?.focus();
+    }
+
+    async handleCompactSelect(): Promise<void> {
+        const selectedCompactType = this.formData.compact.value as CompactType;
+
+        if (selectedCompactType && selectedCompactType !== this.selectedCompactType) {
+            await this.selectCompact(selectedCompactType);
+        }
+    }
+
+    handleStaffLoginClick(): void {
+        if (this.selectedCompact) {
+            this.setGotoCompact(this.selectedCompact.type);
+        }
+    }
+
+    handlePractitionerLoginClick(): void {
+        if (this.selectedCompact) {
+            this.setGotoCompact(this.selectedCompact.type);
+        }
+    }
+
+    handleMockStaffLogin(): void {
+        this.bypassToStaffLogin(this.selectedAppMode, this.selectedCompact?.type);
+    }
+
+    handleMockPractitionerLogin(): void {
+        this.bypassToLicenseeLogin(this.selectedAppMode, this.selectedCompact?.type);
     }
 
     setGotoCompact(compactType: CompactType): void {
@@ -202,7 +398,7 @@ export default class DashboardPublic extends Vue {
         }
     }
 
-    async mockLicenseeLogin(): Promise<void> {
+    async mockLicenseeLogin(appMode: AppModes): Promise<void> {
         const goto = authStorage.getItem(AUTH_LOGIN_GOTO_PATH);
         const gotoAuthType = authStorage.getItem(AUTH_LOGIN_GOTO_PATH_AUTH_TYPE);
         const data = {
@@ -215,6 +411,7 @@ export default class DashboardPublic extends Vue {
 
         authStorage.removeItem(AUTH_LOGIN_GOTO_PATH);
         authStorage.removeItem(AUTH_LOGIN_GOTO_PATH_AUTH_TYPE);
+        this.$store.dispatch('setAppMode', appMode);
         await this.$store.dispatch('user/updateAuthTokens', { tokenResponse: data, authType: AuthTypes.LICENSEE });
         this.$store.dispatch('user/loginSuccess', AuthTypes.LICENSEE);
 
@@ -222,6 +419,21 @@ export default class DashboardPublic extends Vue {
             this.$router.push({ path: goto });
         } else {
             this.$router.push({ name: 'Home' });
+        }
+    }
+
+    //
+    // Watchers
+    //
+    @Watch('appMode')
+    async appModeChanged(newMode: AppModes, oldMode: AppModes): Promise<void> {
+        if (newMode === AppModes.PSYPACT && this.selectedCompactType !== CompactType.PSYPACT) {
+            await this.selectCompact(CompactType.PSYPACT);
+        } else if (oldMode === AppModes.PSYPACT) {
+            this.selectedCompactType = null;
+            this.formData = {};
+
+            await this.$store.dispatch('user/setCurrentCompact', null);
         }
     }
 }

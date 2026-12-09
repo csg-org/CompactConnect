@@ -1,0 +1,7 @@
+pytest>=9.2.0
+pytest-cov
+coverage
+ruff
+pip-tools
+pip-audit
+Faker>=40.44.0, <41
