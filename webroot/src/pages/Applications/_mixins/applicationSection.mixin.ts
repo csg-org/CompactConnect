@@ -524,6 +524,9 @@ class MixinApplicationSection extends mixins(MixinForm) {
                     this.formRenderKey += 1;
                     await nextTick();
                     this.isFormSuccessful = true;
+                    await nextTick();
+                    this.scrollToElement('section-continue-button');
+                    (this.$el.querySelector('#section-continue-button') as HTMLElement)?.focus();
                 }
             } catch (err: any) {
                 if (this.isPageActive && applicationId === this.applicationId) {

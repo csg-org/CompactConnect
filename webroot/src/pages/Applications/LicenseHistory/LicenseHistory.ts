@@ -242,13 +242,20 @@ class LicenseHistory extends mixins(MixinApplicationSection) {
         }
     }
 
-    closeLicenseModal(): void {
+    async closeLicenseModal(): Promise<void> {
+        const wasOpen = this.isLicenseModalOpen;
+
         this.isLicenseModalOpen = false;
         this.editLicenseIndex = null;
         this.licenseFormData = {};
+
+        if (wasOpen) {
+            await nextTick();
+            (this.$el.querySelector('.add-license-button input') as HTMLElement)?.focus();
+        }
     }
 
-    saveLicense(): void {
+    async saveLicense(): Promise<void> {
         if (!this.isFormLoading) {
             const licenseInputs: Array<FormInput> = ['state', 'issueDate', 'licenseNumber', 'status']
                 .map((key) => this.licenseFormData[key]);
@@ -277,7 +284,7 @@ class LicenseHistory extends mixins(MixinApplicationSection) {
                 }
 
                 this.updateLicenses(licenses);
-                this.closeLicenseModal();
+                await this.closeLicenseModal();
             }
         }
     }

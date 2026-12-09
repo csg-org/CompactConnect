@@ -33,14 +33,22 @@
                 <h2 id="statements-heading" class="visually-hidden">{{ sectionTitle }}</h2>
                 <div class="statements-header" aria-hidden="true">
                     <span>{{ $t('application.statementHeader') }}</span>
-                    <span>{{ $t('application.responseHeader') }}</span>
+                    <span>{{ $t('application.acknowledgeHeader') }}</span>
                 </div>
                 <ul class="question-list statements-list">
-                    <ApplicationQuestionRow
+                    <li
                         v-for="attestation in statementAttestations"
                         :key="attestation.attestationId"
-                        :formInput="formData[getAttestationKey(attestation)]"
-                    />
+                        class="question-row statement-row"
+                    >
+                        <div class="question-text">
+                            {{ attestation.text }}<span class="required-indicator">*</span>
+                        </div>
+                        <InputCheckbox
+                            :formInput="formData[getAttestationKey(attestation)]"
+                            class="statement-checkbox"
+                        />
+                    </li>
                 </ul>
             </section>
             <section class="section-card sign-card" aria-labelledby="sign-and-submit-heading">

@@ -9,7 +9,6 @@ import { Component, mixins, toNative } from 'vue-facing-decorator';
 import { reactive, computed } from 'vue';
 import MixinApplicationSection from '@pages/Applications/_mixins/applicationSection.mixin';
 import ApplicationSectionLayout from '@components/ApplicationSectionLayout/ApplicationSectionLayout.vue';
-import ApplicationQuestionRow from '@components/ApplicationQuestionRow/ApplicationQuestionRow.vue';
 import InputText from '@components/Forms/InputText/InputText.vue';
 import InputCheckbox from '@components/Forms/InputCheckbox/InputCheckbox.vue';
 import { ApplicationAttestation, ApplicationSection } from '@models/Application/Application.model';
@@ -22,7 +21,6 @@ export const factualAttestationId = 'information-presented-is-factual';
     name: 'Acknowledgements',
     components: {
         ApplicationSectionLayout,
-        ApplicationQuestionRow,
         InputText,
         InputCheckbox,
     },
@@ -61,9 +59,7 @@ class Acknowledgements extends mixins(MixinApplicationSection) {
         const formData: any = {};
 
         this.statementAttestations.forEach((attestation) => {
-            formData[this.getAttestationKey(attestation)] = this.createAttestationRadioInput(attestation, {
-                mustBeTrue: true,
-            });
+            formData[this.getAttestationKey(attestation)] = this.createAttestationCheckboxInput(attestation);
         });
 
         if (this.factualAttestation) {

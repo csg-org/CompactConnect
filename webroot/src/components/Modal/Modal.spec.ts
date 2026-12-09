@@ -66,6 +66,21 @@ describe('Modal component', async () => {
         wrapper.find('.modal-mask').trigger('click');
         expect(component.closeModal.calledOnce, 'close modal called').to.equal(true);
     });
+    it('should close on Escape but not Enter when close-on-background-click is enabled', async () => {
+        const wrapper = await mountShallow(Modal, {
+            props: {
+                closeOnBackgroundClick: true,
+            }
+        });
+        const component = wrapper.vm;
+
+        component.closeModal = sinon.spy();
+        wrapper.find('.modal-mask').trigger('keyup.enter');
+        expect(component.closeModal.called).to.equal(false);
+
+        wrapper.find('.modal-mask').trigger('keyup.esc');
+        expect(component.closeModal.calledOnce).to.equal(true);
+    });
     it('should mount with close icon enabled', async () => {
         const wrapper = await mountShallow(Modal, {
             props: {

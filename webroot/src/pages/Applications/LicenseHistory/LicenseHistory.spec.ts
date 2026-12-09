@@ -55,7 +55,7 @@ describe('LicenseHistory page', async () => {
         expect(wrapper.exists()).to.equal(true);
         expect(wrapper.findComponent(LicenseHistory).exists()).to.equal(true);
     });
-    it('should mock populate a valid form, scroll to the save button, and clear the form', async () => {
+    it('should mock populate a valid form, then scroll to the save button, then clear the form', async () => {
         const wrapper = await mountPage('1');
         const component = wrapper.vm;
         const scrollStub = sinon.stub(component, 'scrollToElement');
@@ -126,8 +126,11 @@ describe('LicenseHistory page', async () => {
             licenseNumber: '3333',
             status: 'inactive',
         });
-        component.saveLicense();
+        const focusSpy = sinon.spy(HTMLElement.prototype, 'focus');
+
+        await component.saveLicense();
         await nextTick();
+        focusSpy.restore();
 
         expect(component.isLicenseModalOpen).to.equal(false);
         expect(component.licenses.length).to.equal(3);
@@ -138,6 +141,7 @@ describe('LicenseHistory page', async () => {
             status: 'inactive',
         });
         expect(wrapper.findAll('.license-row:not(.is-header)')[2].find('.license-jurisdiction').text()).to.equal('Nebraska');
+        expect(focusSpy.lastCall.thisValue).to.equal(wrapper.find('.add-license-button input').element);
     });
     it('should mock populate the license modal and scroll to its save button', async () => {
         const wrapper = await mountPage('1');
@@ -175,10 +179,14 @@ describe('LicenseHistory page', async () => {
         expect(component.licenseFormData.state.errorMessage).to.equal('Required field');
         expect(component.licenses.length).to.equal(2);
 
-        component.closeLicenseModal();
+        const focusSpy = sinon.spy(HTMLElement.prototype, 'focus');
+
+        await component.closeLicenseModal();
         await nextTick();
+        focusSpy.restore();
 
         expect(wrapper.find('.license-modal').exists()).to.equal(false);
+        expect(focusSpy.lastCall.thisValue).to.equal(wrapper.find('.add-license-button input').element);
     });
     it('should edit and remove licenses from the row menu', async () => {
         const wrapper = await mountPage('2');

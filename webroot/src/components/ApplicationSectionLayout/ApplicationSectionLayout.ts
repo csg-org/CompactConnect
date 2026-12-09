@@ -69,6 +69,10 @@ class ApplicationSectionLayout extends Vue {
         this.$emit('continue');
     }
 
+    goToChecklist(): void {
+        this.$router.push(this.checklistRoute);
+    }
+
     mockPopulate(): void {
         this.$emit('mock-populate');
     }

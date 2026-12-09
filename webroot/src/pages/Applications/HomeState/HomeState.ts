@@ -23,7 +23,7 @@ import {
 import { FormInput } from '@models/FormInput/FormInput.model';
 import Joi from 'joi';
 
-export const homeStatePolicyUrl = 'https://psypact.org/page/Rules';
+export const homeStatePolicyUrl = 'https://psypact.gov/general/custom.asp?page=telepsychology';
 
 interface HomeStateSection {
     type: ApplicationType;

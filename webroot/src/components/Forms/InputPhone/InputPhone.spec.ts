@@ -38,6 +38,24 @@ describe('InputPhone component', async () => {
 
         expect((wrapper.find('#phone').element as HTMLInputElement).value).to.equal('(303) 555-1234');
         expect(wrapper.vm.formData.country.value).to.equal('US');
+        expect(wrapper.vm.formData.country.id).to.equal('phone-country');
+        expect(wrapper.find('#phone-country').exists()).to.equal(true);
+    });
+    it('should scope the country select id to the phone input id', async () => {
+        const wrapper = await mountFull(InputPhone, {
+            props: {
+                formInput: new FormInput({
+                    id: 'alt-phone',
+                    name: 'alt-phone',
+                    label: 'Alt Phone',
+                    value: '',
+                    validation: Joi.string().allow(''),
+                }),
+            },
+        });
+
+        expect(wrapper.vm.formData.country.id).to.equal('alt-phone-country');
+        expect(wrapper.find('#alt-phone-country').exists()).to.equal(true);
     });
     it('should emit the E.164 value when entering the national number', async () => {
         const formInput = createFormInput();

@@ -45,7 +45,7 @@ describe('PersonalInformation page', async () => {
         expect(wrapper.exists()).to.equal(true);
         expect(wrapper.findComponent(PersonalInformation).exists()).to.equal(true);
     });
-    it('should mock populate a valid form, scroll to the save button, and clear the form', async () => {
+    it('should mock populate a valid form, then scroll to the save button, then clear the form', async () => {
         const wrapper = await mountPage('1');
         const component = wrapper.vm;
         const scrollStub = sinon.stub(component, 'scrollToElement');
@@ -204,11 +204,14 @@ describe('PersonalInformation page', async () => {
         const wrapper = await mountPage('2');
         const component = wrapper.vm;
         const dispatchSpy = sinon.spy(store, 'dispatch');
+        const scrollStub = sinon.stub(component, 'scrollToElement');
+        const focusSpy = sinon.spy(HTMLElement.prototype, 'focus');
 
         component.formData.firstName.value = 'Updated';
         await component.handleSubmit();
         await nextTick();
         dispatchSpy.restore();
+        focusSpy.restore();
 
         const updateCall = dispatchSpy.getCalls().find((call) => call.args[0] === 'user/updateApplicationRequestLicensee');
 
@@ -217,10 +220,13 @@ describe('PersonalInformation page', async () => {
         expect(component.isFormSuccessful).to.equal(true);
         expect(component.application.personalInformation.firstName).to.equal('Updated');
         expect(wrapper.find('.continue-button').exists()).to.equal(true);
+        expect(scrollStub.calledWith('section-continue-button')).to.equal(true);
+        expect(focusSpy.lastCall.thisValue).to.equal(wrapper.find('#section-continue-button').element);
         expect(component.nextRoute).to.matchPattern({
             name: 'ApplicationLicenseHistory',
             params: { compact: CompactType.PSYPACT, applicationId: '2' },
         });
+        scrollStub.restore();
     });
     it('should not save when the form is invalid', async () => {
         const wrapper = await mountPage('1', mountShallow);

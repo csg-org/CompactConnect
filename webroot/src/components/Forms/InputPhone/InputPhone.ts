@@ -103,10 +103,12 @@ class InputPhone extends mixins(MixinInput) {
     // Methods
     //
     initFormInputs(): void {
+        const countryId = `${this.formInput.id || 'phone'}-country`;
+
         this.formData = reactive({
             country: new FormInput({
-                id: 'country',
-                name: 'country',
+                id: countryId,
+                name: countryId,
                 label: 'country',
                 shouldHideLabel: true,
                 value: this.countryCodes[0]?.value || '',

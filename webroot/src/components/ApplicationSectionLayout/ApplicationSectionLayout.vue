@@ -46,6 +46,7 @@
         >
             <div class="section-content section-body">
                 <fieldset class="section-fields" :disabled="isFormLoading || !isEditable">
+                    <legend class="visually-hidden">{{ title }}</legend>
                     <div v-if="isMockPopulateEnabled" class="mock-actions">
                         <MockPopulate :isEnabled="isMockPopulateEnabled" @selected="mockPopulate" />
                         <button type="button" class="text-like clear-form" @click="clearForm">
@@ -65,11 +66,21 @@
                     />
                     <InputButton
                         v-if="isSaveSuccessful"
+                        id="section-continue-button"
                         :label="$t('common.continue')"
                         :isTransparent="true"
                         :shouldHideMargin="true"
                         class="continue-button"
                         @click="continueToNext"
+                    />
+                    <InputButton
+                        v-if="isSaveSuccessful && hasChecklistRoute"
+                        id="section-checklist-button"
+                        :label="$t('application.backToChecklist')"
+                        :isTransparent="true"
+                        :shouldHideMargin="true"
+                        class="checklist-button"
+                        @click="goToChecklist"
                     />
                 </div>
             </div>

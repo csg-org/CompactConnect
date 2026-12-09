@@ -117,6 +117,11 @@ describe('ApplicationSectionLayout component', async () => {
 
         expect(wrapper.find('.section-fields').attributes('disabled')).to.equal('');
     });
+    it('should render a visually hidden fieldset legend from the section title', async () => {
+        const wrapper = await mountFull(ApplicationSectionLayout, { props: defaultProps });
+
+        expect(wrapper.find('.section-fields legend').text()).to.equal('Section title');
+    });
     it('should emit submit and continue events', async () => {
         const onSubmit = sinon.spy();
         const onContinue = sinon.spy();
@@ -134,5 +139,7 @@ describe('ApplicationSectionLayout component', async () => {
 
         expect(onSubmit.calledOnce).to.equal(true);
         expect(onContinue.calledOnce).to.equal(true);
+        expect(wrapper.find('#section-continue-button').exists()).to.equal(true);
+        expect(wrapper.find('.checklist-button input').attributes('value')).to.equal('Back to checklist');
     });
 });

@@ -147,6 +147,10 @@
         border: 0;
     }
 
+    .visually-hidden {
+        .visually-hidden();
+    }
+
     .section-footer {
         width: 100%;
         margin-top: auto;
@@ -167,7 +171,8 @@
         }
 
         .save-button,
-        .continue-button {
+        .continue-button,
+        .checklist-button {
             width: 100%;
             margin: 0;
 
@@ -177,7 +182,8 @@
         }
 
         .save-button :deep(.input-submit),
-        .continue-button :deep(.input-button) {
+        .continue-button :deep(.input-button),
+        .checklist-button :deep(.input-button) {
             width: 100%;
 
             @media @tabletWidth {

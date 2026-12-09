@@ -1373,7 +1373,7 @@
         "readFullPolicy": "Leer la política completa",
         "acknowledgementsIntro": "Revise cada declaración y confirme que la entiende y está de acuerdo.",
         "statementHeader": "Declaración",
-        "responseHeader": "Respuesta",
+        "acknowledgeHeader": "Reconocer",
         "signAndSubmitTitle": "Firmar y enviar",
         "signatureNameLabel": "Escriba su nombre completo",
         "applicationSections": [

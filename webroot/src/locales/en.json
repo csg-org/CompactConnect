@@ -1389,7 +1389,7 @@
         "readFullPolicy": "Read full policy",
         "acknowledgementsIntro": "Review each statement and confirm you understand and agree.",
         "statementHeader": "Statement",
-        "responseHeader": "Response",
+        "acknowledgeHeader": "Acknowledge",
         "signAndSubmitTitle": "Sign and submit",
         "signatureNameLabel": "Type your full name",
         "applicationSections": [

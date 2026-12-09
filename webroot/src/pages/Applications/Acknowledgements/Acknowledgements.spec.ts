@@ -48,7 +48,7 @@ describe('Acknowledgements page', async () => {
         expect(wrapper.exists()).to.equal(true);
         expect(wrapper.findComponent(Acknowledgements).exists()).to.equal(true);
     });
-    it('should mock populate a valid form, scroll to the save button, and clear the form', async () => {
+    it('should mock populate a valid form, then scroll to the save button, then clear the form', async () => {
         const wrapper = await mountPage('1', mountShallow);
         const component = wrapper.vm;
         const scrollStub = sinon.stub(component, 'scrollToElement');
@@ -65,22 +65,24 @@ describe('Acknowledgements page', async () => {
         expect(component.formData.signatureName.value).to.equal('');
         expect(component.isFormValid).to.equal(false);
     });
-    it('should display yes / no statements, the static sign and submit text, and the signature', async () => {
+    it('should display statement checkboxes, the static sign and submit text, and the signature', async () => {
         const wrapper = await mountPage('1');
         const component = wrapper.vm;
         const signAndSubmit = component.signAndSubmitAttestation;
 
         expect(component.sectionKey).to.equal(ApplicationSection.ACKNOWLEDGEMENTS);
         expect(wrapper.find('.section-title').text()).to.equal('Acknowledgements and signature');
-        expect(wrapper.findAll('.statements-list .question-row').length).to.equal(7);
-        expect(wrapper.find('.statements-list .question-row input[type="radio"]').exists()).to.equal(true);
-        expect(component.formData[firstStatementKey].value).to.equal(null);
+        expect(wrapper.find('.statements-header').text()).to.include('Acknowledge');
+        expect(wrapper.findAll('.statements-list .statement-row').length).to.equal(7);
+        expect(wrapper.find('.statements-list .statement-row input[type="checkbox"]').exists()).to.equal(true);
+        expect(wrapper.find('.statements-list .statement-row input[type="radio"]').exists()).to.equal(false);
+        expect(component.formData[firstStatementKey].value).to.equal(false);
         expect(component.formData['attestation-sign-and-submit']).to.equal(undefined);
         expect(wrapper.find('.sign-and-submit-text').text()).to.equal(signAndSubmit.text.trim());
         expect(wrapper.find('.factual-checkbox').exists()).to.equal(true);
         expect(component.formData.signatureName.value).to.equal('');
     });
-    it('should only accept yes answers for the statements', async () => {
+    it('should only accept checked acknowledgements for the statements', async () => {
         const wrapper = await mountPage('1', mountShallow);
         const component = wrapper.vm;
         const { formData } = component;
