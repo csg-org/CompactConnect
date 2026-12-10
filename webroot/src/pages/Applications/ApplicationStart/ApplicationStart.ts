@@ -26,6 +26,7 @@ import ClockIcon from '@components/Icons/ClockIcon/ClockIcon.vue';
 import ExternalLinkIcon from '@components/Icons/ExternalLinkIcon/ExternalLinkIcon.vue';
 import { ApplicationType } from '@models/Application/Application.model';
 import { ApplicationConfig } from '@models/ApplicationConfig/ApplicationConfig.model';
+import { Authorization } from '@models/Authorization/Authorization.model';
 import { State } from '@models/State/State.model';
 import { FormInput } from '@models/FormInput/FormInput.model';
 import Joi from 'joi';
@@ -62,8 +63,8 @@ class ApplicationStart extends mixins(MixinForm) {
     //
     // Data
     //
-    ePassportUrl = 'https://example.com';
-    ipcUrl = 'https://example.com';
+    ePassportUrl = 'https://www.psypro.org/';
+    ipcUrl = 'https://www.psypro.org/';
     isPageActive = true;
 
     //
@@ -102,6 +103,28 @@ class ApplicationStart extends mixins(MixinForm) {
         return this.userStore.applicationConfig;
     }
 
+    get licenseeAuthorizations(): Array<Authorization> {
+        return this.userStore.model?.licensee?.authorizations || [];
+    }
+
+    get activeAuthorizationTypes(): Array<ApplicationType> {
+        return this.licenseeAuthorizations
+            .filter((authorization) => authorization.status === 'active' && Boolean(authorization.type))
+            .map((authorization) => authorization.type as ApplicationType);
+    }
+
+    get hasActiveApit(): boolean {
+        return this.activeAuthorizationTypes.includes(ApplicationType.APIT);
+    }
+
+    get hasActiveTap(): boolean {
+        return this.activeAuthorizationTypes.includes(ApplicationType.TAP);
+    }
+
+    get hasAvailableTypes(): boolean {
+        return !this.hasActiveApit || !this.hasActiveTap;
+    }
+
     get applicationTypeConfigs(): Array<ApplicationTypeConfig> {
         return this.$tm('application.applicationTypes') || [];
     }
@@ -109,11 +132,13 @@ class ApplicationStart extends mixins(MixinForm) {
     get preselectedTypes(): Array<ApplicationType> {
         const queryTypes = String(this.$route.query?.types || '').split(',');
 
-        return Object.values(ApplicationType).filter((type) => queryTypes.includes(type));
+        return Object.values(ApplicationType).filter((type) =>
+            queryTypes.includes(type) && !this.activeAuthorizationTypes.includes(type));
     }
 
     get selectedTypes(): Array<ApplicationType> {
-        return Object.values(ApplicationType).filter((type) => Boolean(this.formData[type]?.value));
+        return Object.values(ApplicationType).filter((type) =>
+            Boolean(this.formData[type]?.value) && !this.formData[type]?.isDisabled);
     }
 
     get isApitSelected(): boolean {
@@ -201,12 +226,14 @@ class ApplicationStart extends mixins(MixinForm) {
                 name: 'type-apit',
                 label: computed(() => this.getTypeLabel(ApplicationType.APIT)),
                 value: this.preselectedTypes.includes(ApplicationType.APIT),
+                isDisabled: computed(() => this.hasActiveApit),
             }),
             tap: new FormInput({
                 id: 'type-tap',
                 name: 'type-tap',
                 label: computed(() => this.getTypeLabel(ApplicationType.TAP)),
                 value: this.preselectedTypes.includes(ApplicationType.TAP),
+                isDisabled: computed(() => this.hasActiveTap),
                 shouldHideErrorMessage: true,
                 // Validates the APIT / TAP group as a whole, so the group error renders below the last option
                 validation: Joi.any()
@@ -236,8 +263,8 @@ class ApplicationStart extends mixins(MixinForm) {
     async mockPopulate(): Promise<void> {
         const firstEnabledState = this.stateOptions.find((option) => option.value && !option.isDisabled);
 
-        this.formData.apit.value = true;
-        this.formData.tap.value = true;
+        this.formData.apit.value = !this.hasActiveApit;
+        this.formData.tap.value = !this.hasActiveTap;
         this.formData.licenseState.value = firstEnabledState?.value || '';
         this.validateAll({ asTouched: true });
 

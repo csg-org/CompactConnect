@@ -9,7 +9,7 @@ import chaiMatchPattern from 'chai-match-pattern';
 import { use, expect } from 'chai';
 import sinon from 'sinon';
 import { mountFull, mountShallow } from '@tests/helpers/setup';
-import ApplicationStart from '@pages/ApplicationStart/ApplicationStart.vue';
+import ApplicationStart from '@pages/Applications/ApplicationStart/ApplicationStart.vue';
 import { CompactSerializer, CompactType } from '@models/Compact/Compact.model';
 import { Application, ApplicationType } from '@models/Application/Application.model';
 import store from '@store/index';
@@ -112,7 +112,7 @@ describe('ApplicationStart page', async () => {
         expect(wrapper.find('.requirement-item.ipc').exists()).to.equal(false);
         expect(wrapper.find('.requirement-item.epassport .external-link').attributes('target')).to.equal('_blank');
         expect(wrapper.find('.requirement-item.epassport .external-link').attributes('href'))
-            .to.equal('https://example.com');
+            .to.equal('https://www.psypro.org/');
 
         component.formData.apit.value = false;
         component.formData.tap.value = true;

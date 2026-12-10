@@ -75,7 +75,8 @@ export const defaultLanguage = getBrowserLanguage();
 export const psypactHostnames = [
     `psypactportal.org`,
     `app.psypactportal.org`,
-    `test.app.psypactportal.org`,
+    `app.test.psypactportal.org`,
+    `app.beta.psypactportal.org`,
     `app.test.psypact.iaapi.io`,
     `app.test.psypact.jcc.iaapi.io`,
     // `localhost`, // @DEBUG

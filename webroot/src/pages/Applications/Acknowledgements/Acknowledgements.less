@@ -1,0 +1,95 @@
+//
+//  Acknowledgements.less
+//  CompactConnect
+//
+//  Created by InspiringApps on 11/24/2026.
+//
+
+@import '../_styles/applicationSection.less';
+
+.acknowledgements-container {
+    .application-section-styles();
+
+    .statements-header {
+        display: none;
+
+        @media @tabletWidth {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(12rem, max-content);
+            gap: 2.4rem;
+            max-width: 82rem;
+            padding-bottom: 0.8rem;
+            border-bottom: 1px solid @veryLightGrey;
+            color: @fontColorLight;
+            font-weight: @fontWeightMedium;
+            font-size: @fontSizeSmall;
+
+            span:last-child {
+                text-align: center;
+            }
+        }
+    }
+
+    .statement-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.8rem 2.4rem;
+        align-items: center;
+        padding: 1.2rem 0;
+        border-bottom: 1px solid @veryLightGrey;
+
+        &:last-child {
+            border-bottom: none;
+        }
+
+        @media @tabletWidth {
+            grid-template-columns: minmax(0, 1fr) minmax(12rem, max-content);
+
+            .statement-checkbox {
+                justify-self: center;
+            }
+        }
+
+        .question-text {
+            font-size: @fontSize;
+            white-space: pre-line;
+        }
+
+        // class is on InputCheckbox root (.checkbox-container), not a wrapper
+        .statement-checkbox {
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+
+            // Beat InputCheckbox scoped `padding-left: 24px` and size to the control only
+            &:deep(.checkbox-wrapper) {
+                width: 20px;
+                min-height: 20px;
+                padding-left: 0;
+            }
+
+            // Statement text is shown in the row; keep checkbox label for a11y only
+            &:deep(.input-label) {
+                .visually-hidden();
+            }
+
+            &:deep(.form-field-error) {
+                margin-top: 0.4rem;
+            }
+        }
+    }
+
+    .sign-and-submit-text {
+        margin-bottom: 2rem;
+        padding: 1.6rem;
+        border-radius: @borderRadiusSmall;
+        overflow-y: auto;
+        font-size: @fontSize;
+        white-space: pre-line;
+        background-color: @veryLightGrey;
+
+        @media @tabletWidth {
+            max-width: 82rem;
+        }
+    }
+}

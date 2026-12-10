@@ -91,14 +91,24 @@ describe('mock provider compact overlays', () => {
     it('should not mutate the shared application mocks between calls', () => {
         const firstProvider = getMockProviderForCompact(sourceProvider, CompactType.PSYPACT);
         const secondProvider = getMockProviderForCompact(sourceProvider, CompactType.PSYPACT);
+        const authorizationFixture = [{ id: 'auth-1', type: 'apit', status: 'active' }];
+        const overlayWithAuthorizations = {
+            ...mockProviderCompactOverlays[CompactType.PSYPACT],
+            authorizations: authorizationFixture,
+        };
+        const firstAuthProvider = applyProviderCompactOverlay(sourceProvider, overlayWithAuthorizations);
+        const secondAuthProvider = applyProviderCompactOverlay(sourceProvider, overlayWithAuthorizations);
 
         firstProvider.applications[0].status = 'mutated';
-        firstProvider.authorizations[0].status = 'mutated';
+        firstProvider.authorizations.push({ id: 'mutated', status: 'mutated' });
+        firstAuthProvider.authorizations[0].status = 'mutated';
 
         expect(secondProvider.applications[0].status).to.not.equal('mutated');
-        expect(secondProvider.authorizations[0].status).to.not.equal('mutated');
+        expect(secondProvider.authorizations).to.have.length(applicantAuthorizations.length);
         expect(applicantApplications[0].status).to.not.equal('mutated');
-        expect(applicantAuthorizations[0].status).to.not.equal('mutated');
+        expect(applicantAuthorizations.some((authorization) => authorization.id === 'mutated')).to.equal(false);
+        expect(secondAuthProvider.authorizations[0].status).to.equal('active');
+        expect(authorizationFixture[0].status).to.equal('active');
     });
     it('should return the original provider when an overlay is not provided', () => {
         expect(applyProviderCompactOverlay(sourceProvider)).to.equal(sourceProvider);

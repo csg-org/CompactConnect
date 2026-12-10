@@ -128,7 +128,7 @@
             <InputSubmit
                 :formInput="formData.submit"
                 :label="submitLabel"
-                :isEnabled="!isFormLoading && !isFeeUnavailable"
+                :isEnabled="!isFormLoading && !isFeeUnavailable && hasAvailableTypes"
                 :isTransparent="false"
                 class="start-application-submit"
             />

@@ -12,7 +12,7 @@
                 class="modal-mask"
                 :class="{ 'bg-close': closeOnBackgroundClick }"
                 @click.self="closeOnBackgroundClick ? closeModal() : null"
-                @keyup.enter="closeOnBackgroundClick ? closeModal() : null"
+                @keyup.esc="closeOnBackgroundClick ? closeModal() : null"
             >
                 <div
                     class="modal-container"
