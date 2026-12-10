@@ -74,6 +74,15 @@ class TestUserPool(TestCase):
             },
         )
 
+    def test_device_tracking_is_disabled(self):
+        _make_pool(self.stack)
+
+        template = Template.from_stack(self.stack)
+        pools = template.find_resources(CfnUserPool.CFN_RESOURCE_TYPE_NAME)
+        self.assertEqual(1, len(pools))
+        for pool in pools.values():
+            self.assertNotIn('DeviceConfiguration', pool['Properties'])
+
     # --- password policy ----------------------------------------------------
 
     def test_password_policy_min_length_12(self):
@@ -138,6 +147,23 @@ class TestUserPool(TestCase):
         )
 
     # --- risk configuration -------------------------------------------------
+
+    def test_recommended_profile_notifies_user_only_on_high_risk(self):
+        _make_pool(self.stack, security_profile=SecurityProfile.RECOMMENDED)
+
+        template = Template.from_stack(self.stack)
+        template.has_resource_properties(
+            CfnUserPoolRiskConfigurationAttachment.CFN_RESOURCE_TYPE_NAME,
+            {
+                'AccountTakeoverRiskConfiguration': {
+                    'Actions': {
+                        'HighAction': {'EventAction': 'MFA_REQUIRED', 'Notify': True},
+                        'MediumAction': {'EventAction': 'MFA_REQUIRED', 'Notify': False},
+                        'LowAction': {'EventAction': 'MFA_REQUIRED', 'Notify': False},
+                    }
+                }
+            },
+        )
 
     def test_recommended_profile_risk_config_high_event_action_mfa_required(self):
         _make_pool(self.stack, security_profile=SecurityProfile.RECOMMENDED)

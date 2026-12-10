@@ -14,7 +14,6 @@ from aws_cdk.aws_cognito import (
     CognitoDomainOptions,
     CustomDomainOptions,
     CustomThreatProtectionMode,
-    DeviceTracking,
     FeaturePlan,
     ICustomAttribute,
     ManagedLoginVersion,
@@ -84,9 +83,6 @@ class UserPool(CdkUserPool):
             # required for threat protection modes
             feature_plan=FeaturePlan.PLUS,
             custom_sender_kms_key=encryption_key,
-            device_tracking=DeviceTracking(
-                challenge_required_on_new_device=True, device_only_remembered_on_user_prompt=True
-            ),
             mfa=Mfa.REQUIRED if security_profile == SecurityProfile.RECOMMENDED else Mfa.OPTIONAL,
             mfa_second_factor=MfaSecondFactor(otp=True, sms=False, email=False),
             password_policy=PasswordPolicy(
@@ -363,11 +359,11 @@ class UserPool(CdkUserPool):
                     ),
                     medium_action=CfnUserPoolRiskConfigurationAttachment.AccountTakeoverActionTypeProperty(
                         event_action='MFA_REQUIRED' if security_profile == SecurityProfile.RECOMMENDED else 'NO_ACTION',
-                        notify=True,
+                        notify=False,
                     ),
                     low_action=CfnUserPoolRiskConfigurationAttachment.AccountTakeoverActionTypeProperty(
                         event_action='MFA_REQUIRED' if security_profile == SecurityProfile.RECOMMENDED else 'NO_ACTION',
-                        notify=True,
+                        notify=False,
                     ),
                 ),
                 **(
