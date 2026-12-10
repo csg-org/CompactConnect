@@ -1,0 +1,231 @@
+//
+//  PaymentSummary.less
+//  CompactConnect
+//
+//  Created by InspiringApps on 12/10/2026.
+//
+
+.payment-summary-container {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    width: 100%;
+
+    .payment-summary-form {
+        display: flex;
+        flex-direction: column;
+        flex-grow: 1;
+    }
+
+    .payment-summary-content,
+    .payment-summary-footer-content {
+        width: 100%;
+        max-width: 120rem;
+        margin: 0 auto;
+    }
+
+    .payment-summary-content {
+        padding: 2.4rem 1.6rem 3.2rem;
+
+        @media @tabletWidth {
+            padding: 4rem 3rem 4rem;
+        }
+    }
+
+    .back-link {
+        display: inline-block;
+        margin-bottom: 1.2rem;
+        color: @primaryColor;
+        font-weight: @fontWeightBold;
+        font-size: @fontSizeSmall;
+        letter-spacing: 0.1rem;
+        text-transform: uppercase;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+
+    .payment-summary-title {
+        margin-bottom: 0.8rem;
+        font-weight: @fontWeightMedium;
+        font-size: @h2FontSize;
+    }
+
+    .payment-summary-intro {
+        margin-bottom: 2rem;
+        color: @fontColorLight;
+    }
+
+    .payment-summary-load-error {
+        padding: 2rem;
+        border-radius: @borderRadiusLarge;
+        background-color: @white;
+
+        .load-error-message {
+            margin-bottom: 1.2rem;
+            color: @midRed;
+        }
+
+        .text-link {
+            font-weight: @fontWeightBold;
+        }
+    }
+
+    .payment-summary-mock {
+        margin-bottom: 1.2rem;
+    }
+
+    .summary-card {
+        width: 100%;
+        max-width: 80rem;
+        margin-bottom: 1.2rem;
+        padding: 2rem;
+        border-radius: @borderRadiusLarge;
+        background-color: @white;
+
+        @media @tabletWidth {
+            padding: 2.4rem 2.4rem 2rem;
+        }
+    }
+
+    .card-title {
+        margin-bottom: 1.2rem;
+        font-weight: @fontWeightMedium;
+        font-size: @h3FontSize;
+    }
+
+    .fee-unavailable,
+    .attestation-unavailable,
+    .form-error-message {
+        color: @midRed;
+    }
+
+    .fee-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .fee-row {
+        display: flex;
+        gap: 1.6rem;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+        color: @fontColorLight;
+        font-size: @fontSizeSmaller;
+
+        .fee-amount {
+            flex-shrink: 0;
+            color: @fontColor;
+            text-align: right;
+        }
+
+        &.fee-total {
+            margin: 0;
+            padding-top: 1.6rem;
+            border-top: 1px solid @veryLightGrey;
+            color: @fontColor;
+            font-weight: @fontWeightBold;
+
+            .fee-amount {
+                font-size: @fontSizeLarge;
+            }
+        }
+    }
+
+    .submit-attestation {
+        .attestation-checkbox {
+            margin-bottom: 0.4rem;
+
+            :deep(.checkbox-container) {
+                margin: 0;
+            }
+
+            :deep(.input-label) {
+                font-weight: @fontWeight;
+                font-size: @fontSizeSmaller;
+            }
+        }
+
+        .terms-link {
+            margin-left: 3rem;
+            font-weight: @fontWeightBold;
+            font-size: @fontSizeSmaller;
+
+            &:hover {
+                text-decoration: underline;
+            }
+        }
+    }
+
+    .form-error-message {
+        max-width: 80rem;
+        padding: 0.8rem 0;
+    }
+
+    .visually-hidden {
+        .visually-hidden();
+    }
+
+    .payment-summary-footer {
+        width: 100%;
+        margin-top: auto;
+        padding: 1.6rem 0;
+        border-top: 1px solid @veryLightGrey;
+        background-color: @white;
+
+        .payment-summary-footer-content {
+            padding: 0 1.6rem;
+
+            @media @tabletWidth {
+                padding: 0 3rem;
+            }
+        }
+
+        .submit-button {
+            margin: 0;
+        }
+
+        .submit-button :deep(.input-submit) {
+            width: 100%;
+
+            @media @tabletWidth {
+                width: auto;
+            }
+        }
+
+        .accept-ui :deep(.btn-accept-ui) {
+            width: 100%;
+            min-height: 4rem;
+
+            @media @tabletWidth {
+                width: auto;
+            }
+        }
+
+        .payment-button-container {
+            position: relative;
+
+            @media @tabletWidth {
+                display: inline-block;
+            }
+
+            .payment-overlay-button {
+                position: absolute;
+                top: 0;
+                left: 0;
+                z-index: 1;
+                width: 100%;
+                height: 100%;
+                margin: 0;
+
+                :deep(.input-submit) {
+                    width: 100%;
+                    height: 100%;
+                }
+            }
+        }
+    }
+}

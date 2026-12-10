@@ -20,6 +20,7 @@ describe('ApplicationConfig model', () => {
         expect(applicationConfig).to.be.an.instanceof(ApplicationConfig);
         expect(applicationConfig.compactType).to.equal(null);
         expect(applicationConfig.fees).to.matchPattern({});
+        expect(applicationConfig.paymentSdkConfig).to.matchPattern({});
 
         // Test methods
         expect(applicationConfig.feeForType(ApplicationType.APIT)).to.equal(0);
@@ -34,6 +35,11 @@ describe('ApplicationConfig model', () => {
                 [ApplicationType.APIT]: 100,
                 [ApplicationType.TAP]: 50,
             },
+            paymentSdkConfig: {
+                loginId: 'test-login-id',
+                clientKey: 'test-client-key',
+                isSandboxMode: true,
+            },
         };
         const applicationConfig = new ApplicationConfig(data);
 
@@ -41,6 +47,7 @@ describe('ApplicationConfig model', () => {
         expect(applicationConfig).to.be.an.instanceof(ApplicationConfig);
         expect(applicationConfig.compactType).to.equal(data.compactType);
         expect(applicationConfig.fees).to.matchPattern(data.fees);
+        expect(applicationConfig.paymentSdkConfig).to.matchPattern(data.paymentSdkConfig);
 
         // Test methods
         expect(applicationConfig.feeForType(ApplicationType.APIT)).to.equal(100);
@@ -57,6 +64,11 @@ describe('ApplicationConfig model', () => {
                 { applicationType: 'apit', amount: 100 },
                 { applicationType: 'tap', amount: '50' },
             ],
+            isSandbox: true,
+            paymentProcessorPublicFields: {
+                apiLoginId: 'test-login-id',
+                publicClientKey: 'test-client-key',
+            },
         };
         const applicationConfig = ApplicationConfigSerializer.fromServer(data);
 
@@ -66,6 +78,11 @@ describe('ApplicationConfig model', () => {
         expect(applicationConfig.fees).to.matchPattern({
             [ApplicationType.APIT]: 100,
             [ApplicationType.TAP]: 50,
+        });
+        expect(applicationConfig.paymentSdkConfig).to.matchPattern({
+            loginId: 'test-login-id',
+            clientKey: 'test-client-key',
+            isSandboxMode: true,
         });
 
         // Test methods
@@ -82,8 +99,18 @@ describe('ApplicationConfig model', () => {
         // Test field values
         expect(applicationConfig.compactType).to.equal(null);
         expect(applicationConfig.fees).to.matchPattern({ [ApplicationType.APIT]: 0 });
+        expect(applicationConfig.paymentSdkConfig).to.matchPattern({
+            loginId: '',
+            clientKey: '',
+            isSandboxMode: false,
+        });
         expect(emptyApplicationConfig.compactType).to.equal(null);
         expect(emptyApplicationConfig.fees).to.matchPattern({});
+        expect(emptyApplicationConfig.paymentSdkConfig).to.matchPattern({
+            loginId: '',
+            clientKey: '',
+            isSandboxMode: false,
+        });
     });
     it('should fall back when fees are undefined', () => {
         const applicationConfig = new ApplicationConfig();

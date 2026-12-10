@@ -478,6 +478,10 @@ export class Application implements InterfaceApplicationCreate {
         return types.length > 0 && types.every((type) => paymentCompensated.includes(type));
     }
 
+    public isPaymentRequired(): boolean {
+        return !this.isFeeWaived() && !this.isNeedsAttention();
+    }
+
     public applicantNotes(): Array<string> {
         const sectionReviews: Array<Array<ApplicationReview> | undefined> = [
             this.personalInformation?.reviews,

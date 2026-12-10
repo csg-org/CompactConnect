@@ -112,6 +112,7 @@ describe('ApplicationChecklist page', async () => {
         expect(wrapper.find('.education .status-pill').classes()).to.include('attention');
         expect(wrapper.find('.education .section-button input').attributes('value')).to.equal('Edit');
         expect(wrapper.find('.education .section-button input').attributes('disabled')).to.equal(undefined);
+        expect(wrapper.find('.continue-button input').attributes('value')).to.equal('Continue to submission');
         expect(wrapper.find('.continue-button input').attributes('disabled')).to.not.equal(undefined);
     });
     it('should disable all actions when the application is not editable by the applicant', async () => {
@@ -201,14 +202,17 @@ describe('ApplicationChecklist page', async () => {
             params: { compact: CompactType.PSYPACT, applicationId: '2' },
         });
     });
-    it('should log the continue action', async () => {
+    it('should route to the payment summary page when continuing', async () => {
         const wrapper = await mountChecklist('2', mountShallow);
         const component = wrapper.vm;
-        const logStub = sinon.stub(console, 'log');
+        const pushStub = sinon.stub(component.$router, 'push');
 
         component.continueApplication();
-        logStub.restore();
+        pushStub.restore();
 
-        expect(logStub.firstCall.args).to.matchPattern(['continue application', '2']);
+        expect(pushStub.firstCall.args[0]).to.matchPattern({
+            name: 'ApplicationPaymentSummary',
+            params: { compact: CompactType.PSYPACT, applicationId: '2' },
+        });
     });
 });

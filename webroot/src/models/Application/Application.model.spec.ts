@@ -169,6 +169,7 @@ describe('Application model', () => {
         expect(application.isRejected()).to.equal(false);
         expect(application.isDeactivated()).to.equal(false);
         expect(application.isFeeWaived()).to.equal(false);
+        expect(application.isPaymentRequired()).to.equal(true);
         expect(application.applicantNotes()).to.matchPattern([]);
     });
     it('should create an Application model with specific values', () => {
@@ -369,6 +370,7 @@ describe('Application model', () => {
         expect(application.isRejected()).to.equal(false);
         expect(application.isDeactivated()).to.equal(false);
         expect(application.isFeeWaived()).to.equal(false);
+        expect(application.isPaymentRequired()).to.equal(false);
         expect(application.applicantNotes()).to.matchPattern([review.notesForApplicant]);
     });
     it('should create an Application model with specific values through serializer', () => {
@@ -768,6 +770,18 @@ describe('Application model', () => {
 
         // Test methods
         expect(application.isFeeWaived()).to.equal(true);
+        expect(application.isPaymentRequired()).to.equal(false);
+    });
+    it('should create an Application model without payment required when it needs attention', () => {
+        const application = new Application({
+            status: ApplicationStatus.AWAITING_APPLICANT,
+            types: [ApplicationType.APIT, ApplicationType.TAP],
+            paymentCompensated: [],
+        });
+
+        // Test methods
+        expect(application.isFeeWaived()).to.equal(false);
+        expect(application.isPaymentRequired()).to.equal(false);
     });
     it('should create an Application model without fee waived when there are no types', () => {
         const application = new Application({

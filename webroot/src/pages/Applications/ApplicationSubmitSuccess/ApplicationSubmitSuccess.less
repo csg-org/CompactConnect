@@ -1,0 +1,107 @@
+//
+//  ApplicationSubmitSuccess.less
+//  CompactConnect
+//
+//  Created by InspiringApps on 12/10/2026.
+//
+
+.application-submit-success-container {
+    display: flex;
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 2.4rem 1.6rem;
+
+    @media @tabletWidth {
+        padding: 4rem 3rem;
+    }
+
+    .submit-success-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 100%;
+        max-width: 42rem;
+        padding: 3.2rem 2rem;
+        border-radius: @borderRadiusLarge;
+        background-color: @white;
+
+        @media @tabletWidth {
+            max-width: 56rem;
+            padding: 4rem 3.6rem;
+        }
+    }
+
+    .success-icon-container {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 4rem;
+        height: 4rem;
+        margin-bottom: 1.2rem;
+        border-radius: 50%;
+        background-color: @midGreen;
+
+        .success-icon {
+            fill: @white;
+        }
+    }
+
+    .submit-success-title {
+        margin-bottom: 3.2rem;
+        font-weight: @fontWeightMedium;
+        font-size: @h2FontSize;
+        text-align: center;
+    }
+
+    .next-steps-title {
+        margin-bottom: 1.2rem;
+        font-weight: @fontWeightMedium;
+        font-size: @h3FontSize;
+        text-align: center;
+    }
+
+    .next-steps-list {
+        width: 100%;
+        margin: 0 0 3.2rem;
+        padding: 0;
+        list-style: none;
+    }
+
+    .next-step {
+        display: flex;
+        align-items: center;
+        padding: 1rem 0;
+        border-bottom: 1px solid @veryLightGrey;
+        font-size: @fontSize;
+
+        &:last-child {
+            border-bottom: none;
+        }
+    }
+
+    .next-step-icon {
+        flex-shrink: 0;
+        width: 1.4rem;
+        height: 1.4rem;
+        margin-right: 1.2rem;
+        color: @primaryColor;
+    }
+
+    .dashboard-button {
+        width: 100%;
+
+        @media @tabletWidth {
+            width: auto;
+        }
+
+        :deep(.input-button) {
+            width: 100%;
+
+            @media @tabletWidth {
+                width: auto;
+            }
+        }
+    }
+}
