@@ -6,7 +6,7 @@
 #
 boolean-py==5.0
     # via license-expression
-build==1.5.0
+build==1.6.0
     # via pip-tools
 cachecontrol[filecache]==0.14.4
     # via
@@ -14,23 +14,23 @@ cachecontrol[filecache]==0.14.4
     #   pip-audit
 certifi==2026.10.19
     # via requests
-charset-normalizer==3.4.7
+charset-normalizer==3.5.1
     # via requests
-click==8.4.1
+click==8.5.0
     # via pip-tools
 coverage[toml]==7.17.0
     # via
     #   -r requirements-dev.in
     #   pytest-cov
-cyclonedx-python-lib==11.11.0
+cyclonedx-python-lib==11.12.0
     # via pip-audit
 defusedxml==0.7.1
     # via py-serializable
 faker==40.44.0
     # via -r requirements-dev.in
-filelock==4.2.4
+filelock==4.4.1
     # via cachecontrol
-idna==3.18
+idna==3.19
     # via requests
 iniconfig==2.3.0
     # via pytest
@@ -44,7 +44,7 @@ msgpack==1.2.3
     # via cachecontrol
 packageurl-python==0.17.6
     # via cyclonedx-python-lib
-packaging==26.2
+packaging==26.3
     # via
     #   build
     #   pip-audit
@@ -59,7 +59,7 @@ pip-requirements-parser==32.0.1
     # via pip-audit
 pip-tools==7.6.2
     # via -r requirements-dev.in
-platformdirs==4.10.0
+platformdirs==4.11.7
     # via pip-audit
 pluggy==1.6.0
     # via
@@ -67,7 +67,7 @@ pluggy==1.6.0
     #   pytest-cov
 py-serializable==2.1.0
     # via cyclonedx-python-lib
-pygments==2.20.0
+pygments==2.21.0
     # via
     #   pytest
     #   rich
@@ -99,7 +99,7 @@ tomli-w==1.2.0
     # via pip-audit
 urllib3==2.8.0
     # via requests
-wheel==0.47.0
+wheel==0.48.0
     # via pip-tools
 
 # The following packages are considered to be unsafe in a requirements file:

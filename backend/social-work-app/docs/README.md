@@ -66,6 +66,7 @@ leave the field entirely empty. If some of your licenses are missing a required 
 | middleName | Provider's middle name (optional) | String (max 100 chars) | Robert |
 | phoneNumber | Provider's phone number (optional) | [ITU-T E.164 format](https://www.itu.int/rec/T-REC-E.164-201011-I/en) (must include country code, no spaces or dashes) | +12025550123 |
 | suffix | Provider's name suffix (optional) | String (max 100 chars) | Jr. |
+| previousSSN | The incorrect Social Security Number previously uploaded for this license (optional). **This field is a last resort. Contact technical support to ensure you properly use it.** <br/><br/> It's used for cases where a state has already uploaded incorrect SSN information, and should be avoided whenever possible &mdash; see [Can we upload the same licenses multiple times? What if their information changes?](#can-we-upload-the-same-licenses-multiple-times-what-if-their-information-changes) before using it. Provide it alongside the corrected `ssn` to fix a license record uploaded under the wrong SSN: the system moves that license record, and its adverse actions, investigations, and history, over to the practitioner associated with the corrected SSN. May only be provided together with `ssn`.<br/><br/>Provide previousSSN only on the upload that performs the correction. After that correction has been applied, remove `previousSsn` (leave the CSV cell empty, or drop the JSON key). Leaving it populated will prevent Compact Unique Identifier (CUID) assignment and trigger a no-migration alert for your state. | Format: XXX-XX-XXXX | 123-45-6789 |
 #### Example CSV
 ```csv
 dateOfIssuance,licenseNumber,dateOfBirth,licenseType,licenseScope,familyName,homeAddressCity,middleName,licenseStatus,licenseStatusName,compactEligibility,ssn,homeAddressStreet1,homeAddressStreet2,dateOfExpiration,homeAddressState,homeAddressPostalCode,givenName,dateOfRenewal
@@ -139,7 +140,18 @@ Because accounts are matched on SSN, simply changing the SSN in your state's sys
 
 > **⚠️ Verify SSNs before you upload.** The SSN is the sole identifier CompactConnect uses to match a license to a practitioner's account, and every downstream consequence of an upload (account creation, privilege eligibility, public lookup, etc.) follows from it. Uploading an incorrect SSN is not a low-risk mistake to leave unaddressed, as it silently creates or attaches records to the wrong account, fragmenting the practitioner's licensure history and leaving privileges tied to whichever account was in place at the time they were purchased.
 
-**If your state has uploaded a license with an incorrect SSN, contact CSG support.**
+**If your state has uploaded a license with an incorrect SSN, contact CSG support before using the `previousSSN` field.** Depending on how far the error has propagated (e.g. whether actions have been taken against the license under the incorrect SSN, such as encumbrances or investigations), there may be alternative options for CSG support to help revert or correct the erroneous upload without migrating any records. The `previousSSN` field (see the field table above) should be treated as a **last resort**, used only when no alternative remediation is possible.
+
+#### Correcting an SSN with `previousSSN`
+
+A correction moves **one license record at a time**, identified by the jurisdiction, license type, and license scope of the row you upload with the `previousSSN` field. A practitioner's single-state and multi-state licenses are separate records in CompactConnect, so correcting both means submitting a corrected row/request for each.
+
+> **⚠️ Complete every correction for a practitioner before submitting an ordinary upload (without `previousSSN`) for them.** An ordinary upload submitted partway through a multi-row SSN correction can cause the practitioner to be assigned a **new** Compact Unique Identifier (CUID), permanently retiring the one they had. Nothing is corrupted, but any previously published CUID for that practitioner stops resolving. <br/><br/> SSN corrections themselves never assign a CUID, so a practitioner mid-correction may briefly have none &mdash; and while they have none they will not appear in public search. Once every correction row is in, the existing CUID typically moves with the licenses, so the same identifier is preserved and they reappear in public search. An ordinary upload after that is only needed if they still have no CUID: it assigns a **new** one so they appear in search again. It will not restore a CUID that was already retired.
+
+| Operation | What it can do with a CUID |
+|---|---|
+| Ordinary upload (no `previousSSN`) | Assign a new CUID if the person now has a pair and does not already have one |
+| Correction upload (`previousSSN` present) | Move an existing CUID, leave it on the old record, or (rarely) retire it. It never generates a new one |
 
 
 
