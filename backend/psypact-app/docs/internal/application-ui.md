@@ -104,15 +104,17 @@ The practitioner can save while `stateName` is `Started` or one of the three `Aw
 
 `PATCH` takes one body whose keys are section names. Send only the sections that changed.
 
-Section names: `personalInformation`, `licenseHistory`, `education`, `conductHistory`, `homeState`, `acknowledgements`.
+Section names: `personalInformation`, `licenseHistory`, `education`, `conductHistory`, `homeState`, `acknowledgements`, `payment`.
 
 An omitted section is left unchanged. An included empty object replaces that section. Fields inside a section follow the same rule: omit a field to leave it, send it to replace it. Unknown fields are rejected.
+
+Education, conduct history, home state, acknowledgements, and payment include an `attestations` array. Each object is `{ "attestationId", "text", "version", "value" }`. `version` is an integer. `value` is `null` until the practitioner answers, then `true` or `false`. Send `attestationId` and `value` to save an answer. The stored text and version stay the ones copied when the application was created. Omitting the array leaves the answers unchanged. Sending only that array does not clear the other fields in the section.
 
 Files are written as `{ "filename", "s3Key", "sizeBytes" }`. A later GET returns `{ "filename", "sizeBytes", "downloadUri" }`. `downloadUri` is created at read time.
 
 ### Practitioner response
 
-Top-level fields include `id`, `created`, `submitted`, `completed`, `types`, `isRenewal`, `status`, `reviews`, `attestations`, `paymentCompensated`, and the six sections.
+Top-level fields include `id`, `created`, `submitted`, `completed`, `types`, `isRenewal`, `status`, `reviews`, `paymentCompensated`, and the seven sections. Attestations are on the section that asks them, not on the application itself.
 
 Each section may include:
 

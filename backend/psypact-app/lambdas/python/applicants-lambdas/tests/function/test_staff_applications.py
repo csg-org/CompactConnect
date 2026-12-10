@@ -10,6 +10,7 @@ from cc_common.applicants.application_schedule_client import ApplicationSchedule
 from cc_common.applicants.application_state import FIRST_AND_SECOND_REVIEWER_MUST_DIFFER, StateName
 from cc_common.applicants.application_transition_service import ApplicationTransitionService
 from cc_common.applicants.application_workflow_client import ApplicationWorkflowClient
+from cc_common.applicants.attestation_seed import seed_application_attestations
 from cc_common.runtime import install
 from moto import mock_aws
 
@@ -113,6 +114,7 @@ class TestStaffApplications(TstLambdas):
         )
         self._delete_schedule = ApplicationScheduleClient.delete_schedule
         ApplicationScheduleClient.delete_schedule = lambda *_args, **_kwargs: None
+        seed_application_attestations()
 
     def tearDown(self):  # noqa: N801 invalid-name
         ApplicationScheduleClient.delete_schedule = self._delete_schedule

@@ -32,6 +32,7 @@ treated as unset.
 """
 
 import os
+import random
 import time
 from uuid import uuid4
 
@@ -59,6 +60,14 @@ SECTIONS = (
     'conductHistory',
     'homeState',
     'acknowledgements',
+    'payment',
+)
+ATTESTATION_SECTIONS = (
+    'education',
+    'conductHistory',
+    'homeState',
+    'acknowledgements',
+    'payment',
 )
 SECTION_BODIES = {
     'personalInformation': {'firstName': 'Smoke', 'lastName': 'Applicant'},
@@ -66,7 +75,8 @@ SECTION_BODIES = {
     'education': {'institution': 'Smoke University', 'isCompleted': True},
     'conductHistory': {'notes': 'No conduct history to report'},
     'homeState': {'applicationTypes': [{'applicationType': 'apit', 'state': 'co'}]},
-    'acknowledgements': {'signatureName': 'Smoke Applicant', 'attestations': ['acknowledged']},
+    'acknowledgements': {'signatureName': 'Smoke Applicant'},
+    'payment': {},
 }
 COMPLETE_REVIEW_ACTIONS = frozenset({'ADVANCE', 'APPROVE', 'REJECT'})
 POLL_SECONDS = 90
@@ -140,12 +150,20 @@ class ApplicationWalk:
         self.staff_base = f'{get_api_base_url()}/v1/compacts/{compact}/staff-users/applications'
         self.application_id = None
 
-    def create(self) -> str:
+    def open(self) -> str:
+        """Create the application and wait until it is started. Sections stay empty."""
         body = self._call('POST', '', 'applicant', {'types': ['apit'], 'isRenewal': False})
         self.application_id = body['id']
         _OWNED.note_created(self.application_id)
         self._wait_for_status('started')
-        self._call('PATCH', f'/{self.application_id}', 'applicant', SECTION_BODIES)
+        return self.application_id
+
+    def save(self, body: dict) -> dict:
+        return self._call('PATCH', f'/{self.application_id}', 'applicant', body)
+
+    def create(self) -> str:
+        self.open()
+        self.save(SECTION_BODIES)
         logger.info('Created application %s', self.application_id)
         return self.application_id
 
@@ -329,6 +347,60 @@ def _reach_second_review(walk: ApplicationWalk):
 def _reach_final_review(walk: ApplicationWalk):
     _reach_second_review(walk)
     walk.transition('ADVANCE', 'second', 'final-review')
+
+
+def _assert_saved_attestations(actual: list, expected: list) -> None:
+    if len(actual) != len(expected):
+        raise SmokeTestFailureException(f'Expected {len(expected)} attestations, got {len(actual)}')
+    for index, (row, saved) in enumerate(zip(actual, expected, strict=True)):
+        for field in ('attestationId', 'text', 'version', 'value'):
+            if row.get(field) != saved.get(field):
+                raise SmokeTestFailureException(
+                    f'Attestation {index} {field} is {row.get(field)!r}, expected {saved.get(field)!r}'
+                )
+
+
+def attestation_answers_are_saved(compact: str, staff: dict[str, dict]):
+    """Save a random yes or no for each version-1 attestation and read it back."""
+    walk = ApplicationWalk(compact, staff)
+    walk.open()
+    initial = walk.fetch()
+
+    patch = {}
+    expected = {}
+    for section in ATTESTATION_SECTIONS:
+        rows = (initial.get(section) or {}).get('attestations') or []
+        if not rows:
+            raise SmokeTestFailureException(f'{section} returned no attestations')
+        answers = []
+        saved = []
+        for row in rows:
+            if row.get('version') != 1 or row.get('value') is not None:
+                attestation_id = row.get('attestationId')
+                raise SmokeTestFailureException(
+                    f'{section} attestation {attestation_id} was not an unanswered version 1'
+                )
+            value = random.choice((True, False))
+            answers.append({'attestationId': row['attestationId'], 'value': value})
+            saved.append(
+                {
+                    'attestationId': row['attestationId'],
+                    'text': row.get('text'),
+                    'version': row.get('version'),
+                    'value': value,
+                }
+            )
+        patch[section] = {'attestations': answers}
+        expected[section] = saved
+
+    walk.save(patch)
+    stored = walk.fetch()
+    staff_view = walk.fetch_staff()
+    for section, rows in expected.items():
+        _assert_saved_attestations((stored.get(section) or {}).get('attestations') or [], rows)
+        _assert_saved_attestations((staff_view.get(section) or {}).get('attestations') or [], rows)
+    logger.info('Saved attestation answers for %s', walk.application_id)
+    walk.deactivate()
 
 
 def first_review_loops_then_approve(compact: str, staff: dict[str, dict]):
@@ -801,6 +873,7 @@ def main():
                 expiry_then_reopen(compact, staff)
             else:
                 logger.info('Expiry scenario skipped. Set CC_TEST_APPLICATION_EXPIRY_WAIT_SECONDS to run it alone.')
+                attestation_answers_are_saved(compact, staff)
                 first_review_loops_then_approve(compact, staff)
                 second_review_loops_then_reject(compact, staff)
                 final_review_loops_then_approve_from_committee(compact, staff)

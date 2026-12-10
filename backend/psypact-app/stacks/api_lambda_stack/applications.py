@@ -31,9 +31,13 @@ class ApplicationsLambdas:
             lambda_dir='applicants-lambdas',
             handler='applicant_applications',
             timeout=Duration.seconds(30),
-            environment=_application_environment(stack, application_table, application_workflow_stack),
+            environment={
+                **_application_environment(stack, application_table, application_workflow_stack),
+                'COMPACT_CONFIGURATION_TABLE_NAME': persistent_stack.compact_configuration_table.table_name,
+            },
         )
         application_table.grant_read_write_data(self.applicant_applications_handler)
+        persistent_stack.compact_configuration_table.grant_read_data(self.applicant_applications_handler)
         _grant_application_transactions(self.applicant_applications_handler, application_table)
         persistent_stack.shared_encryption_key.grant_encrypt_decrypt(self.applicant_applications_handler)
         self.applicant_applications_handler.add_to_role_policy(
@@ -80,7 +84,8 @@ class ApplicationsLambdas:
                 {
                     'id': 'AwsSolutions-IAM5',
                     'reason': """
-                    This policy is scoped to the application table, its encryption key, this workflow's
+                    This policy is scoped to the application table, the compact configuration
+                    table it reads for current attestations, its encryption key, this workflow's
                     state machine, and its schedule group. SendTaskSuccess does not support a
                     resource-level permission. The schedule resource name ends in the group wildcard
                     because each application creates its own schedule.

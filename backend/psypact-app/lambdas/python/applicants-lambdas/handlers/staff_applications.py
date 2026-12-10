@@ -101,6 +101,7 @@ def _from_snapshot(snapshot) -> dict:
         snapshot.application,
         section_items,
         response_schema=StaffApplicationResponseSchema,
+        attestations=snapshot.attestations,
     )
 
 

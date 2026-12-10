@@ -81,7 +81,6 @@ FULL_APPLICATION = {
     'created': '2026-01-01T00:00:00+00:00',
     'submitted': '2026-01-02T00:00:00+00:00',
     'completed': None,
-    'attestations': ['attestation-1'],
     'paymentCompensated': ['apit'],
     'reviews': [
         {
@@ -170,13 +169,11 @@ SECTION_PAYLOADS = {
             'state': 'LN',
             'zip': '1',
             'phone': '555',
-            'attestations': ['seen'],
         },
         'hasResidence': True,
         'transcripts': [{'filename': 't.pdf', 'sizeBytes': 10, 's3Key': 'edu/t.pdf', 'downloadUri': 'https://secret'}],
     },
     'conductHistory': {
-        'attestations': ['none'],
         'convictions': [{'charge': 'none', 'location': 'n/a', 'date': '2020-01-01', 'type': 'n/a'}],
         'notes': 'none',
         'documents': [{'filename': 'c.pdf', 'sizeBytes': 4, 's3Key': 'conduct/c.pdf'}],
@@ -190,11 +187,11 @@ SECTION_PAYLOADS = {
                 'isActiveMilitary': True,
                 'militaryDocuments': [{'filename': 'orders.pdf', 'sizeBytes': 8, 's3Key': 'mil/orders.pdf'}],
                 'militarydocuments': [{'filename': 'typo.pdf'}],
-                'attestations': ['military'],
             }
         ]
     },
-    'acknowledgements': {'attestations': ['signed'], 'signatureName': 'Ada Lovelace'},
+    'acknowledgements': {'signatureName': 'Ada Lovelace'},
+    'payment': {},
 }
 
 

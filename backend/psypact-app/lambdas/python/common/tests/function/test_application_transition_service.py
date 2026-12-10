@@ -184,6 +184,9 @@ class TestApplicationTransitionService(TstLambdas):
         self._application_table.meta.client.get_waiter('table_exists').wait(TableName=self._application_table.name)
         self.psypact_config = PsypactConfig()
         self.client = self.psypact_config.application_client
+        from cc_common.applicants.attestation_seed import seed_application_attestations
+
+        seed_application_attestations()
         self.sfn = MagicMock()
         self.workflow = ApplicationWorkflowClient(os.environ['APPLICATION_STATE_MACHINE_ARN'], self.sfn)
         self.service = ApplicationTransitionService(

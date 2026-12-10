@@ -85,7 +85,11 @@ def _public(compact: str, application_id: str) -> dict:
 
 def _from_snapshot(snapshot) -> dict:
     section_items = [item for item in snapshot.sections.values() if item]
-    return assemble_application_response(snapshot.application, section_items)
+    return assemble_application_response(
+        snapshot.application,
+        section_items,
+        attestations=snapshot.attestations,
+    )
 
 
 def _outcome(compact: str, application_id: str, result) -> dict:

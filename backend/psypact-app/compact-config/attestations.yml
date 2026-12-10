@@ -78,3 +78,201 @@ attestations:
       I hereby attest and affirm that my current military status documentation as uploaded to CompactConnect is accurate.
     required: true
     locale: "en"
+  - attestationId: education-institutional-verification
+    displayName: Education Institutional Verification
+    description: Shown on the education section of a practitioner application.
+    text: I certify this information is complete and accurate. When you submit your full application, we'll email your institutional contact to verify it.
+    required: true
+    locale: en
+  - attestationId: rejected-or-denied-licensure-application
+    displayName: Rejected Or Denied Licensure Application
+    description: Shown on the conduct history section of a practitioner application.
+    text: Has any jurisdiction (e.g., state, province, the District of Columbia, or US possession or territory) rejected or denied your application for licensure/certification/registration as a psychologist or any other profession?
+    required: true
+    locale: en
+  - attestationId: disciplined-by-licensing-board
+    displayName: Disciplined By Licensing Board
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever been disciplined (i.e., revocation, suspension, reprimand, censure, or any other publicly reported disciplinary action) by a psychology licensing board?
+    required: true
+    locale: en
+  - attestationId: jurisdiction-limited-practice
+    displayName: Jurisdiction Limited Practice
+    description: Shown on the conduct history section of a practitioner application.
+    text: Has any jurisdiction limited your practice in any way or by any other action?
+    required: true
+    locale: en
+  - attestationId: publicly-reported-non-disciplinary-action
+    displayName: Publicly Reported Non Disciplinary Action
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever been issued a publicly reported non-disciplinary action on any professional license by any licensing board through an order, settlement, and/or agreement?
+    required: true
+    locale: en
+  - attestationId: disciplined-while-holding-professional-license
+    displayName: Disciplined While Holding Professional License
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever been disciplined while holding any other professional license/registration/certificate?
+    required: true
+    locale: en
+  - attestationId: voluntarily-surrendered-or-restricted-professional-license
+    displayName: Voluntarily Surrendered Or Restricted Professional License
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever voluntarily surrendered or restricted your professional license/registration/certificate in any jurisdiction?
+    required: true
+    locale: en
+  - attestationId: disciplinary-action-as-professional
+    displayName: Disciplinary Action As Professional
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever been censured, reprimanded, dismissed, suspended, terminated, or asked to resign, or has any disciplinary action been taken against you during your education, training, or employment as a mental health professional?
+    required: true
+    locale: en
+  - attestationId: refused-renewal-of-any-professional-license
+    displayName: Refused Renewal Of Any Professional License
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever been refused renewal of any professional license/registration/certificate for any reason in any jurisdiction?
+    required: true
+    locale: en
+  - attestationId: registered-sex-offender
+    displayName: Registered Sex Offender
+    description: Shown on the conduct history section of a practitioner application.
+    text: Are you registered as a sex offender?
+    required: true
+    locale: en
+  - attestationId: subject-of-current-proceeding-or-investigation
+    displayName: Subject Of Current Proceeding Or Investigation
+    description: Shown on the conduct history section of a practitioner application.
+    text: Are you the subject of a current proceeding or outstanding/unresolved complaint or investigation in relation to the profession of psychology or any other profession?
+    required: true
+    locale: en
+  - attestationId: aided-or-abetted-another-individual-practicing-psychology
+    displayName: Aided Or Abetted Another Individual Practicing Psychology
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever aided or abetted another individual in practicing psychology without a license or an exemption in any jurisdiction?
+    required: true
+    locale: en
+  - attestationId: practiced-psychology-without-license-or-exemption
+    displayName: Practiced Psychology Without License Or Exemption
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever practiced psychology without a license or an exemption in any jurisdiction?
+    required: true
+    locale: en
+  - attestationId: physically-or-mentally-incapable
+    displayName: Physically Or Mentally Incapable
+    description: Shown on the conduct history section of a practitioner application.
+    text: Are you physically or mentally incapable to render psychological services with reasonable skill, safety, and competency at present?
+    required: true
+    locale: en
+  - attestationId: drugs-or-alcohol-affecting-competency
+    displayName: Drugs Or Alcohol Affecting Competency
+    description: Shown on the conduct history section of a practitioner application.
+    text: Do you use drugs and/or alcohol to an extent that affects your professional competency?
+    required: true
+    locale: en
+  - attestationId: malpractice-action-or-settlement
+    displayName: Malpractice Action Or Settlement
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever been party to a malpractice action or had a malpractice action brought against you or entered into a malpractice settlement?
+    required: true
+    locale: en
+  - attestationId: action-by-ethics-committee
+    displayName: Action By Ethics Committee
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever been the subject of an action by an ethics committee of any professional organization in any jurisdiction?
+    required: true
+    locale: en
+  - attestationId: denied-revoked-suspended-restricted-staff-membership
+    displayName: Denied Revoked Suspended Restricted Staff Membership
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever been denied staff membership or privileges in any hospital or health care facility or had such membership or privileges revoked, suspended, or subjected to restriction or have been requested to withdraw or resign?
+    required: true
+    locale: en
+  - attestationId: status-as-provider-revoked-suspended-restricted-by-payor
+    displayName: Status As Provider Revoked Suspended Restricted By Payor
+    description: Shown on the conduct history section of a practitioner application.
+    text: Has any third party payor (including Medicare and Medicaid), terminated, suspended, restricted, or revoked your status as a provider for reasons related to your professional practice?
+    required: true
+    locale: en
+  - attestationId: professional-liability-insurance-canceled
+    displayName: Professional Liability Insurance Canceled
+    description: Shown on the conduct history section of a practitioner application.
+    text: Have you ever had professional liability insurance canceled?
+    required: true
+    locale: en
+  - attestationId: governmental-agency-substantiated-allegations
+    displayName: Governmental Agency Substantiated Allegations
+    description: Shown on the conduct history section of a practitioner application.
+    text: Has any governmental agency ever substantiated allegations made against you for physical, mental, emotional abuse or neglect, sexual abuse, or exploitation of (1) child, (2) resident of an adult care home, medical care facility, psychiatric hospital or state institution for intellectual disabilities, or (3) an adult?
+    required: true
+    locale: en
+  - attestationId: information-true-and-complete
+    displayName: Information True And Complete
+    description: Shown on the conduct history section of a practitioner application.
+    text: I attest that all information in this section is true and complete to the best of my knowledge.
+    required: true
+    locale: en
+  - attestationId: comply-with-state-requirements
+    displayName: Comply With State Requirements
+    description: Shown on the home state section of a practitioner application.
+    text: I acknowledge I must comply with this state's requirements and will update my home state within 30 days of any change.
+    required: true
+    locale: en
+  - attestationId: home-state-is-psypact-state-with-active-license
+    displayName: Home State Is Psypact State With Active License
+    description: Shown on the acknowledgements section of a practitioner application.
+    text: I acknowledge and agree that my declared Home State is a PSYPACT participating jurisdiction in which I hold a current active license.
+    required: true
+    locale: en
+  - attestationId: telepsychology-only-while-present-in-home-state
+    displayName: Telepsychology Only While Present In Home State
+    description: Shown on the acknowledgements section of a practitioner application.
+    text: I acknowledge and agree that when practicing under the authority of PSYPACT, I will only provide telepsychology services while physically present and located in my declared PSYPACT Home State of license. This does not pertain to providing telepsychology services to clients located within my home state or any other state where I may hold a current active license to practice as a psychologist.
+    required: true
+    locale: en
+  - attestationId: update-home-state-within-30-days
+    displayName: Update Home State Within 30 Days
+    description: Shown on the acknowledgements section of a practitioner application.
+    text: I acknowledge and agree to update my Home State within 30 days if my Home State changes. PSYPACT Policy 2.4
+    required: true
+    locale: en
+  - attestationId: not-make-false-or-misleading-representations
+    displayName: Not Make False Or Misleading Representations
+    description: Shown on the acknowledgements section of a practitioner application.
+    text: I acknowledge and agree to only represent my participation in PSYPACT as defined by PSYPACT Policy 2.6 so as to not make any false or misleading representations about myself or PSYPACT. PSYPACT Policy 2.6
+    required: true
+    locale: en
+  - attestationId: protect-health-and-safety-of-citizens
+    displayName: Protect Health And Safety Of Citizens
+    description: Shown on the acknowledgements section of a practitioner application.
+    text: I acknowledge and agree to be aware of and abide by the Receiving PSYPACT State's laws to protect the health and safety of its citizens as defined in PSYPACT Rule 4.10. PSYPACT Rule 4.10
+    required: true
+    locale: en
+  - attestationId: failure-to-abide-by-acknowledgements-will-result-in-revocation
+    displayName: Failure To Abide By Acknowledgements Will Result In Revocation
+    description: Shown on the acknowledgements section of a practitioner application.
+    text: 'I acknowledge and agree that failure to abide by the above acknowledgements will result in revocation of my PSYPACT authorization. '
+    required: true
+    locale: en
+  - attestationId: agree-to-report-complaint-or-discipline
+    displayName: Agree To Report Complaint Or Discipline
+    description: Shown on the acknowledgements section of a practitioner application.
+    text: I acknowledge and agree to report to the PSYPACT Commission any complaint and/or discipline taken against any psychology license I hold within thirty (30) days.
+    required: true
+    locale: en
+  - attestationId: sign-and-submit
+    displayName: Sign And Submit
+    description: Shown on the acknowledgements section of a practitioner application.
+    text: "I understand failing to abide by the above acknowledgements may be grounds for revocation of any authorization granted to me based on this information. I understand that additional information may be requested.\n\n            I acknowledge and agree that submission of this application does not create any right to a legal review of any application decision, nor does such submission create any cause of action against the PSYPACT Commission or its Committee members, or any claim for damages if I am denied authorization status.\n\n            I acknowledge that I have not been promised or guaranteed that my qualifications will result in the granting of any authorization by the PSYPACT Commission.\n\n            By completing the electronic signature information below, you are signing this form electronically. You agree your electronic signature is the legal equivalent of your manual signature on this form."
+    required: true
+    locale: en
+  - attestationId: information-presented-is-factual
+    displayName: Information Presented Is Factual
+    description: Shown on the acknowledgements section of a practitioner application.
+    text: I hereby attest that all information presented is factual to the best of my knowledge.
+    required: true
+    locale: en
+  - attestationId: submission-does-not-guarantee-approval
+    displayName: Submission Does Not Guarantee Approval
+    description: Shown on the payment section of a practitioner application.
+    text: I acknowledge this submission does not guarantee approval and that my application fee is non-refundable.
+    required: true
+    locale: en
