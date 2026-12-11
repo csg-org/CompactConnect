@@ -20,6 +20,7 @@ OTHER_LICENSE_TYPE_ABBREVIATION = 'aud'
 
 
 @mock_aws
+@patch('common_lambdas.config._Config.current_standard_datetime', datetime.fromisoformat('2024-11-08T23:59:59+00:00'))
 @patch('cc_common.config._Config.current_standard_datetime', datetime.fromisoformat('2024-11-08T23:59:59+00:00'))
 class TestMigrateProviderForSsnCorrection(TstFunction):
     """Function tests for DataClient.migrate_provider_for_ssn_correction."""
