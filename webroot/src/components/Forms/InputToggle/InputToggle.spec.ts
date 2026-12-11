@@ -66,7 +66,7 @@ describe('InputToggle component', async () => {
         expect(rightInput.value).to.equal('list');
         expect(leftInput.value).to.equal('list');
     });
-    it('should wrap arrow keys when an option is selected', async () => {
+    it('should cycle to the first/last option when arrowing past either end', async () => {
         const input = formInput();
         const wrapper = await mountShallow(InputToggle, {
             props: {
