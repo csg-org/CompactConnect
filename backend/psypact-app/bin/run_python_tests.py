@@ -123,8 +123,11 @@ def run_tests(cov: Coverage, args):
                 # Run pytest for this directory
                 test_result = pytest.main(pytest_args)
 
-                # Update exit code if any tests fail
-                if test_result != 0 and exit_code == 0:
+                # Exit code 5 means the tests directory has no test modules. Several
+                # lambdas only re-export shared handlers, so that is not a failure.
+                if test_result == pytest.ExitCode.NO_TESTS_COLLECTED:
+                    sys.stdout.write(f'No tests in {test_dir}\n')
+                elif test_result != 0 and exit_code == 0:
                     return test_result
 
                 # Restore the original environment
