@@ -6,11 +6,10 @@ The name is the stored RenewalProcessTypeState.Status, not a value derived by
 GetTrueStatus.
 """
 
+from cc_common.schema.authorization import AUTHORIZATION_RECORD_TYPE, AuthorizationRecordSchema
 from common_lambdas.data_model.schema.base_record import BaseRecordSchema
 from marshmallow.fields import String
 from marshmallow.validate import OneOf
-
-from cc_common.schema.authorization import AUTHORIZATION_RECORD_TYPE, AuthorizationRecordSchema
 
 RENEWAL_STATUS_NAMES = (
     'Active',
