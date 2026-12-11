@@ -49,10 +49,6 @@ class AssignedReviewerMetadataSchema(ApplicationValueSchema):
     assignmentId = _str()
 
 
-def _strings() -> List:
-    return List(String(required=False, allow_none=True), required=False, allow_none=True)
-
-
 class PendingActionSchema(ApplicationValueSchema):
     requestId = _str()
     action = _enum(WorkflowAction)
@@ -121,7 +117,6 @@ class ApplicationRecordSchema(ApplicationTableRecordSchema):
     created = _str()
     submitted = _str()
     completed = _str()
-    attestations = _strings()
     paymentCompensated = List(_enum(ApplicationType), required=False, allow_none=True)
     reviews = List(Nested(ApplicationReviewSchema), required=False, allow_none=True)
     assignedFirstReviewerMetadata = Nested(AssignedReviewerMetadataSchema, required=False, allow_none=True)

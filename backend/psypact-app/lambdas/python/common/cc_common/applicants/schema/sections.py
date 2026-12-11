@@ -36,6 +36,24 @@ def _strings() -> List:
     return List(String(required=False, allow_none=True), required=False, allow_none=True)
 
 
+def _answer() -> Boolean:
+    """A yes, no, or unanswered attestation. Only real booleans are accepted."""
+    return Boolean(required=False, allow_none=True, truthy={True}, falsy={False})
+
+
+class ApplicationAttestationSchema(ApplicationValueSchema):
+    """One frozen attestation and the practitioner's answer."""
+
+    attestationId = String(required=True, allow_none=False)
+    text = _str()
+    version = Integer(required=False, allow_none=True)
+    value = _answer()
+
+
+def _attestations() -> List:
+    return List(Nested(ApplicationAttestationSchema), required=False, allow_none=True)
+
+
 class StoredDocumentSchema(ApplicationValueSchema):
     """File metadata kept on the section item. The download URL is not stored."""
 
@@ -91,7 +109,6 @@ class AccreditingContactSchema(ApplicationValueSchema):
     state = _str()
     zip = _str()
     phone = _str()
-    attestations = _strings()
 
 
 class EducationSchema(ApplicationValueSchema):
@@ -110,6 +127,7 @@ class EducationSchema(ApplicationValueSchema):
     isProgramEquivalent = _bool()
     accreditingContact = Nested(AccreditingContactSchema, required=False, allow_none=True)
     hasResidence = _bool()
+    attestations = _attestations()
     transcripts = List(Nested(StoredDocumentSchema), required=False, allow_none=True)
 
 
@@ -121,7 +139,7 @@ class ConvictionSchema(ApplicationValueSchema):
 
 
 class ConductHistorySchema(ApplicationValueSchema):
-    attestations = _strings()
+    attestations = _attestations()
     convictions = List(Nested(ConvictionSchema), required=False, allow_none=True)
     notes = _str()
     documents = List(Nested(StoredDocumentSchema), required=False, allow_none=True)
@@ -137,16 +155,22 @@ class HomeStateApplicationTypeSchema(ApplicationValueSchema):
     startDate = _str()
     isActiveMilitary = _bool()
     militaryDocuments = List(Nested(StoredDocumentSchema), required=False, allow_none=True)
-    attestations = _strings()
 
 
 class HomeStateSchema(ApplicationValueSchema):
     applicationTypes = List(Nested(HomeStateApplicationTypeSchema), required=False, allow_none=True)
+    attestations = _attestations()
 
 
 class AcknowledgementsSchema(ApplicationValueSchema):
-    attestations = _strings()
+    attestations = _attestations()
     signatureName = _str()
+
+
+class PaymentSchema(ApplicationValueSchema):
+    """The fee acknowledgement. The paid application types stay on the application item."""
+
+    attestations = _attestations()
 
 
 SECTION_DATA_SCHEMAS = {
@@ -156,6 +180,7 @@ SECTION_DATA_SCHEMAS = {
     SectionName.CONDUCT_HISTORY.value: ConductHistorySchema,
     SectionName.HOME_STATE.value: HomeStateSchema,
     SectionName.ACKNOWLEDGEMENTS.value: AcknowledgementsSchema,
+    SectionName.PAYMENT.value: PaymentSchema,
 }
 
 

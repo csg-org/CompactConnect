@@ -9,6 +9,7 @@ from cc_common.applicants.application_state import (
     StateName,
 )
 from cc_common.applicants.application_state import ApplicationStatus as StoredStatus
+from cc_common.applicants.attestation_seed import seed_application_attestations
 from cc_common.psypact_config import PsypactConfig
 from common_lambdas.exceptions import CCConflictException, CCInvalidRequestException
 from moto import mock_aws
@@ -79,6 +80,7 @@ class ApplicationTableCase(TstFunction):
         self._application_table.meta.client.get_waiter('table_exists').wait(TableName=self._application_table.name)
         self.psypact_config = PsypactConfig()
         self.client = self.psypact_config.application_client
+        seed_application_attestations()
 
     def _create(self, application_id: str = APPLICATION_ID):
         self.client.create_application(
@@ -252,6 +254,62 @@ class TestPatchSection(ApplicationTableCase):
         )
         self.assertEqual({}, cleared.sections[SectionName.PERSONAL_INFORMATION]['data'])
         self.assertEqual('Example', cleared.sections[SectionName.EDUCATION]['data']['institution'])
+
+    def test_patch_updates_attestation_value_and_keeps_the_frozen_text(self):
+        self._create()
+        self._enter(StateName.STARTED)
+        original = next(
+            row
+            for row in self.client.get_snapshot(COMPACT, APPLICATION_ID).attestations
+            if row['attestationId'] == 'comply-with-state-requirements'
+        )
+        saved = self.client.patch_section(
+            COMPACT,
+            APPLICATION_ID,
+            SectionName.HOME_STATE,
+            {
+                'applicationTypes': [{'applicationType': 'apit', 'state': 'co'}],
+                'attestations': [
+                    {
+                        'attestationId': 'comply-with-state-requirements',
+                        'text': 'replaced by the client',
+                        'version': 9,
+                        'value': True,
+                    }
+                ],
+            },
+            actor_provider_id=PROVIDER_ID,
+        )
+        home = saved.sections[SectionName.HOME_STATE]['data']
+        self.assertEqual('co', home['applicationTypes'][0]['state'])
+        self.assertNotIn('attestations', home)
+        stored = next(row for row in saved.attestations if row['attestationId'] == 'comply-with-state-requirements')
+        self.assertEqual(original['text'], stored['text'])
+        self.assertEqual(int(original['version']), int(stored['version']))
+        self.assertIs(True, stored['value'])
+
+        answer_only = self.client.patch_section(
+            COMPACT,
+            APPLICATION_ID,
+            SectionName.HOME_STATE,
+            {'attestations': [{'attestationId': 'comply-with-state-requirements', 'value': False}]},
+            actor_provider_id=PROVIDER_ID,
+        )
+        self.assertEqual('co', answer_only.sections[SectionName.HOME_STATE]['data']['applicationTypes'][0]['state'])
+        updated = next(
+            row for row in answer_only.attestations if row['attestationId'] == 'comply-with-state-requirements'
+        )
+        self.assertIs(False, updated['value'])
+        self.assertEqual(original['text'], updated['text'])
+
+        with self.assertRaises(CCInvalidRequestException):
+            self.client.patch_section(
+                COMPACT,
+                APPLICATION_ID,
+                SectionName.HOME_STATE,
+                {'attestations': [{'attestationId': 'education-institutional-verification', 'value': True}]},
+                actor_provider_id=PROVIDER_ID,
+            )
 
     def _create_over_existing_started(self):
         """Move the existing application back to Started for the next rejection check."""

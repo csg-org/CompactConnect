@@ -12,6 +12,7 @@ from marshmallow import EXCLUDE, RAISE, pre_dump
 from marshmallow.fields import Boolean, Integer, List, Nested, String
 from marshmallow.validate import Length, OneOf
 
+from cc_common.applicants.application_attestations import SECTION_ATTESTATION_IDS, public_attestations
 from cc_common.applicants.application_state import (
     STATE_NAME_DESCRIPTION,
     ApplicantSectionStatus,
@@ -40,6 +41,7 @@ from cc_common.applicants.schema.sections import (
     HomeStateApplicationTypeSchema,
     HomeStateSchema,
     LicenseHistorySchema,
+    PaymentSchema,
     PersonalInformationSchema,
     _str,
     section_data_schema,
@@ -52,10 +54,6 @@ def _enum(enum_cls, **kwargs) -> String:
 
 def _note() -> String:
     return _str(validate=Length(max=NOTE_MAX_LENGTH))
-
-
-def _strings() -> List:
-    return List(String(required=False, allow_none=True), required=False, allow_none=True)
 
 
 class StrictRequestSchema(CCRequestSchema):
@@ -117,6 +115,7 @@ class PatchApplicationRequestSchema(StrictRequestSchema):
     conductHistory = Nested(ConductHistorySchema, required=False, allow_none=False)
     homeState = Nested(HomeStateSchema, required=False, allow_none=False)
     acknowledgements = Nested(AcknowledgementsSchema, required=False, allow_none=False)
+    payment = Nested(PaymentSchema, required=False, allow_none=False)
 
 
 class PatchApplicationReviewsRequestSchema(StrictRequestSchema):
@@ -128,6 +127,7 @@ class PatchApplicationReviewsRequestSchema(StrictRequestSchema):
     conductHistory = Nested(SectionReviewRequestSchema, required=False, allow_none=False)
     homeState = Nested(SectionReviewRequestSchema, required=False, allow_none=False)
     acknowledgements = Nested(SectionReviewRequestSchema, required=False, allow_none=False)
+    payment = Nested(SectionReviewRequestSchema, required=False, allow_none=False)
 
 
 class ResponseDocumentSchema(ApplicationValueSchema):
@@ -184,6 +184,10 @@ class AcknowledgementsResponseSchema(AcknowledgementsSchema, _CalculatedSectionF
     pass
 
 
+class PaymentResponseSchema(PaymentSchema, _CalculatedSectionFields):
+    pass
+
+
 _OMITTED_PROVIDER_REVIEW_FIELDS = (
     'assignmentId',
     'reviewerType',
@@ -233,6 +237,7 @@ ProviderEducationSectionResponseSchema = _provider_section(EducationSectionRespo
 ProviderConductHistorySectionResponseSchema = _provider_section(ConductHistorySectionResponseSchema)
 ProviderHomeStateSectionResponseSchema = _provider_section(HomeStateSectionResponseSchema)
 ProviderAcknowledgementsResponseSchema = _provider_section(AcknowledgementsResponseSchema)
+ProviderPaymentResponseSchema = _provider_section(PaymentResponseSchema)
 
 
 def _completed_reviews(reviews):
@@ -253,7 +258,6 @@ class StaffApplicationResponseSchema(ForgivingSchema):
     isRenewal = Boolean(required=False, allow_none=True)
     status = _enum(ApplicationStatus)
     reviews = List(Nested(ApplicationReviewSchema), required=False, allow_none=True)
-    attestations = _strings()
     paymentCompensated = List(_enum(ApplicationType), required=False, allow_none=True)
     personalInformation = Nested(PersonalInformationResponseSchema, required=False, allow_none=True)
     licenseHistory = Nested(LicenseHistoryResponseSchema, required=False, allow_none=True)
@@ -261,6 +265,7 @@ class StaffApplicationResponseSchema(ForgivingSchema):
     conductHistory = Nested(ConductHistorySectionResponseSchema, required=False, allow_none=True)
     homeState = Nested(HomeStateSectionResponseSchema, required=False, allow_none=True)
     acknowledgements = Nested(AcknowledgementsResponseSchema, required=False, allow_none=True)
+    payment = Nested(PaymentResponseSchema, required=False, allow_none=True)
     stateName = _enum(StateName, metadata={'description': STATE_NAME_DESCRIPTION})
     providerId = _str()
     assignedFirstReviewerMetadata = Nested(AssignedReviewerMetadataSchema, required=False, allow_none=True)
@@ -305,6 +310,7 @@ class ApplicationResponseSchema(StaffApplicationResponseSchema):
     conductHistory = Nested(ProviderConductHistorySectionResponseSchema, required=False, allow_none=True)
     homeState = Nested(ProviderHomeStateSectionResponseSchema, required=False, allow_none=True)
     acknowledgements = Nested(ProviderAcknowledgementsResponseSchema, required=False, allow_none=True)
+    payment = Nested(ProviderPaymentResponseSchema, required=False, allow_none=True)
 
     @pre_dump
     def omit_incomplete_reviews(self, data, **kwargs):
@@ -349,7 +355,13 @@ def _review_for(reviews: list, reviewer_type: str) -> dict | None:
     return None
 
 
-def assemble_application_response(application_item: dict, section_items: list[dict], *, response_schema=None) -> dict:
+def assemble_application_response(
+    application_item: dict,
+    section_items: list[dict],
+    *,
+    response_schema=None,
+    attestations: list | None = None,
+) -> dict:
     """Build the UI application from stored items. This does not call AWS."""
     stored_sections = {}
     for item in section_items or []:
@@ -369,7 +381,6 @@ def assemble_application_response(application_item: dict, section_items: list[di
         'isRenewal',
         'status',
         'reviews',
-        'attestations',
         'paymentCompensated',
     ):
         if application_item.get(field_name) is not None:
@@ -381,6 +392,9 @@ def assemble_application_response(application_item: dict, section_items: list[di
     for section_name in SectionName:
         item = stored_sections.get(section_name.value, {})
         data = dict(item.get('data') or {})
+        data.pop('attestations', None)
+        if section_name.value in SECTION_ATTESTATION_IDS:
+            data['attestations'] = public_attestations(attestations or [], section_name.value)
         reviews = list(item.get('reviews') or [])
         current = _current_reviews(application_item, reviews)
         data['reviews'] = reviews

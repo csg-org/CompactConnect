@@ -34,12 +34,14 @@ from cc_common.applicants.schema.api import (  # noqa: E402
     LicenseHistoryResponseSchema,
     PatchApplicationRequestSchema,
     PatchApplicationReviewsRequestSchema,
+    PaymentResponseSchema,
     PersonalInformationResponseSchema,
     ProviderAcknowledgementsResponseSchema,
     ProviderConductHistorySectionResponseSchema,
     ProviderEducationSectionResponseSchema,
     ProviderHomeStateSectionResponseSchema,
     ProviderLicenseHistoryResponseSchema,
+    ProviderPaymentResponseSchema,
     ProviderPersonalInformationResponseSchema,
     ReopenApplicationRequestSchema,
     SetApplicationStatusRequestSchema,
@@ -68,6 +70,7 @@ _SECTION_MODELS = (
     ('ConductHistory', ConductHistorySectionResponseSchema, ProviderConductHistorySectionResponseSchema),
     ('HomeState', HomeStateSectionResponseSchema, ProviderHomeStateSectionResponseSchema),
     ('Acknowledgements', AcknowledgementsResponseSchema, ProviderAcknowledgementsResponseSchema),
+    ('Payment', PaymentResponseSchema, ProviderPaymentResponseSchema),
 )
 SECTION_MODEL_SCHEMAS = {
     f'{prefix}{name}': marshmallow_json_schema(schema_cls)

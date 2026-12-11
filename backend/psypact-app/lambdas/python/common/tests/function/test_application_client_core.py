@@ -1,10 +1,13 @@
 import os
 
 import boto3
+from boto3.dynamodb.conditions import Key
 from cc_common.applicants.application_client import task_token_hash
 from cc_common.applicants.application_state import SectionName, StateName
+from cc_common.applicants.attestation_seed import seed_application_attestations
 from cc_common.psypact_config import PsypactConfig
-from common_lambdas.exceptions import CCConflictException, CCNotFoundException
+from common_lambdas.data_model.schema.attestation.record import AttestationRecordSchema
+from common_lambdas.exceptions import CCConflictException, CCInternalException, CCNotFoundException
 from moto import mock_aws
 
 from tests.function import TstFunction
@@ -77,6 +80,7 @@ class TestApplicationClientCore(TstFunction):
 
         self.psypact_config = PsypactConfig()
         self.client = self.psypact_config.application_client
+        seed_application_attestations()
 
     def test_query_all_items_is_not_a_transactional_snapshot(self):
         self.assertIn('not a transactional snapshot', self.client.query_all_items.__doc__)
@@ -86,7 +90,7 @@ class TestApplicationClientCore(TstFunction):
         with self.assertRaises(CCNotFoundException):
             self.client.get_snapshot(COMPACT, APPLICATION_ID)
 
-    def test_create_writes_application_and_six_empty_sections(self):
+    def test_create_writes_application_sections_and_frozen_attestations(self):
         self._create()
 
         application = self.client.get_application(COMPACT, APPLICATION_ID)
@@ -108,7 +112,55 @@ class TestApplicationClientCore(TstFunction):
             self.assertEqual([], snapshot.sections[section]['reviews'])
             self.assertEqual(section.value, snapshot.sections[section]['sectionName'])
 
-        self.assertEqual(7, len(self.client.query_all_items(COMPACT, APPLICATION_ID)))
+        self.assertEqual(9, len(self.client.query_all_items(COMPACT, APPLICATION_ID)))
+        education = next(
+            row for row in snapshot.attestations if row['attestationId'] == 'education-institutional-verification'
+        )
+        self.assertEqual('education', education['sectionName'])
+        self.assertEqual('Text for education-institutional-verification', education['text'])
+        self.assertEqual(1, int(education['version']))
+        self.assertIsNone(education['value'])
+        self.assertEqual(33, len(snapshot.attestations))
+
+    def test_create_copies_the_latest_attestation_version(self):
+        self.psypact_config.compact_configuration_table.put_item(
+            Item=AttestationRecordSchema().dump(
+                {
+                    'attestationId': 'education-institutional-verification',
+                    'compact': COMPACT,
+                    'version': '2',
+                    'dateCreated': '2026-02-01T00:00:00+00:00',
+                    'text': 'newer education text',
+                    'required': True,
+                    'displayName': 'education-institutional-verification',
+                    'description': 'education',
+                    'locale': 'en',
+                }
+            )
+        )
+        self._create()
+        snapshot = self.client.get_snapshot(COMPACT, APPLICATION_ID)
+        education = next(
+            row for row in snapshot.attestations if row['attestationId'] == 'education-institutional-verification'
+        )
+        self.assertEqual('newer education text', education['text'])
+        self.assertEqual(2, int(education['version']))
+        self.assertIsNone(education['value'])
+
+    def test_create_fails_before_writing_when_an_attestation_is_missing(self):
+        table = self.psypact_config.compact_configuration_table
+        stored = table.query(
+            KeyConditionExpression=Key('pk').eq(f'COMPACT#{COMPACT}#ATTESTATIONS')
+            & Key('sk').begins_with(
+                f'COMPACT#{COMPACT}#LOCALE#en#ATTESTATION#education-institutional-verification#VERSION#'
+            )
+        )
+        for item in stored['Items']:
+            table.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
+
+        with self.assertRaises(CCInternalException):
+            self._create()
+        self.assertIsNone(self.client.get_application(COMPACT, APPLICATION_ID))
 
     def test_create_twice_fails(self):
         self._create()

@@ -69,6 +69,7 @@ class SectionName(StrEnum):
     CONDUCT_HISTORY = 'conductHistory'
     HOME_STATE = 'homeState'
     ACKNOWLEDGEMENTS = 'acknowledgements'
+    PAYMENT = 'payment'
 
 
 class ActorRole(StrEnum):

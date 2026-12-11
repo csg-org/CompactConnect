@@ -105,6 +105,9 @@ class TestApplicationReopenService(TstLambdas):
         self.psypact_config = PsypactConfig()
         config_module.config = self.psypact_config
         self.client = self.psypact_config.application_client
+        from cc_common.applicants.attestation_seed import seed_application_attestations
+
+        seed_application_attestations()
         self.sfn = MagicMockSfn()
         self.workflow = ApplicationWorkflowClient(os.environ['APPLICATION_STATE_MACHINE_ARN'], self.sfn)
         self.reasons_at_schedule = []
@@ -157,7 +160,7 @@ class TestApplicationReopenService(TstLambdas):
                 self.assertEqual(SECOND, stored['assignedSecondReviewerMetadata']['cognitoSub'])
                 self.assertEqual('assign-1', stored['reviews'][0]['assignmentId'])
                 self.assertEqual('kept', self._section_data()['school'])
-                self.assertEqual(6, self._section_count())
+                self.assertEqual(7, self._section_count())
                 self.sfn.send_task_success.assert_not_called()
                 self.sfn.stop_execution.assert_not_called()
                 started = json.loads(self.sfn.start_execution.call_args.kwargs['input'])

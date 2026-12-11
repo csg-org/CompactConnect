@@ -7,6 +7,7 @@ import boto3
 from botocore.exceptions import ClientError
 from cc_common.applicants.application_schedule_client import ApplicationScheduleClient
 from cc_common.applicants.application_state import StateName
+from cc_common.applicants.attestation_seed import seed_application_attestations
 from cc_common.config import logger
 from cc_common.psypact_config import PsypactConfig
 from common_lambdas.exceptions import CCConflictException
@@ -94,6 +95,7 @@ class TestEnterState(TstLambdas):
         self.psypact_config = PsypactConfig()
         config_module.config = self.psypact_config
         self.client = self.psypact_config.application_client
+        seed_application_attestations()
 
     def test_wait_node_entry_writes_state_and_clears_pending(self):
         self._create()

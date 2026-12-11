@@ -16,6 +16,7 @@ from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 from common_lambdas.exceptions import CCConflictException, CCInvalidRequestException, CCNotFoundException
 
+from cc_common.applicants.application_attestations import apply_attestation_answers, freeze_attestations
 from cc_common.applicants.application_state import (
     APPLICANT_EDITABLE_STATES,
     STATE_DEFINITIONS,
@@ -36,6 +37,8 @@ from cc_common.applicants.assigned_reviewer import (
 from cc_common.applicants.workflow_lifetime import workflow_lifetime
 
 APPLICATION_SK = 'APPLICATION'
+ATTESTATIONS_SK = 'ATTESTATIONS'
+APPLICATION_ATTESTATION_RECORD_TYPE = 'applicationAttestationSnapshot'
 APPLICATION_RECORD_TYPE = 'application'
 APPLICATION_SECTION_RECORD_TYPE = 'applicationSection'
 APPLICATION_TRANSITION_RECORD_TYPE = 'applicationTransition'
@@ -276,10 +279,12 @@ def _recorded_token_matches(item: Mapping, task_token: str | None, *, terminal: 
 
 @dataclass(frozen=True, slots=True)
 class ApplicationSnapshot:
-    """Serializable read of the application item and its six section items."""
+    """Serializable read of the application item, its sections, and frozen attestations."""
 
     application: dict
     sections: dict[SectionName, dict]
+    attestations: list[dict]
+    attestations_updated: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -325,10 +330,11 @@ class ApplicationClient:
         return _deserialize_item(item)
 
     def get_snapshot(self, compact: str, application_id: str) -> ApplicationSnapshot:
-        """Read the APPLICATION item and all six SECTION items in one transaction."""
+        """Read the APPLICATION item, every SECTION item, and the frozen attestations."""
         partition_key = self.pk(compact, application_id)
         keys = [{'pk': partition_key, 'sk': APPLICATION_SK}]
         keys.extend({'pk': partition_key, 'sk': self.section_sk(section)} for section in SectionName)
+        keys.append({'pk': partition_key, 'sk': ATTESTATIONS_SK})
         response = self.config.dynamodb_client.transact_get_items(
             TransactItems=[
                 {
@@ -350,9 +356,20 @@ class ApplicationClient:
             raise CCNotFoundException('Application not found')
 
         sections = {}
-        for section, item in zip(SectionName, items[1:], strict=True):
+        for section, item in zip(SectionName, items[1:-1], strict=True):
             sections[section] = item or {}
-        return ApplicationSnapshot(application=application, sections=sections)
+        attestation_item = items[-1] if len(items) == len(keys) else None
+        rows = []
+        updated = None
+        if attestation_item:
+            rows = list(attestation_item.get('attestations') or [])
+            updated = attestation_item.get('updated')
+        return ApplicationSnapshot(
+            application=application,
+            sections=sections,
+            attestations=rows,
+            attestations_updated=updated,
+        )
 
     def query_all_items(self, compact: str, application_id: str) -> list[dict]:
         """Return every item in the application partition.
@@ -455,11 +472,16 @@ class ApplicationClient:
         is_renewal: bool,
         created: str,
     ) -> dict:
-        """Create the APPLICATION item and six empty SECTION items in one transaction.
+        """Create the APPLICATION item, one empty SECTION item per section, and frozen attestations.
 
-        The application is written with no status. ``EnterState`` for ``Started`` is the
-        first status writer. A second create of the same id fails the existence condition.
+        The latest attestation text is copied before the write. A missing source record
+        fails the create and leaves no application behind. The application is written
+        with no status. ``EnterState`` for ``Started`` is the first status writer. A
+        second create of the same id fails the existence condition.
         """
+        frozen = freeze_attestations(
+            self.config.compact_configuration_client.get_attestations_by_locale(compact=compact, locale='en')
+        )
         updated = self.config.current_standard_datetime.isoformat()
         partition_key = self.pk(compact, application_id)
         application = {
@@ -511,6 +533,25 @@ class ApplicationClient:
                     }
                 }
             )
+        transact_items.append(
+            {
+                'Put': {
+                    'TableName': self.config.application_table_name,
+                    'Item': _serialize_item(
+                        {
+                            'pk': partition_key,
+                            'sk': ATTESTATIONS_SK,
+                            'type': APPLICATION_ATTESTATION_RECORD_TYPE,
+                            'compact': compact,
+                            'applicationId': application_id,
+                            'attestations': frozen,
+                            'updated': updated,
+                            'dateOfUpdate': updated,
+                        }
+                    ),
+                }
+            }
+        )
         try:
             self.config.dynamodb_client.transact_write_items(TransactItems=transact_items)
         except ClientError as error:
@@ -1067,30 +1108,60 @@ class ApplicationClient:
         """Merge every included section while the applicant is allowed to edit.
 
         A section key that is absent is not written. An empty object replaces that
-        section. The section writes are conditioned on the ``updated`` values that
-        were read. The application write requires an applicant-editable state, no
-        pending action, no reopen lock, and the applicant's provider id. All of
-        those writes are one transaction, and it bumps ``version`` once.
+        section. Attestation answers are stored on the frozen snapshot, so a patch
+        that only sends ``attestations`` does not replace the section fields. The
+        section writes are conditioned on the ``updated`` values that were read.
+        The application write requires an applicant-editable state, no pending
+        action, no reopen lock, and the applicant's provider id. All of those
+        writes are one transaction, and it bumps ``version`` once.
         """
         if not sections:
             return self.get_snapshot(compact, application_id)
 
         updated = self._timestamp()
         section_updates = []
+        answer_batches = []
         for raw_name, data in sections.items():
             section_name = raw_name if isinstance(raw_name, SectionName) else SectionName(raw_name)
-            current = self._get_keyed_item(compact, application_id, self.section_sk(section_name))
-            if current is None:
-                raise CCNotFoundException('Application section not found')
-            section_updates.append(
-                self._section_data_update(
-                    compact,
-                    application_id,
-                    section_name,
-                    _merge_section_data(current.get('data'), data),
-                    current.get('updated'),
-                    updated,
+            body = dict(data or {})
+            answers_included = isinstance(data, Mapping) and 'attestations' in data
+            submitted_answers = body.pop('attestations', None)
+            if answers_included and submitted_answers is not None:
+                if not isinstance(submitted_answers, list):
+                    raise CCInvalidRequestException('Attestations must be a list')
+                if submitted_answers:
+                    answer_batches.append((section_name, submitted_answers))
+            if body or not answers_included:
+                current = self._get_keyed_item(compact, application_id, self.section_sk(section_name))
+                if current is None:
+                    raise CCNotFoundException('Application section not found')
+                merged = _merge_section_data(current.get('data'), body)
+                merged.pop('attestations', None)
+                section_updates.append(
+                    self._section_data_update(
+                        compact,
+                        application_id,
+                        section_name,
+                        merged,
+                        current.get('updated'),
+                        updated,
+                    )
                 )
+
+        attestation_update = None
+        if answer_batches:
+            current_snapshot = self.get_snapshot(compact, application_id)
+            if not current_snapshot.attestations:
+                raise CCInvalidRequestException('Application has no frozen attestations')
+            frozen = current_snapshot.attestations
+            for section_name, submitted_answers in answer_batches:
+                frozen = apply_attestation_answers(frozen, section_name.value, submitted_answers)
+            attestation_update = self._attestation_answer_update(
+                compact,
+                application_id,
+                frozen,
+                current_snapshot.attestations_updated,
+                updated,
             )
 
         state_placeholders = []
@@ -1100,10 +1171,13 @@ class ApplicationClient:
             state_placeholders.append(placeholder)
             application_values[placeholder] = state_name.value
 
+        writes = list(section_updates)
+        if attestation_update is not None:
+            writes.append(attestation_update)
         try:
             self.config.dynamodb_client.transact_write_items(
                 TransactItems=[
-                    *section_updates,
+                    *writes,
                     {
                         'Update': {
                             'TableName': self.config.application_table_name,
@@ -1152,6 +1226,30 @@ class ApplicationClient:
             }
         }
 
+    def _attestation_answer_update(
+        self,
+        compact: str,
+        application_id: str,
+        frozen: list[dict],
+        previous_updated: str | None,
+        updated: str,
+    ) -> dict:
+        if previous_updated is None:
+            condition = 'attribute_not_exists(updated)'
+            values = {':attestations': frozen, ':now': updated}
+        else:
+            condition = 'updated = :previousUpdated'
+            values = {':attestations': frozen, ':now': updated, ':previousUpdated': previous_updated}
+        return {
+            'Update': {
+                'TableName': self.config.application_table_name,
+                'Key': _serialize_item({'pk': self.pk(compact, application_id), 'sk': ATTESTATIONS_SK}),
+                'UpdateExpression': 'SET attestations = :attestations, updated = :now, dateOfUpdate = :now',
+                'ConditionExpression': condition,
+                'ExpressionAttributeValues': _attribute_values(values),
+            }
+        }
+
     def assign_reviewers(
         self,
         compact: str,
@@ -1170,9 +1268,7 @@ class ApplicationClient:
         if application is None:
             raise CCNotFoundException('Application not found')
 
-        resulting = {
-            role: _resulting_reviewer_sub(request, application, role) for role in _REQUEST_SUB_FIELDS
-        }
+        resulting = {role: _resulting_reviewer_sub(request, application, role) for role in _REQUEST_SUB_FIELDS}
         validate_reviewer_assignment(
             resulting[ActorRole.FIRST_REVIEWER],
             resulting[ActorRole.SECOND_REVIEWER],
@@ -1735,6 +1831,4 @@ def _resulting_reviewer_sub(request: Mapping, application: Mapping, role: ActorR
 
 
 def _all_reviewers_set(application: Mapping) -> bool:
-    return all(
-        assigned_reviewer_metadata(application, role.value).get('cognitoSub') for role in _REQUEST_SUB_FIELDS
-    )
+    return all(assigned_reviewer_metadata(application, role.value).get('cognitoSub') for role in _REQUEST_SUB_FIELDS)

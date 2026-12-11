@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from boto3.dynamodb.conditions import Key
 from cc_common.applicants.application_state import StateName
+from cc_common.applicants.attestation_seed import seed_application_attestations
 from cc_common.config import logger, metrics
 from cc_common.psypact_config import PsypactConfig
 from handlers.enter_state import enter_state
@@ -40,6 +41,7 @@ class TestExecutionStatusReconciler(TstLambdas):
         self.psypact_config = PsypactConfig()
         config_module.config = self.psypact_config
         self.client = self.psypact_config.application_client
+        seed_application_attestations()
         metrics.metric_set.clear()
 
     def test_each_failing_status_records_internal_error(self):
