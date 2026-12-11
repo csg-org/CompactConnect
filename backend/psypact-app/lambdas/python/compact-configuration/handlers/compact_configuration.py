@@ -15,6 +15,9 @@ from cc_common.data_model.schema.jurisdiction.api import (
 )
 from cc_common.utils import api_handler, authorize_compact_level_only_action, authorize_state_level_only_action
 from common_lambdas.data_model.schema.common import CCPermissionsAction
+from common_lambdas.data_model.schema.jurisdiction.api import (
+    CompactJurisdictionConfigurationResponseSchema as SharedJurisdictionConfigurationResponseSchema,
+)
 from common_lambdas.exceptions import CCInvalidRequestException, CCNotFoundException
 from common_lambdas.license_util import LicenseUtility
 from marshmallow import ValidationError
@@ -224,19 +227,23 @@ def _put_compact_configuration(event: dict, context: LambdaContext):  # noqa: AR
             raise CCInvalidRequestException(f'Invalid compact abbreviation: {compact}')
         validated_data['compactName'] = compact_name
 
-        # Check if licenseeRegistrationEnabled is being changed from true to false
+        # Check if licenseeRegistrationEnabled is being changed from true to false.
+        # The shared configuration record does not carry Authorize.Net fields, so those
+        # are read from the stored item and written back with the update.
+        configuration_key = {'pk': f'{compact}#CONFIGURATION', 'sk': f'{compact}#CONFIGURATION'}
+        existing_item = None
         try:
             existing_config = config.compact_configuration_client.get_compact_configuration(compact=compact)
-            if existing_config.licenseeRegistrationEnabled and not validated_data.get('licenseeRegistrationEnabled'):
+            existing_item = config.compact_configuration_table.get_item(Key=configuration_key).get('Item')
+            if existing_config.isLicenseDataLiveCompactWide and not validated_data.get('licenseeRegistrationEnabled'):
                 logger.info(
                     'attempt to disable licensee registration after it was enabled.',
                     compact=compact,
                     submitting_user_id=submitting_user_id,
                 )
                 raise CCInvalidRequestException('Once licensee registration has been enabled, it cannot be disabled.')
-            if (
-                validated_data.get('licenseeRegistrationEnabled') is True
-                and not existing_config.paymentProcessorPublicFields
+            if validated_data.get('licenseeRegistrationEnabled') is True and not (
+                existing_item and existing_item.get('paymentProcessorPublicFields')
             ):
                 logger.info(
                     'licensee registration set to live without payment processor credentials.',
@@ -273,8 +280,14 @@ def _put_compact_configuration(event: dict, context: LambdaContext):  # noqa: AR
             del validated_data['transactionFeeConfiguration']
 
         compact_configuration = CompactConfigurationData.create_new(validated_data)
-        # Save the compact configuration
-        config.compact_configuration_client.save_compact_configuration(compact_configuration)
+        new_item = compact_configuration.serialize_to_database_record()
+        if existing_item:
+            merged_item = {**existing_item, **new_item}
+            if 'transactionFeeConfiguration' not in new_item and 'transactionFeeConfiguration' in merged_item:
+                del merged_item['transactionFeeConfiguration']
+            config.compact_configuration_table.put_item(Item=merged_item)
+        else:
+            config.compact_configuration_client.save_compact_configuration(compact_configuration)
 
         return {'message': 'ok'}
     except ValidationError as e:
@@ -370,7 +383,7 @@ def _get_staff_users_jurisdiction_configuration(event: dict, context: LambdaCont
         jurisdiction_config = config.compact_configuration_client.get_jurisdiction_configuration(
             compact=compact, jurisdiction=jurisdiction
         )
-        return CompactJurisdictionConfigurationResponseSchema().load(jurisdiction_config.to_dict())
+        return SharedJurisdictionConfigurationResponseSchema().load(jurisdiction_config.to_dict())
     except CCNotFoundException:
         logger.info(
             'Jurisdiction configuration not found. Returning empty jurisdiction configuration.',
@@ -451,7 +464,7 @@ def _put_jurisdiction_configuration(event: dict, context: LambdaContext):  # noq
                 existing_config = config.compact_configuration_client.get_jurisdiction_configuration(
                     compact=compact, jurisdiction=jurisdiction
                 )
-                if existing_config.licenseeRegistrationEnabled is True:
+                if existing_config.isLicenseDataLive is True:
                     logger.info(
                         'attempt to disable licensee registration after it was enabled.',
                         compact=compact,

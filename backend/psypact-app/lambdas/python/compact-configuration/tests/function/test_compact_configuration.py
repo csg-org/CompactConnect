@@ -24,7 +24,7 @@ def generate_test_event(method: str, resource: str, scopes: str = None) -> dict:
         event['httpMethod'] = method
         event['resource'] = resource
         event['pathParameters'] = {
-            'compact': 'aslp',
+            'compact': 'psypact',
         }
 
         if scopes:
@@ -33,7 +33,7 @@ def generate_test_event(method: str, resource: str, scopes: str = None) -> dict:
     return event
 
 
-def load_compact_active_member_jurisdictions(postal_abbreviations: list[str], compact: str = 'aslp'):
+def load_compact_active_member_jurisdictions(postal_abbreviations: list[str], compact: str = 'psypact'):
     """Load active member jurisdictions using the TestDataGenerator."""
     from common_test.test_data_generator import TestDataGenerator
 
@@ -110,8 +110,8 @@ class TestGetStaffUsersCompactJurisdictions(TstFunction):
 
         self.assertEqual(
             [
-                {'compact': 'aslp', 'jurisdictionName': 'Kentucky', 'postalAbbreviation': 'ky'},
-                {'compact': 'aslp', 'jurisdictionName': 'Ohio', 'postalAbbreviation': 'oh'},
+                {'compact': 'psypact', 'jurisdictionName': 'Kentucky', 'postalAbbreviation': 'ky'},
+                {'compact': 'psypact', 'jurisdictionName': 'Ohio', 'postalAbbreviation': 'oh'},
             ],
             sorted_response,
         )
@@ -186,8 +186,8 @@ class TestGetPublicCompactJurisdictions(TstFunction):
 
         self.assertEqual(
             [
-                {'compact': 'aslp', 'jurisdictionName': 'Kentucky', 'postalAbbreviation': 'ky'},
-                {'compact': 'aslp', 'jurisdictionName': 'Ohio', 'postalAbbreviation': 'oh'},
+                {'compact': 'psypact', 'jurisdictionName': 'Kentucky', 'postalAbbreviation': 'ky'},
+                {'compact': 'psypact', 'jurisdictionName': 'Ohio', 'postalAbbreviation': 'oh'},
             ],
             sorted_response,
         )
@@ -196,36 +196,13 @@ class TestGetPublicCompactJurisdictions(TstFunction):
         """Test getting list of live jurisdictions across all compacts when no query param provided"""
         from handlers.compact_configuration import compact_configuration_api_handler
 
-        # Create compact configurations with some jurisdictions marked as live
-        # ASLP compact with some live jurisdictions
         self.test_data_generator.put_default_compact_configuration_in_configuration_table(
             value_overrides={
-                'compactAbbr': 'aslp',
+                'compactAbbr': 'psypact',
                 'configuredStates': [
                     {'postalAbbreviation': 'ky', 'isLive': True},
                     {'postalAbbreviation': 'oh', 'isLive': True},
                     {'postalAbbreviation': 'ne', 'isLive': False},
-                ],
-            },
-        )
-
-        # OCTP compact with different live jurisdictions
-        self.test_data_generator.put_default_compact_configuration_in_configuration_table(
-            value_overrides={
-                'compactAbbr': 'octp',
-                'configuredStates': [
-                    {'postalAbbreviation': 'ne', 'isLive': True},
-                    {'postalAbbreviation': 'oh', 'isLive': False},
-                ],
-            },
-        )
-
-        # COUN compact with no live jurisdictions
-        self.test_data_generator.put_default_compact_configuration_in_configuration_table(
-            value_overrides={
-                'compactAbbr': 'coun',
-                'configuredStates': [
-                    {'postalAbbreviation': 'ky', 'isLive': False},
                 ],
             },
         )
@@ -238,15 +215,8 @@ class TestGetPublicCompactJurisdictions(TstFunction):
         self.assertEqual(200, response['statusCode'], msg=json.loads(response['body']))
         response_body = json.loads(response['body'])
 
-        # Should return all compacts with their live jurisdictions
-        self.assertIn('aslp', response_body)
-        self.assertIn('octp', response_body)
-        self.assertIn('coun', response_body)
-
-        # Verify the live jurisdictions for each compact
-        self.assertCountEqual(['oh', 'ky'], response_body['aslp'])
-        self.assertCountEqual(['ne'], response_body['octp'])
-        self.assertCountEqual([], response_body['coun'])
+        self.assertEqual(['psypact'], list(response_body))
+        self.assertCountEqual(['oh', 'ky'], response_body['psypact'])
 
     def test_get_public_live_compact_jurisdictions_returns_list_of_live_jurisdictions_in_compact(self):
         """Test getting list of live jurisdictions for compact designated through query param"""
@@ -255,7 +225,7 @@ class TestGetPublicCompactJurisdictions(TstFunction):
         # Create compact configurations
         self.test_data_generator.put_default_compact_configuration_in_configuration_table(
             value_overrides={
-                'compactAbbr': 'aslp',
+                'compactAbbr': 'psypact',
                 'configuredStates': [
                     {'postalAbbreviation': 'ky', 'isLive': True},
                     {'postalAbbreviation': 'oh', 'isLive': True},
@@ -264,30 +234,16 @@ class TestGetPublicCompactJurisdictions(TstFunction):
             },
         )
 
-        self.test_data_generator.put_default_compact_configuration_in_configuration_table(
-            value_overrides={
-                'compactAbbr': 'octp',
-                'configuredStates': [
-                    {'postalAbbreviation': 'ne', 'isLive': True},
-                ],
-            },
-        )
-
         # Create event with compact query param
         event = generate_test_event('GET', LIVE_JURISDICTIONS_ENDPOINT_RESOURCE)
-        event['queryStringParameters'] = {'compact': 'aslp'}
+        event['queryStringParameters'] = {'compact': 'psypact'}
 
         response = compact_configuration_api_handler(event, self.mock_context)
         self.assertEqual(200, response['statusCode'], msg=json.loads(response['body']))
         response_body = json.loads(response['body'])
 
-        # Should only return the specified compact
-        self.assertIn('aslp', response_body)
-        self.assertNotIn('octp', response_body)
-        self.assertNotIn('coun', response_body)
-
-        # Verify the live jurisdictions
-        self.assertCountEqual(['ky', 'oh'], response_body['aslp'])
+        self.assertEqual(['psypact'], list(response_body))
+        self.assertCountEqual(['ky', 'oh'], response_body['psypact'])
 
     def test_get_public_live_compact_jurisdictions_returns_400_if_bad_compact_param(self):
         """Test getting list of live jurisdictions returns 400 when invalid query param provided"""
@@ -296,18 +252,9 @@ class TestGetPublicCompactJurisdictions(TstFunction):
         # Create compact configurations
         self.test_data_generator.put_default_compact_configuration_in_configuration_table(
             value_overrides={
-                'compactAbbr': 'aslp',
+                'compactAbbr': 'psypact',
                 'configuredStates': [
                     {'postalAbbreviation': 'ky', 'isLive': True},
-                ],
-            },
-        )
-
-        self.test_data_generator.put_default_compact_configuration_in_configuration_table(
-            value_overrides={
-                'compactAbbr': 'octp',
-                'configuredStates': [
-                    {'postalAbbreviation': 'oh', 'isLive': True},
                 ],
             },
         )
@@ -411,7 +358,7 @@ class TestStaffUsersCompactConfiguration(TstFunction):
         """Test getting a compact configuration returns an invalid exception if the HTTP method is invalid."""
         from handlers.compact_configuration import compact_configuration_api_handler
 
-        event = generate_test_event('PATCH', COMPACT_CONFIGURATION_ENDPOINT_RESOURCE, scopes='aslp/admin')
+        event = generate_test_event('PATCH', COMPACT_CONFIGURATION_ENDPOINT_RESOURCE, scopes='psypact/admin')
 
         response = compact_configuration_api_handler(event, self.mock_context)
         self.assertEqual(400, response['statusCode'], msg=json.loads(response['body']))
@@ -426,7 +373,7 @@ class TestStaffUsersCompactConfiguration(TstFunction):
         """Test getting an error if invalid compact is provided."""
         from handlers.compact_configuration import compact_configuration_api_handler
 
-        event = generate_test_event('GET', COMPACT_CONFIGURATION_ENDPOINT_RESOURCE, scopes='aslp/admin')
+        event = generate_test_event('GET', COMPACT_CONFIGURATION_ENDPOINT_RESOURCE, scopes='psypact/admin')
         event['pathParameters']['compact'] = 'invalid_compact'
 
         response = compact_configuration_api_handler(event, self.mock_context)
@@ -442,7 +389,7 @@ class TestStaffUsersCompactConfiguration(TstFunction):
         """Test getting a compact configuration returns a compact configuration."""
         from handlers.compact_configuration import compact_configuration_api_handler
 
-        event = generate_test_event('GET', COMPACT_CONFIGURATION_ENDPOINT_RESOURCE, scopes='aslp/admin')
+        event = generate_test_event('GET', COMPACT_CONFIGURATION_ENDPOINT_RESOURCE, scopes='psypact/admin')
 
         response = compact_configuration_api_handler(event, self.mock_context)
         self.assertEqual(200, response['statusCode'], msg=json.loads(response['body']))
@@ -450,8 +397,8 @@ class TestStaffUsersCompactConfiguration(TstFunction):
 
         self.assertEqual(
             {
-                'compactAbbr': 'aslp',
-                'compactName': 'Audiology and Speech Language Pathology',
+                'compactAbbr': 'psypact',
+                'compactName': 'Psychology Interjurisdictional Compact',
                 'compactCommissionFee': {'feeType': 'FLAT_RATE', 'feeAmount': None},
                 'compactOperationsTeamEmails': [],
                 'compactAdverseActionsNotificationEmails': [],
@@ -469,7 +416,7 @@ class TestStaffUsersCompactConfiguration(TstFunction):
         event = generate_test_event('PUT', COMPACT_CONFIGURATION_ENDPOINT_RESOURCE)
         event['pathParameters']['compact'] = 'foo'
         # add compact admin scope to the event
-        event['requestContext']['authorizer']['claims']['scopes'] = 'aslp/admin'
+        event['requestContext']['authorizer']['claims']['scopes'] = 'psypact/admin'
 
         response = compact_configuration_api_handler(event, self.mock_context)
         self.assertEqual(403, response['statusCode'])
@@ -480,9 +427,9 @@ class TestStaffUsersCompactConfiguration(TstFunction):
         from handlers.compact_configuration import compact_configuration_api_handler
 
         event = generate_test_event('PUT', COMPACT_CONFIGURATION_ENDPOINT_RESOURCE)
-        event['pathParameters']['compact'] = 'aslp'
+        event['pathParameters']['compact'] = 'psypact'
         # add state admin scope to the event, but not compact admin
-        event['requestContext']['authorizer']['scopes'] = 'oh/aslp.admin'
+        event['requestContext']['authorizer']['scopes'] = 'oh/psypact.admin'
 
         response = compact_configuration_api_handler(event, self.mock_context)
         self.assertEqual(403, response['statusCode'])
@@ -819,7 +766,7 @@ class TestStaffUsersJurisdictionConfiguration(TstFunction):
         """Test getting a jurisdiction configuration returns an invalid exception if the HTTP method is invalid."""
         from handlers.compact_configuration import compact_configuration_api_handler
 
-        event = generate_test_event('PATCH', JURISDICTION_CONFIGURATION_ENDPOINT_RESOURCE, scopes='ky/aslp.admin')
+        event = generate_test_event('PATCH', JURISDICTION_CONFIGURATION_ENDPOINT_RESOURCE, scopes='ky/psypact.admin')
         event['pathParameters']['jurisdiction'] = 'ky'
 
         response = compact_configuration_api_handler(event, self.mock_context)
@@ -835,7 +782,7 @@ class TestStaffUsersJurisdictionConfiguration(TstFunction):
         """Test getting an error if invalid compact is provided."""
         from handlers.compact_configuration import compact_configuration_api_handler
 
-        event = generate_test_event('GET', JURISDICTION_CONFIGURATION_ENDPOINT_RESOURCE, scopes='ky/aslp.admin')
+        event = generate_test_event('GET', JURISDICTION_CONFIGURATION_ENDPOINT_RESOURCE, scopes='ky/psypact.admin')
         event['pathParameters']['compact'] = 'invalid_compact'
         event['pathParameters']['jurisdiction'] = 'ky'
 
@@ -852,7 +799,7 @@ class TestStaffUsersJurisdictionConfiguration(TstFunction):
         """Test getting an error if invalid jurisdiction is provided."""
         from handlers.compact_configuration import compact_configuration_api_handler
 
-        event = generate_test_event('GET', JURISDICTION_CONFIGURATION_ENDPOINT_RESOURCE, scopes='ky/aslp.admin')
+        event = generate_test_event('GET', JURISDICTION_CONFIGURATION_ENDPOINT_RESOURCE, scopes='ky/psypact.admin')
         event['pathParameters']['jurisdiction'] = 'invalid_jurisdiction'
 
         response = compact_configuration_api_handler(event, self.mock_context)
@@ -869,7 +816,7 @@ class TestStaffUsersJurisdictionConfiguration(TstFunction):
         from common_lambdas.license_util import LicenseUtility
         from handlers.compact_configuration import compact_configuration_api_handler
 
-        event = generate_test_event('GET', JURISDICTION_CONFIGURATION_ENDPOINT_RESOURCE, scopes='ky/aslp.admin')
+        event = generate_test_event('GET', JURISDICTION_CONFIGURATION_ENDPOINT_RESOURCE, scopes='ky/psypact.admin')
         event['pathParameters']['jurisdiction'] = 'ky'
 
         response = compact_configuration_api_handler(event, self.mock_context)
@@ -877,7 +824,7 @@ class TestStaffUsersJurisdictionConfiguration(TstFunction):
         response_body = json.loads(response['body'])
 
         # Get the expected license types for this compact
-        valid_license_types = LicenseUtility.get_valid_license_type_abbreviations('aslp')
+        valid_license_types = LicenseUtility.get_valid_license_type_abbreviations('psypact')
         expected_privilege_fees = [
             {'licenseTypeAbbreviation': lt, 'amount': None, 'militaryRate': None} for lt in sorted(valid_license_types)
         ]
@@ -890,7 +837,7 @@ class TestStaffUsersJurisdictionConfiguration(TstFunction):
         # Verify the jurisdiction name is set correctly from the mapping and privilege fees are created correctly
         self.assertEqual(
             {
-                'compact': 'aslp',
+                'compact': 'psypact',
                 'jurisdictionAdverseActionsNotificationEmails': [],
                 'jurisdictionName': 'Kentucky',
                 'jurisdictionOperationsTeamEmails': [],
@@ -928,12 +875,9 @@ class TestStaffUsersJurisdictionConfiguration(TstFunction):
             {
                 'compact': test_jurisdiction_config.compact,
                 'jurisdictionName': test_jurisdiction_config.jurisdictionName,
-                'jurisprudenceRequirements': test_jurisdiction_config.jurisprudenceRequirements,
                 'postalAbbreviation': test_jurisdiction_config.postalAbbreviation,
-                'privilegeFees': test_jurisdiction_config.privilegeFees,
                 'jurisdictionOperationsTeamEmails': test_jurisdiction_config.jurisdictionOperationsTeamEmails,
                 'jurisdictionAdverseActionsNotificationEmails': test_jurisdiction_config.jurisdictionAdverseActionsNotificationEmails,
-                'jurisdictionSummaryReportNotificationEmails': test_jurisdiction_config.jurisdictionSummaryReportNotificationEmails,
                 'licenseeRegistrationEnabled': test_jurisdiction_config.licenseeRegistrationEnabled,
             },
             response_body,
@@ -956,9 +900,9 @@ class TestStaffUsersJurisdictionConfiguration(TstFunction):
         from handlers.compact_configuration import compact_configuration_api_handler
 
         event = generate_test_event('PUT', JURISDICTION_CONFIGURATION_ENDPOINT_RESOURCE)
-        event['pathParameters'] = {'compact': 'aslp', 'jurisdiction': 'oh'}
+        event['pathParameters'] = {'compact': 'psypact', 'jurisdiction': 'oh'}
         # add compact admin scope to the event, but not state admin
-        event['requestContext']['authorizer']['claims']['scope'] = 'aslp/admin'
+        event['requestContext']['authorizer']['claims']['scope'] = 'psypact/admin'
         event['requestContext']['authorizer']['claims']['sub'] = 'some-admin-id'
 
         response = compact_configuration_api_handler(event, self.mock_context)
@@ -1045,9 +989,8 @@ class TestStaffUsersJurisdictionConfiguration(TstFunction):
 
         event = self._when_testing_invalid_privilege_fees(
             privilege_fees=[
-                {'licenseTypeAbbreviation': 'slp', 'amount': 100.00},
-                {'licenseTypeAbbreviation': 'aud', 'amount': 100.00},
-                {'licenseTypeAbbreviation': 'slp', 'amount': 50.00},
+                {'licenseTypeAbbreviation': 'psych', 'amount': 100.00},
+                {'licenseTypeAbbreviation': 'psych', 'amount': 50.00},
             ]
         )
 
@@ -1065,7 +1008,7 @@ class TestStaffUsersJurisdictionConfiguration(TstFunction):
         from handlers.compact_configuration import compact_configuration_api_handler
 
         event = self._when_testing_invalid_privilege_fees(
-            privilege_fees=[{'licenseTypeAbbreviation': 'slp', 'amount': 100.00}]
+            privilege_fees=[]
         )
 
         response = compact_configuration_api_handler(event, self.mock_context)
@@ -1073,8 +1016,8 @@ class TestStaffUsersJurisdictionConfiguration(TstFunction):
         response_body = json.loads(response['body'])
         self.assertIn(
             "Invalid jurisdiction configuration: {'privilegeFees': "
-            "['Missing privilege fee(s) for required license type(s): aud. "
-            'All valid license types for aslp must be included',
+            "['Missing privilege fee(s) for required license type(s): psych. "
+            'All valid license types for psypact must be included',
             response_body['message'],
         )
 
