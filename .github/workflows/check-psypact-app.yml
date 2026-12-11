@@ -145,4 +145,7 @@ jobs:
         run: "pip-audit --ignore-vuln GHSA-4xh5-x5gv-qwph --ignore-vuln CVE-2026-41066"
 
       - name: Test backend
-        run: "cd backend/psypact-app/lambdas/python/purchases; PYTHONPATH=../common pytest tests --cov --cov-fail-under=90"
+        # The purchase handlers and their tests live in common-python. This directory only
+        # re-exports them, and its test package is empty. Schema fields read COMPACTS and
+        # JURISDICTIONS when the handler modules are imported, which is before setUpClass.
+        run: "cd backend/common-python/lambdas/purchases; COMPACTS='[\"aslp\", \"octp\", \"coun\"]' JURISDICTIONS='[\"ne\", \"oh\", \"ky\"]' PYTHONPATH=../../.. pytest tests --cov --cov-fail-under=90"
