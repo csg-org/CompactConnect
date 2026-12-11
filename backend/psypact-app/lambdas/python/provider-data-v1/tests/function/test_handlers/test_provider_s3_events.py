@@ -7,7 +7,7 @@ from moto import mock_aws
 
 from .. import TstFunction
 
-TEST_COMPACT = 'aslp'
+TEST_COMPACT = 'psypact'
 TEST_PROVIDER_ID = '89a6377e-c3a5-40e5-bca5-317ec854c570'
 MOCK_SSN = '123-12-1234'
 MOCK_MILITARY_AFFILIATION_FILE_NAME = 'military_affiliation.pdf'

@@ -23,5 +23,9 @@ def get_provider_information(compact: str, provider_id: str) -> dict:
         compact=compact, provider_id=provider_id, include_update_tier=UpdateTierEnum.TIER_ONE
     )
     response = provider_user_records.generate_api_response_object()
-    response['authorizations'] = provider_user_records.approved_authorizations()
+    # Stored privilege authorizations belong to the older provider record. The shared
+    # record generates privileges at read and does not carry that method.
+    approved_authorizations = getattr(provider_user_records, 'approved_authorizations', None)
+    if approved_authorizations is not None:
+        response['authorizations'] = approved_authorizations()
     return response

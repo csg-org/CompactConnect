@@ -21,12 +21,13 @@ def mock_delay_decorator(*args, **kwargs):  # noqa: ARG001 unused-argument
 
 
 @mock_aws
+@patch('common_lambdas.config._Config.current_standard_datetime', datetime.fromisoformat('2024-11-08T23:59:59+00:00'))
 @patch('cc_common.config._Config.current_standard_datetime', datetime.fromisoformat('2024-11-08T23:59:59+00:00'))
 class TestPublicQueryProviders(TstFunction):
     def _when_jurisdiction_is_live_in_compact(self, jurisdiction):
         self.test_data_generator.put_default_compact_configuration_in_configuration_table(
             value_overrides={
-                'compactAbbr': 'aslp',
+                'compactAbbr': 'psypact',
                 'configuredStates': [{'postalAbbreviation': jurisdiction, 'isLive': True}],
             }
         )
@@ -41,22 +42,21 @@ class TestPublicQueryProviders(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps({'query': {'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}})
 
         resp = public_query_providers(event, self.mock_context)
 
         self.assertEqual(200, resp['statusCode'])
 
-        with open('../common/tests/resources/api/provider-response.json') as f:
-            expected_provider = json.load(f)
-            # we do not return the following fields for the public endpoint
-            expected_provider.pop('birthMonthDay')
-            expected_provider.pop('compactConnectRegisteredEmailAddress')
-            expected_provider.pop('dateOfExpiration')
-            expected_provider.pop('jurisdictionUploadedLicenseStatus')
-            expected_provider.pop('jurisdictionUploadedCompactEligibility')
-            expected_provider.pop('militaryStatus')
+        expected_provider = self._expected_provider_response('../common/tests/resources/api/provider-response.json')
+        # we do not return the following fields for the public endpoint
+        expected_provider.pop('birthMonthDay')
+        expected_provider.pop('compactConnectRegisteredEmailAddress')
+        expected_provider.pop('dateOfExpiration')
+        expected_provider.pop('jurisdictionUploadedLicenseStatus')
+        expected_provider.pop('jurisdictionUploadedCompactEligibility')
+        expected_provider.pop('militaryStatus')
 
         body = json.loads(resp['body'])
         self.assertEqual(
@@ -82,7 +82,7 @@ class TestPublicQueryProviders(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {'sorting': {'key': 'dateOfUpdate'}, 'query': {'jurisdiction': 'oh'}, 'pagination': {'pageSize': 10}},
         )
@@ -119,7 +119,7 @@ class TestPublicQueryProviders(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {'sorting': {'key': 'dateOfUpdate'}, 'query': {'jurisdiction': 'oh'}, 'pagination': {'pageSize': 20}},
         )
@@ -163,7 +163,7 @@ class TestPublicQueryProviders(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {'sorting': {'key': 'familyName'}, 'query': {'jurisdiction': 'oh'}, 'pagination': {'pageSize': 10}},
         )
@@ -199,7 +199,7 @@ class TestPublicQueryProviders(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {
                 'sorting': {'key': 'familyName'},
@@ -232,7 +232,7 @@ class TestPublicQueryProviders(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {
                 'sorting': {'key': 'familyName'},
@@ -281,7 +281,7 @@ class TestPublicQueryProviders(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {
                 'sorting': {'key': 'familyName'},
@@ -315,7 +315,7 @@ class TestPublicQueryProviders(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {
                 'sorting': {'key': 'familyName'},
@@ -343,7 +343,7 @@ class TestPublicQueryProviders(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps({'query': {}})
 
         resp = public_query_providers(event, self.mock_context)
@@ -373,7 +373,7 @@ class TestPublicQueryProviders(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps({'query': {'jurisdiction': 'oh'}, 'sorting': {'key': 'invalid'}})
 
         resp = public_query_providers(event, self.mock_context)
@@ -400,7 +400,7 @@ class TestPublicQueryProviders(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
 
         # Test multiple fields with whitespace
         event['body'] = json.dumps(
@@ -445,7 +445,7 @@ class TestPublicGetProvider(TstFunction):
 
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
-        event['pathParameters'] = {'compact': 'aslp', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
+        event['pathParameters'] = {'compact': 'psypact', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
         event['queryStringParameters'] = None
 
         resp = public_get_provider(event, self.mock_context)
@@ -453,23 +453,36 @@ class TestPublicGetProvider(TstFunction):
         self.assertEqual(200, resp['statusCode'])
         provider_data = json.loads(resp['body'])
 
-        with open('../common/tests/resources/api/provider-detail-response.json') as f:
-            expected_provider = json.load(f)
-            # we do not return the following fields from the public endpoint
-            expected_provider.pop('ssnLastFour')
-            expected_provider.pop('dateOfBirth')
-            expected_provider.pop('birthMonthDay')
-            expected_provider.pop('compactConnectRegisteredEmailAddress')
-            expected_provider.pop('militaryAffiliations')
-            expected_provider.pop('licenses')
-            expected_provider['privileges'][0].pop('attestations')
-            expected_provider['privileges'][0].pop('compactTransactionId')
-            expected_provider['privileges'][0].pop('investigations')
-            expected_provider.pop('dateOfExpiration')
-            expected_provider.pop('jurisdictionUploadedLicenseStatus')
-            expected_provider.pop('jurisdictionUploadedCompactEligibility')
-            expected_provider.pop('militaryStatus')
-            expected_provider.pop('militaryStatusNote')
+        expected_provider = self._expected_provider_response(
+            '../common/tests/resources/api/provider-detail-response.json'
+        )
+        # we do not return the following fields from the public endpoint
+        expected_provider.pop('ssnLastFour')
+        expected_provider.pop('dateOfBirth')
+        expected_provider.pop('birthMonthDay')
+        expected_provider.pop('compactConnectRegisteredEmailAddress')
+        expected_provider.pop('militaryAffiliations')
+        expected_provider['licenses'] = [
+            {
+                'compact': 'psypact',
+                'compactEligibility': 'eligible',
+                'dateOfExpiration': '2025-04-04',
+                'jurisdiction': 'oh',
+                'licenseNumber': 'A0608337260',
+                'licenseStatus': 'active',
+                'licenseType': 'psychologist',
+                'type': 'license',
+            }
+        ]
+        expected_provider['privileges'][0].pop('attestations', None)
+        expected_provider['privileges'][0].pop('compactTransactionId', None)
+        expected_provider['privileges'][0].pop('adverseActions', None)
+        expected_provider['privileges'][0].pop('investigations')
+        expected_provider.pop('dateOfExpiration')
+        expected_provider.pop('jurisdictionUploadedLicenseStatus')
+        expected_provider.pop('jurisdictionUploadedCompactEligibility')
+        expected_provider.pop('militaryStatus')
+        expected_provider.pop('militaryStatusNote')
 
         self.assertEqual(expected_provider, provider_data)
 
@@ -488,7 +501,7 @@ class TestPublicGetProvider(TstFunction):
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
         # providerId _should_ be included in these pathParameters. We're leaving it out for this test.
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['queryStringParameters'] = None
 
         resp = public_get_provider(event, self.mock_context)
@@ -510,7 +523,7 @@ class TestPublicGetProvider(TstFunction):
         # public endpoint does not have authorizer
         del event['requestContext']['authorizer']
         # Searching for provider by id
-        event['pathParameters'] = {'compact': 'aslp', 'providerId': test_provider.providerId}
+        event['pathParameters'] = {'compact': 'psypact', 'providerId': test_provider.providerId}
         event['queryStringParameters'] = None
 
         resp = public_get_provider(event, self.mock_context)
