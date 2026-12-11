@@ -21,7 +21,6 @@ import {
     Application,
     ApplicationAttestation,
     ApplicationAttestationsSerializer,
-    ApplicationSerializer,
     ApplicationType
 } from '@models/Application/Application.model';
 import { ApplicationConfig } from '@models/ApplicationConfig/ApplicationConfig.model';
@@ -291,7 +290,7 @@ class PaymentSummary extends mixins(MixinForm) {
         ));
 
         return {
-            ...ApplicationSerializer.toServer(application),
+            id: application.id,
             attestations: ApplicationAttestationsSerializer.toServer(attestations),
             opaqueData,
         };

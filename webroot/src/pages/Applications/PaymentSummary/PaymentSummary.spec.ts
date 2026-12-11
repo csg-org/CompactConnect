@@ -274,15 +274,15 @@ describe('PaymentSummary page', async () => {
 
         const requestData: any = component.prepRequestData(opaqueData);
 
-        expect(requestData.id).to.equal('7');
-        expect(requestData.attestations).to.matchPattern([{
-            attestationId: 'submission-does-not-guarantee-approval',
-            version: '1',
-            value: true,
-        }]);
-        expect(requestData.opaqueData).to.equal(opaqueData);
-        expect(requestData.acknowledgements.attestations.every((attestation) => attestation.value === true))
-            .to.equal(true);
+        expect(requestData).to.matchPattern({
+            id: '7',
+            attestations: [{
+                attestationId: 'submission-does-not-guarantee-approval',
+                version: '1',
+                value: true,
+            }],
+            opaqueData,
+        });
     });
     it('should submit with the payment widget response and route to the success page', async () => {
         const wrapper = await mountPage('7', mountShallow);
@@ -290,6 +290,11 @@ describe('PaymentSummary page', async () => {
         const dispatchSpy = sinon.spy(store, 'dispatch');
         const pushStub = sinon.stub(component.$router, 'push');
         const opaqueData = { dataDescriptor: 'test-descriptor', dataValue: 'test-value' };
+        const homeStateTypes = component.application.homeState.applicationTypes.map((homeState) => ({
+            applicationType: homeState.applicationType,
+            state: homeState.state,
+            startDate: homeState.startDate,
+        }));
 
         component.formData.submitAttestation.value = true;
         await component.acceptUiSuccessResponse({ opaqueData });
@@ -297,9 +302,15 @@ describe('PaymentSummary page', async () => {
         pushStub.restore();
 
         const submitCall = dispatchSpy.getCalls().find((call) => call.args[0] === 'user/updateApplicationRequestLicensee');
+        const updatedApplication = await submitCall?.returnValue;
 
         expect(submitCall?.args[1].data.opaqueData).to.matchPattern(opaqueData);
         expect(submitCall?.args[1].data.attestations[0].value).to.equal(true);
+        expect(updatedApplication.homeState.applicationTypes.map((homeState) => ({
+            applicationType: homeState.applicationType,
+            state: homeState.state,
+            startDate: homeState.startDate,
+        }))).to.matchPattern(homeStateTypes);
         expect(component.formErrorMessage).to.equal('');
         expect(pushStub.firstCall.args[0]).to.matchPattern({
             name: 'ApplicationSubmitSuccess',
@@ -313,14 +324,26 @@ describe('PaymentSummary page', async () => {
         const dispatchSpy = sinon.spy(store, 'dispatch');
         const pushStub = sinon.stub(component.$router, 'push');
 
+        const homeStateTypes = component.application.homeState.applicationTypes.map((homeState) => ({
+            applicationType: homeState.applicationType,
+            state: homeState.state,
+            startDate: homeState.startDate,
+        }));
+
         component.formData.submitAttestation.value = true;
         await component.handleFormSubmit();
         dispatchSpy.restore();
         pushStub.restore();
 
         const submitCall = dispatchSpy.getCalls().find((call) => call.args[0] === 'user/updateApplicationRequestLicensee');
+        const updatedApplication = await submitCall?.returnValue;
 
         expect(submitCall?.args[1].data.opaqueData).to.matchPattern({});
+        expect(updatedApplication.homeState.applicationTypes.map((homeState) => ({
+            applicationType: homeState.applicationType,
+            state: homeState.state,
+            startDate: homeState.startDate,
+        }))).to.matchPattern(homeStateTypes);
         expect(pushStub.firstCall.args[0]).to.matchPattern({
             name: 'ApplicationSubmitSuccess',
             params: { compact: CompactType.PSYPACT, applicationId: '2' },
