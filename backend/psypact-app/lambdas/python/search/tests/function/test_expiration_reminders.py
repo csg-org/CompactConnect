@@ -57,7 +57,7 @@ class TestExpirationRemindersOpenSearch(TstLambdas):
 
         results = list(
             iterate_privileges_by_expiration_date(
-                compact=DEFAULT_COMPACT,
+                compact='psypact',
                 expiration_date=date(2026, 2, 16),
                 page_size=2,
             )
@@ -70,10 +70,10 @@ class TestExpirationRemindersOpenSearch(TstLambdas):
         first_call_kwargs = mock_client.search.call_args_list[0].kwargs
         second_call_kwargs = mock_client.search.call_args_list[1].kwargs
 
-        self.assertEqual('compact_aslp_providers', first_call_kwargs['index_name'])
+        self.assertEqual('compact_psypact_providers', first_call_kwargs['index_name'])
         self.assertNotIn('search_after', first_call_kwargs['body'])
 
-        self.assertEqual('compact_aslp_providers', second_call_kwargs['index_name'])
+        self.assertEqual('compact_psypact_providers', second_call_kwargs['index_name'])
         self.assertEqual(['p2'], second_call_kwargs['body']['search_after'])
 
     @patch('handlers.expiration_reminders.ProviderGeneralResponseSchema')
