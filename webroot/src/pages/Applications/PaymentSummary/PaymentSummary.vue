@@ -97,6 +97,7 @@
                             @click="handlePaymentButtonClick"
                         />
                         <PrivilegePurchaseAcceptUI
+                            v-if="paymentSdkConfig"
                             ref="acceptUiComponent"
                             class="accept-ui"
                             :paymentSdkConfig="paymentSdkConfig"

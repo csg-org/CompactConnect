@@ -577,6 +577,7 @@ describe('Application model', () => {
         expect(application.isRejected()).to.equal(false);
         expect(application.isDeactivated()).to.equal(false);
         expect(application.isFeeWaived()).to.equal(false);
+        expect(application.isPaymentRequired()).to.equal(true);
         expect(application.applicantNotes()).to.matchPattern([review.notesForApplicant]);
     });
     it('should create an Application model with section defaults through serializer when server values are missing', () => {
