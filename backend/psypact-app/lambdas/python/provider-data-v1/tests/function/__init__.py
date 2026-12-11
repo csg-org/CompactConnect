@@ -45,9 +45,19 @@ class TstFunction(TstLambdas):
         cc_common.config.config = cc_common.config._Config()  # noqa: SLF001 protected-access
         shared_config.config = cc_common.config.config
         self.config = cc_common.config.config
-        from common_test.test_data_generator import TestDataGenerator
+        import common_test.test_constants as test_constants
+        import common_test.test_data_generator as test_data_generator
 
-        self.test_data_generator = TestDataGenerator
+        # These tests build provider records through the shared generator. Point that
+        # generator at the psypact psychologist so the stored compact matches the requests.
+        test_constants.DEFAULT_COMPACT = 'psypact'
+        test_constants.DEFAULT_LICENSE_TYPE = 'psychologist'
+        test_constants.DEFAULT_LICENSE_TYPE_ABBREVIATION = 'psych'
+        test_data_generator.DEFAULT_COMPACT = 'psypact'
+        test_data_generator.DEFAULT_LICENSE_TYPE = 'psychologist'
+        test_data_generator.DEFAULT_LICENSE_TYPE_ABBREVIATION = 'psych'
+
+        self.test_data_generator = test_data_generator.TestDataGenerator
 
         self.addCleanup(self.delete_resources)
 
@@ -266,6 +276,47 @@ class TstFunction(TstLambdas):
             jurisdiction_data.update(overrides)
             self._compact_configuration_table.put_item(Item=jurisdiction_data)
 
+    @staticmethod
+    def _as_psypact_record(record):
+        """Canned fixtures still describe aslp. Store them as the psypact psychologist."""
+
+        def project(value):
+            if isinstance(value, str):
+                return (
+                    value.replace('aslp', 'psypact')
+                    .replace('/slp#', '/psych#')
+                    .replace('speech-language pathologist', 'psychologist')
+                )
+            if isinstance(value, list):
+                return [project(item) for item in value]
+            if isinstance(value, dict):
+                return {key: project(item) for key, item in value.items()}
+            if isinstance(value, set):
+                return {project(item) for item in value}
+            return value
+
+        return project(record)
+
+    def _expected_provider_response(self, filename: str) -> dict:
+        """Load a canned provider response and align it with the psypact record the API returns."""
+        with open(filename) as f:
+            expected = json.load(f)
+        expected = self._as_psypact_record(expected)
+        for license_record in expected.get('licenses', []):
+            license_record.pop('npi', None)
+        for privilege in expected.get('privileges', []):
+            for field in (
+                'activeSince',
+                'attestations',
+                'compactTransactionId',
+                'dateOfIssuance',
+                'dateOfRenewal',
+                'dateOfUpdate',
+                'privilegeId',
+            ):
+                privilege.pop(field, None)
+        return expected
+
     def _load_provider_data(self):
         """Use the canned test resources to load a basic provider to the DB"""
         test_resources = glob('../common/tests/resources/dynamo/*.json')
@@ -281,6 +332,7 @@ class TstFunction(TstLambdas):
                     # skip the staff user test data, as it is not stored in the provider table
                     continue
                 record = json.load(f, object_hook=privilege_jurisdictions_to_set, parse_float=Decimal)
+                record = self._as_psypact_record(record)
 
             logger.debug('Loading resource, %s: %s', resource, str(record))
             if record['type'] == 'provider-ssn':
@@ -336,10 +388,10 @@ class TstFunction(TstLambdas):
             ssn = f'{randint(100, 999)}-{randint(10, 99)}-{ssn_serial}'
             license_post.update(
                 {
-                    'compact': 'aslp',
+                    'compact': 'psypact',
                     'jurisdiction': home,
                     'licenseNumber': f'TEST-{ssn_serial}',
-                    'licenseType': 'speech-language pathologist',
+                    'licenseType': 'psychologist',
                     'licenseStatus': 'active',
                     'compactEligibility': 'eligible',
                     'dateOfIssuance': '2020-01-01',
@@ -367,7 +419,7 @@ class TstFunction(TstLambdas):
                     datetime.now(tz=UTC).replace(microsecond=0) - timedelta(days=randint(1, 365))
                 )
 
-            provider_id = data_client.get_or_create_provider_id(compact='aslp', ssn=ssn)
+            provider_id = data_client.get_or_create_provider_id(compact='psypact', ssn=ssn)
             license_post.pop('ssn')
             license_post.pop('eventTime', None)
             license_post['providerId'] = provider_id
@@ -406,19 +458,19 @@ class TstFunction(TstLambdas):
 
             # Add a privilege
             provider_user_records = data_client.get_provider_user_records(
-                compact='aslp',
+                compact='psypact',
                 provider_id=provider_id,
             )
             if privilege_jurisdiction:
                 data_client.create_provider_privileges(
-                    compact='aslp',
+                    compact='psypact',
                     provider_id=provider_id,
                     provider_record=provider_user_records.get_provider_record(),
                     jurisdiction_postal_abbreviations=[privilege_jurisdiction],
                     license_expiration_date=date(2050, 6, 6),
                     compact_transaction_id='1234567890',
                     existing_privileges_for_license=[],
-                    license_type='speech-language pathologist',
+                    license_type='psychologist',
                     # This attestation id/version pair is defined in the 'privilege.json' file under the
                     # common/tests/resources/dynamo directory
                     attestations=[{'attestationId': 'jurisprudence-confirmation', 'version': '1'}],

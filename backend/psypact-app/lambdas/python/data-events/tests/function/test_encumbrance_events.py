@@ -23,6 +23,10 @@ from . import TstFunction
 
 @mock_aws
 @patch('cc_common.config._Config.current_standard_datetime', datetime.fromisoformat(DEFAULT_DATE_OF_UPDATE_TIMESTAMP))
+@patch(
+    'common_lambdas.config._Config.current_standard_datetime',
+    datetime.fromisoformat(DEFAULT_DATE_OF_UPDATE_TIMESTAMP),
+)
 class TestEncumbranceEvents(TstFunction):
     """Test suite for license encumbrance event handlers."""
 

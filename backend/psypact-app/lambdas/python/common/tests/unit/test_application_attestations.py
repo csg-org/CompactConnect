@@ -1,8 +1,11 @@
+import json
 import os
 from unittest import TestCase
 
+from tests import TEST_JURISDICTIONS
+
 os.environ.setdefault('COMPACTS', '["aslp", "octp", "coun", "psypact"]')
-os.environ.setdefault('JURISDICTIONS', '["oh"]')
+os.environ['JURISDICTIONS'] = json.dumps(TEST_JURISDICTIONS)
 
 from cc_common.applicants.application_attestations import (  # noqa: E402
     SECTION_ATTESTATION_IDS,

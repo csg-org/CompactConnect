@@ -21,6 +21,12 @@ class TstFunction(TstLambdas):
 
         self.build_resources()
 
+        import common_test.test_constants as test_constants
+        import common_test.test_data_generator as test_data_generator
+
+        test_constants.DEFAULT_COMPACT = 'psypact'
+        test_data_generator.DEFAULT_COMPACT = 'psypact'
+
         self.addCleanup(self.delete_resources)
         # this must be imported here as the import relies on env variables being set by the parent class
         from common_test.test_data_generator import TestDataGenerator
@@ -52,6 +58,7 @@ class TstFunction(TstLambdas):
                 # strip off the pk and sk, then using schema to add them
                 json_data.pop('pk')
                 json_data.pop('sk')
+                json_data['compact'] = 'psypact'
                 serialized_data = AttestationRecordSchema().dump(json_data)
                 self._compact_configuration_table.put_item(Item=serialized_data)
 

@@ -7,6 +7,7 @@ import boto3
 from cc_common.applicants.application_state import StateName
 from cc_common.applicants.application_transition_service import ApplicationTransitionService
 from cc_common.applicants.application_workflow_client import ApplicationWorkflowClient
+from cc_common.applicants.attestation_seed import seed_application_attestations
 from cc_common.runtime import install
 from moto import mock_aws
 
@@ -62,6 +63,8 @@ class TestApplicantApplications(TstLambdas):
         from common_lambdas import config as config_module
 
         self.config = config_module.config
+        # Creating an application copies the current attestation text, which lives in this table.
+        seed_application_attestations(COMPACT)
         for name in (
             'allowed_origins',
             'dynamodb_client',
@@ -70,6 +73,8 @@ class TestApplicantApplications(TstLambdas):
             'stepfunctions_client',
             'application_workflow_client',
             'application_transition_service',
+            'compact_configuration_client',
+            'compact_configuration_table',
         ):
             self.config.__dict__.pop(name, None)
         boto3.client('dynamodb').create_table(

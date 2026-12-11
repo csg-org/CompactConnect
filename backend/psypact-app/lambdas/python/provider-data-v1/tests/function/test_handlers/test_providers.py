@@ -10,6 +10,7 @@ from .. import TstFunction
 
 
 @mock_aws
+@patch('common_lambdas.config._Config.current_standard_datetime', datetime.fromisoformat('2024-11-08T23:59:59+00:00'))
 @patch('cc_common.config._Config.current_standard_datetime', datetime.fromisoformat('2024-11-08T23:59:59+00:00'))
 class TestQueryProviders(TstFunction):
     def test_query_by_provider_id_sanitizes_data_even_with_read_private_permission(self):
@@ -20,17 +21,18 @@ class TestQueryProviders(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral aslp/readPrivate'
-        event['pathParameters'] = {'compact': 'aslp'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = (
+            'openid email psypact/readGeneral psypact/readPrivate'
+        )
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps({'query': {'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}})
 
         resp = query_providers(event, self.mock_context)
 
         self.assertEqual(200, resp['statusCode'])
 
-        with open('../common/tests/resources/api/provider-response.json') as f:
-            expected_provider = json.load(f)
+        expected_provider = self._expected_provider_response('../common/tests/resources/api/provider-response.json')
 
         body = json.loads(resp['body'])
         self.assertEqual(
@@ -52,9 +54,11 @@ class TestQueryProviders(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral aslp/readPrivate'
-        event['pathParameters'] = {'compact': 'aslp'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = (
+            'openid email psypact/readGeneral psypact/readPrivate'
+        )
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {'sorting': {'key': 'dateOfUpdate'}, 'query': {'jurisdiction': 'oh'}, 'pagination': {'pageSize': 10}},
         )
@@ -96,9 +100,9 @@ class TestQueryProviders(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral'
-        event['pathParameters'] = {'compact': 'aslp'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral'
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {'sorting': {'key': 'familyName'}, 'query': {'jurisdiction': 'oh'}, 'pagination': {'pageSize': 10}},
         )
@@ -130,9 +134,9 @@ class TestQueryProviders(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral'
-        event['pathParameters'] = {'compact': 'aslp'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral'
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {
                 'sorting': {'key': 'familyName'},
@@ -162,9 +166,9 @@ class TestQueryProviders(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral'
-        event['pathParameters'] = {'compact': 'aslp'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral'
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {
                 'sorting': {'key': 'familyName'},
@@ -188,9 +192,9 @@ class TestQueryProviders(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral'
-        event['pathParameters'] = {'compact': 'aslp'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral'
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps({'query': {}})
 
         resp = query_providers(event, self.mock_context)
@@ -216,9 +220,9 @@ class TestQueryProviders(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral'
-        event['pathParameters'] = {'compact': 'aslp'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral'
+        event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps({'query': {'jurisdiction': 'oh'}, 'sorting': {'key': 'invalid'}})
 
         resp = query_providers(event, self.mock_context)
@@ -241,9 +245,9 @@ class TestQueryProviders(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral'
-        event['pathParameters'] = {'compact': 'aslp'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral'
+        event['pathParameters'] = {'compact': 'psypact'}
 
         # Test multiple fields with whitespace
         event['body'] = json.dumps(
@@ -283,9 +287,9 @@ class TestGetProvider(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
+        # The user has read permission for psypact
         event['requestContext']['authorizer']['claims']['scope'] = scopes
-        event['pathParameters'] = {'compact': 'aslp', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
+        event['pathParameters'] = {'compact': 'psypact', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
         event['queryStringParameters'] = None
 
         resp = get_provider(event, self.mock_context)
@@ -307,26 +311,27 @@ class TestGetProvider(TstFunction):
         self.assertEqual(expected_provider, provider_data)
 
     def _when_testing_get_provider_with_read_private_access(self, scopes: str):
-        with open('../common/tests/resources/api/provider-detail-response.json') as f:
-            expected_provider = json.load(f)
+        expected_provider = self._expected_provider_response(
+            '../common/tests/resources/api/provider-detail-response.json'
+        )
 
         self._when_testing_get_provider_response_based_on_read_access(scopes, expected_provider)
 
     def test_get_provider_with_compact_level_read_private_access(self):
         self._when_testing_get_provider_with_read_private_access(
-            scopes='openid email aslp/readGeneral aslp/readPrivate',
+            scopes='openid email psypact/readGeneral psypact/readPrivate',
         )
 
     def test_get_provider_with_matching_license_jurisdiction_level_read_private_access(self):
         # test provider has a license in oh and a privilege in ne
         self._when_testing_get_provider_with_read_private_access(
-            scopes='openid email aslp/readGeneral oh/aslp.readPrivate'
+            scopes='openid email psypact/readGeneral oh/psypact.readPrivate'
         )
 
     def test_get_provider_with_matching_privilege_jurisdiction_level_read_private_access(self):
         # test provider has a license in oh and a privilege in ne
         self._when_testing_get_provider_with_read_private_access(
-            scopes='openid email aslp/readGeneral ne/aslp.readPrivate'
+            scopes='openid email psypact/readGeneral ne/psypact.readPrivate'
         )
 
     def test_get_provider_wrong_compact(self):
@@ -338,8 +343,8 @@ class TestGetProvider(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral'
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral'
         event['pathParameters'] = {'compact': 'octp', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
         event['queryStringParameters'] = None
 
@@ -353,10 +358,10 @@ class TestGetProvider(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral'
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral'
         # providerId _should_ be included in these pathParameters. We're leaving it out for this test.
-        event['pathParameters'] = {'compact': 'aslp'}
+        event['pathParameters'] = {'compact': 'psypact'}
         event['queryStringParameters'] = None
 
         resp = get_provider(event, self.mock_context)
@@ -364,27 +369,28 @@ class TestGetProvider(TstFunction):
         self.assertEqual(400, resp['statusCode'])
 
     def test_get_provider_returns_expected_general_response_when_caller_does_not_have_read_private_scope(self):
-        with open('../common/tests/resources/api/provider-detail-response.json') as f:
-            expected_provider = json.load(f)
-            expected_provider.pop('ssnLastFour')
-            expected_provider.pop('dateOfBirth')
+        expected_provider = self._expected_provider_response(
+            '../common/tests/resources/api/provider-detail-response.json'
+        )
+        expected_provider.pop('ssnLastFour')
+        expected_provider.pop('dateOfBirth')
 
-            # we do not return the military affiliation document keys if the caller does not have read private scope
-            expected_provider['militaryAffiliations'][0].pop('documentKeys')
-            del expected_provider['licenses'][0]['ssnLastFour']
-            del expected_provider['licenses'][0]['dateOfBirth']
-            # remove the military status note field, only viewable with read private scope
-            del expected_provider['militaryStatusNote']
+        # we do not return the military affiliation document keys if the caller does not have read private scope
+        expected_provider['militaryAffiliations'][0].pop('documentKeys')
+        del expected_provider['licenses'][0]['ssnLastFour']
+        del expected_provider['licenses'][0]['dateOfBirth']
+        # remove the military status note field, only viewable with read private scope
+        del expected_provider['militaryStatusNote']
 
         self._when_testing_get_provider_response_based_on_read_access(
-            scopes='openid email aslp/readGeneral', expected_provider=expected_provider
+            scopes='openid email psypact/readGeneral', expected_provider=expected_provider
         )
 
     def test_get_provider_returns_expected_download_links_when_caller_is_compact_admin(self):
         self._load_provider_data()
 
         provider_data = self._call_get_provider_and_return_provider_data(
-            scopes='openid email aslp/readGeneral aslp/admin aslp/readPrivate'
+            scopes='openid email psypact/readGeneral psypact/admin psypact/readPrivate'
         )
 
         self.assertEqual(
@@ -420,7 +426,7 @@ class TestGetProviderSSN(TstFunction):
                     'pk': 'READ_SSN_REQUESTS',
                     # separate each attempt by one minute
                     'sk': f'TIME#{(now_datetime - timedelta(minutes=attempt)).timestamp()}#REQUEST#{uuid.uuid4()}',
-                    'compact': 'aslp',
+                    'compact': 'psypact',
                     'providerId': provider_id,
                     'staffUserId': user_id,
                 }
@@ -442,9 +448,9 @@ class TestGetProviderSSN(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral aslp/readSSN'
-        event['pathParameters'] = {'compact': 'aslp', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral psypact/readSSN'
+        event['pathParameters'] = {'compact': 'psypact', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
 
         resp = get_provider_ssn(event, self.mock_context)
 
@@ -462,9 +468,9 @@ class TestGetProviderSSN(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral oh/aslp.readSSN'
-        event['pathParameters'] = {'compact': 'aslp', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral oh/psypact.readSSN'
+        event['pathParameters'] = {'compact': 'psypact', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
 
         resp = get_provider_ssn(event, self.mock_context)
 
@@ -482,9 +488,9 @@ class TestGetProviderSSN(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral ne/aslp.readSSN'
-        event['pathParameters'] = {'compact': 'aslp', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral ne/psypact.readSSN'
+        event['pathParameters'] = {'compact': 'psypact', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
 
         resp = get_provider_ssn(event, self.mock_context)
 
@@ -502,9 +508,9 @@ class TestGetProviderSSN(TstFunction):
         with open('../common/tests/resources/api-event.json') as f:
             event = json.load(f)
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email ky/aslp.readSSN'
-        event['pathParameters'] = {'compact': 'aslp', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email ky/psypact.readSSN'
+        event['pathParameters'] = {'compact': 'psypact', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
 
         resp = get_provider_ssn(event, self.mock_context)
 
@@ -525,9 +531,9 @@ class TestGetProviderSSN(TstFunction):
             event = json.load(f)
             event['requestContext']['authorizer']['claims']['sub'] = staff_user_id
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral aslp/readSSN'
-        event['pathParameters'] = {'compact': 'aslp', 'providerId': test_provider_id}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral psypact/readSSN'
+        event['pathParameters'] = {'compact': 'psypact', 'providerId': test_provider_id}
 
         # the fifth request should succeed, being right at the limit
         resp = self._make_ssn_request_with_unique_request_id(event)
@@ -563,9 +569,9 @@ class TestGetProviderSSN(TstFunction):
             event = json.load(f)
             event['requestContext']['authorizer']['claims']['sub'] = staff_user_id
 
-        # The user has read permission for aslp
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email aslp/readGeneral aslp/readSSN'
-        event['pathParameters'] = {'compact': 'aslp', 'providerId': test_provider_id}
+        # The user has read permission for psypact
+        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral psypact/readSSN'
+        event['pathParameters'] = {'compact': 'psypact', 'providerId': test_provider_id}
 
         # request should be throttled
         self.mock_context.function_name = 'testLambdaName'

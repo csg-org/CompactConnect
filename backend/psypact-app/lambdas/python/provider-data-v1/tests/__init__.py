@@ -92,6 +92,9 @@ class TstLambdas(TestCase):
                 ),
                 'LICENSE_TYPES': json.dumps(
                     {
+                        'psypact': [
+                            {'name': 'psychologist', 'abbreviation': 'psych'},
+                        ],
                         'aslp': [
                             {'name': 'audiologist', 'abbreviation': 'aud'},
                             {'name': 'speech-language pathologist', 'abbreviation': 'slp'},

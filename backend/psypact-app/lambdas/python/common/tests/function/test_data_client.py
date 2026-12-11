@@ -12,7 +12,27 @@ from moto import mock_aws
 from tests.function import TstFunction
 
 
+def _load_license_record() -> dict:
+    """The shared license fixture is the PsyPACT psychologist record these tests query."""
+    with open('tests/resources/dynamo/license.json') as f:
+        return json.load(f)
+
+
+def _psypact_record(record: dict) -> dict:
+    """Project an aslp fixture onto the psypact psychologist license type."""
+    projected = json.loads(json.dumps(record))
+    for key, value in projected.items():
+        if isinstance(value, str):
+            projected[key] = (
+                value.replace('aslp', 'psypact')
+                .replace('/slp#', '/psych#')
+                .replace('speech-language pathologist', 'psychologist')
+            )
+    return projected
+
+
 @mock_aws
+@patch('common_lambdas.config._Config.current_standard_datetime', datetime.fromisoformat('2024-11-08T23:59:59+00:00'))
 @patch('cc_common.config._Config.current_standard_datetime', datetime.fromisoformat('2024-11-08T23:59:59+00:00'))
 class TestDataClient(TstFunction):
     sample_privilege_attestations = [{'attestationId': 'jurisprudence-confirmation', 'version': '1'}]
@@ -25,11 +45,12 @@ class TestDataClient(TstFunction):
         from cc_common.data_model.data_client import DataClient
 
         provider_id = self._load_provider_data()
+        self._put_psypact_provider_copies()
 
         client = DataClient(self.config)
 
         resp = client.get_provider(
-            compact='aslp',
+            compact='psypact',
             provider_id=provider_id,
         )
         self.assertEqual(3, len(resp['items']))
@@ -44,9 +65,9 @@ class TestDataClient(TstFunction):
         from cc_common.data_model.data_client import DataClient
 
         provider_id = self._load_provider_data()
+        self._put_psypact_provider_copies()
 
-        with open('tests/resources/dynamo/license.json') as f:
-            license_record = json.load(f)
+        license_record = _load_license_record()
 
         self._provider_table.put_item(
             Item={
@@ -60,7 +81,7 @@ class TestDataClient(TstFunction):
 
         # The field should not be allowed out via API
         resp = client.get_provider(
-            compact='aslp',
+            compact='psypact',
             provider_id=provider_id,
         )
         for item in resp['items']:
@@ -77,15 +98,22 @@ class TestDataClient(TstFunction):
             privilege_record = json.load(f)
         self._provider_table.put_item(Item=privilege_record)
 
-        with open('tests/resources/dynamo/license.json') as f:
-            license_record = json.load(f)
-        self._provider_table.put_item(Item=license_record)
+        self._provider_table.put_item(Item=_load_license_record())
 
         with open('tests/resources/dynamo/provider-ssn.json') as f:
             provider_ssn_record = json.load(f)
         self._ssn_table.put_item(Item=provider_ssn_record)
 
         return provider_id
+
+    def _put_psypact_provider_copies(self) -> None:
+        with open('tests/resources/dynamo/provider.json') as f:
+            provider_record = _psypact_record(json.load(f))
+        provider_record['privilegeJurisdictions'] = set(provider_record['privilegeJurisdictions'])
+        self._provider_table.put_item(Item=provider_record)
+
+        with open('tests/resources/dynamo/privilege.json') as f:
+            self._provider_table.put_item(Item=_psypact_record(json.load(f)))
 
     def _get_military_affiliation_records(self, provider_id: str) -> list[dict]:
         return self.config.provider_table.query(
@@ -1217,10 +1245,10 @@ class TestDataClient(TstFunction):
         investigation = InvestigationData.create_new(
             {
                 'providerId': provider_id,
-                'compact': 'aslp',
+                'compact': 'psypact',
                 'jurisdiction': 'oh',
-                'licenseTypeAbbreviation': 'slp',
-                'licenseType': 'speech-language pathologist',
+                'licenseTypeAbbreviation': 'psych',
+                'licenseType': 'psychologist',
                 'investigationAgainst': 'license',
                 'submittingUser': str(uuid4()),
                 'creationDate': datetime.fromisoformat('2024-11-08T23:59:59+00:00'),
@@ -1233,11 +1261,11 @@ class TestDataClient(TstFunction):
 
         # Verify investigation record was created
         provider_user_records = self.config.data_client.get_provider_user_records(
-            compact='aslp', provider_id=provider_id, include_update_tier=UpdateTierEnum.TIER_THREE
+            compact='psypact', provider_id=provider_id, include_update_tier=UpdateTierEnum.TIER_THREE
         )
         investigation_records = provider_user_records.get_investigation_records_for_license(
             license_jurisdiction='oh',
-            license_type_abbreviation='slp',
+            license_type_abbreviation='psych',
         )
 
         self.assertEqual(1, len(investigation_records))
@@ -1245,13 +1273,13 @@ class TestDataClient(TstFunction):
 
         # Verify the complete investigation record structure
         expected_investigation = {
-            'pk': f'aslp#PROVIDER#{provider_id}',
-            'sk': f'aslp#PROVIDER#license/oh/slp#INVESTIGATION#{investigation.investigationId}',
+            'pk': f'psypact#PROVIDER#{provider_id}',
+            'sk': f'psypact#PROVIDER#license/oh/psych#INVESTIGATION#{investigation.investigationId}',
             'type': 'investigation',
-            'compact': 'aslp',
+            'compact': 'psypact',
             'providerId': str(provider_id),
             'jurisdiction': 'oh',
-            'licenseType': 'speech-language pathologist',
+            'licenseType': 'psychologist',
             'investigationAgainst': 'license',
             'investigationId': str(investigation.investigationId),
             'submittingUser': str(investigation.submittingUser),
@@ -1279,18 +1307,17 @@ class TestDataClient(TstFunction):
 
         # Verify the complete update record structure
         expected_update = {
-            'pk': f'aslp#PROVIDER#{provider_id}',
+            'pk': f'psypact#PROVIDER#{provider_id}',
             'sk': ANY,
             'type': 'licenseUpdate',
             'updateType': 'investigation',
-            'compact': 'aslp',
+            'compact': 'psypact',
             'providerId': str(provider_id),
             'jurisdiction': 'oh',
-            'licenseType': 'speech-language pathologist',
+            'licenseType': 'psychologist',
             'createDate': investigation.creationDate.isoformat(),
             'effectiveDate': investigation.creationDate.isoformat(),
             'previous': {
-                'npi': '0608337260',
                 'licenseNumber': 'A0608337260',
                 'ssnLastFour': '1234',
                 'givenName': 'Björk',
@@ -1370,10 +1397,10 @@ class TestDataClient(TstFunction):
         investigation = InvestigationData.create_new(
             {
                 'providerId': str(provider_id),
-                'compact': 'aslp',
+                'compact': 'psypact',
                 'jurisdiction': 'ne',
-                'licenseTypeAbbreviation': 'slp',
-                'licenseType': 'speech-language pathologist',
+                'licenseTypeAbbreviation': 'psych',
+                'licenseType': 'psychologist',
                 'investigationAgainst': 'license',
                 'submittingUser': str(uuid4()),
                 'creationDate': datetime.fromisoformat('2024-11-08T23:59:59+00:00'),
@@ -1529,10 +1556,10 @@ class TestDataClient(TstFunction):
         investigation = InvestigationData.create_new(
             {
                 'providerId': provider_id,
-                'compact': 'aslp',
+                'compact': 'psypact',
                 'jurisdiction': 'oh',
-                'licenseTypeAbbreviation': 'slp',
-                'licenseType': 'speech-language pathologist',
+                'licenseTypeAbbreviation': 'psych',
+                'licenseType': 'psychologist',
                 'investigationAgainst': 'license',
                 'submittingUser': str(uuid4()),
                 'creationDate': datetime.fromisoformat('2024-11-08T23:59:59+00:00'),
@@ -1546,10 +1573,10 @@ class TestDataClient(TstFunction):
         closing_user = str(uuid4())
         close_date = datetime.fromisoformat('2024-11-08T23:59:59+00:00')
         client.close_investigation(
-            compact='aslp',
+            compact='psypact',
             provider_id=provider_id,
             jurisdiction='oh',
-            license_type_abbreviation='slp',
+            license_type_abbreviation='psych',
             investigation_id=investigation.investigationId,
             closing_user=closing_user,
             close_date=close_date,
@@ -1558,12 +1585,12 @@ class TestDataClient(TstFunction):
 
         # grab all provider records to make assertions
         provider_user_records = self.config.data_client.get_provider_user_records(
-            compact='aslp', provider_id=provider_id, include_update_tier=UpdateTierEnum.TIER_THREE
+            compact='psypact', provider_id=provider_id, include_update_tier=UpdateTierEnum.TIER_THREE
         )
 
         # Verify investigation record was updated with close information
         investigation_records = provider_user_records.get_investigation_records_for_license(
-            license_jurisdiction='oh', license_type_abbreviation='slp', include_closed=True
+            license_jurisdiction='oh', license_type_abbreviation='psych', include_closed=True
         )
 
         self.assertEqual(1, len(investigation_records))
@@ -1571,13 +1598,13 @@ class TestDataClient(TstFunction):
 
         # Verify the investigation record was updated with close information
         expected_investigation_close = {
-            'pk': f'aslp#PROVIDER#{provider_id}',
-            'sk': f'aslp#PROVIDER#license/oh/slp#INVESTIGATION#{investigation.investigationId}',
+            'pk': f'psypact#PROVIDER#{provider_id}',
+            'sk': f'psypact#PROVIDER#license/oh/psych#INVESTIGATION#{investigation.investigationId}',
             'type': 'investigation',
-            'compact': 'aslp',
+            'compact': 'psypact',
             'providerId': str(provider_id),
             'jurisdiction': 'oh',
-            'licenseType': 'speech-language pathologist',
+            'licenseType': 'psychologist',
             'investigationAgainst': 'license',
             'investigationId': str(investigation.investigationId),
             'submittingUser': str(investigation.submittingUser),
@@ -1615,18 +1642,17 @@ class TestDataClient(TstFunction):
 
         # Verify the complete closure update record structure
         expected_closure_update = {
-            'pk': f'aslp#PROVIDER#{provider_id}',
+            'pk': f'psypact#PROVIDER#{provider_id}',
             'sk': ANY,
             'type': 'licenseUpdate',
             'updateType': 'closingInvestigation',
-            'compact': 'aslp',
+            'compact': 'psypact',
             'providerId': str(provider_id),
             'jurisdiction': 'oh',
-            'licenseType': 'speech-language pathologist',
+            'licenseType': 'psychologist',
             'createDate': investigation.creationDate.isoformat(),
             'effectiveDate': investigation.creationDate.isoformat(),
             'previous': {
-                'npi': '0608337260',
                 'licenseNumber': 'A0608337260',
                 'ssnLastFour': '1234',
                 'givenName': 'Björk',
@@ -1696,10 +1722,10 @@ class TestDataClient(TstFunction):
         # Try to close a non-existent investigation
         with self.assertRaises(CCNotFoundException) as context:
             client.close_investigation(
-                compact='aslp',
+                compact='psypact',
                 provider_id=provider_id,
                 jurisdiction='oh',
-                license_type_abbreviation='slp',
+                license_type_abbreviation='psych',
                 investigation_id=uuid4(),
                 closing_user=str(uuid4()),
                 close_date=datetime.fromisoformat('2024-11-08T23:59:59+00:00'),
@@ -1779,10 +1805,10 @@ class TestDataClient(TstFunction):
         investigation = InvestigationData.create_new(
             {
                 'providerId': provider_id,
-                'compact': 'aslp',
+                'compact': 'psypact',
                 'jurisdiction': 'oh',
-                'licenseTypeAbbreviation': 'slp',
-                'licenseType': 'speech-language pathologist',
+                'licenseTypeAbbreviation': 'psych',
+                'licenseType': 'psychologist',
                 'investigationAgainst': 'license',
                 'submittingUser': str(uuid4()),
                 'creationDate': datetime.fromisoformat('2024-11-08T23:59:59+00:00'),
@@ -1795,10 +1821,10 @@ class TestDataClient(TstFunction):
         # Now close the investigation
         closing_user = str(uuid4())
         client.close_investigation(
-            compact='aslp',
+            compact='psypact',
             provider_id=provider_id,
             jurisdiction='oh',
-            license_type_abbreviation='slp',
+            license_type_abbreviation='psych',
             investigation_id=investigation.investigationId,
             closing_user=closing_user,
             close_date=datetime.fromisoformat('2024-11-08T23:59:59+00:00'),
@@ -1806,10 +1832,10 @@ class TestDataClient(TstFunction):
         )
         with self.assertRaises(CCNotFoundException) as context:
             client.close_investigation(
-                compact='aslp',
+                compact='psypact',
                 provider_id=provider_id,
                 jurisdiction='oh',
-                license_type_abbreviation='slp',
+                license_type_abbreviation='psych',
                 investigation_id=investigation.investigationId,
                 closing_user=closing_user,
                 close_date=datetime.fromisoformat('2024-11-08T23:59:59+00:00'),
@@ -1909,10 +1935,10 @@ class TestDataClient(TstFunction):
         investigation = InvestigationData.create_new(
             {
                 'providerId': provider_id,
-                'compact': 'aslp',
+                'compact': 'psypact',
                 'jurisdiction': 'oh',
-                'licenseTypeAbbreviation': 'slp',
-                'licenseType': 'speech-language pathologist',
+                'licenseTypeAbbreviation': 'psych',
+                'licenseType': 'psychologist',
                 'investigationAgainst': 'license',
                 'submittingUser': str(uuid4()),
                 'creationDate': datetime.fromisoformat('2024-11-08T23:59:59+00:00'),
@@ -1928,10 +1954,10 @@ class TestDataClient(TstFunction):
 
         close_date = datetime.fromisoformat('2024-11-08T23:59:59+00:00')
         client.close_investigation(
-            compact='aslp',
+            compact='psypact',
             provider_id=provider_id,
             jurisdiction='oh',
-            license_type_abbreviation='slp',
+            license_type_abbreviation='psych',
             investigation_id=investigation.investigationId,
             closing_user=closing_user,
             close_date=datetime.fromisoformat('2024-11-08T23:59:59+00:00'),
@@ -1941,8 +1967,8 @@ class TestDataClient(TstFunction):
 
         # Verify investigation record was updated with close information and encumbrance reference
         investigation_records = self.config.provider_table.query(
-            KeyConditionExpression=Key('pk').eq(f'aslp#PROVIDER#{provider_id}')
-            & Key('sk').begins_with('aslp#PROVIDER#license/oh/slp#INVESTIGATION#')
+            KeyConditionExpression=Key('pk').eq(f'psypact#PROVIDER#{provider_id}')
+            & Key('sk').begins_with('psypact#PROVIDER#license/oh/psych#INVESTIGATION#')
         )['Items']
 
         self.assertEqual(1, len(investigation_records))
@@ -1950,13 +1976,13 @@ class TestDataClient(TstFunction):
 
         # Verify the investigation record was updated with close information and encumbrance reference
         expected_investigation_close = {
-            'pk': f'aslp#PROVIDER#{provider_id}',
-            'sk': f'aslp#PROVIDER#license/oh/slp#INVESTIGATION#{investigation.investigationId}',
+            'pk': f'psypact#PROVIDER#{provider_id}',
+            'sk': f'psypact#PROVIDER#license/oh/psych#INVESTIGATION#{investigation.investigationId}',
             'type': 'investigation',
-            'compact': 'aslp',
+            'compact': 'psypact',
             'providerId': str(provider_id),
             'jurisdiction': 'oh',
-            'licenseType': 'speech-language pathologist',
+            'licenseType': 'psychologist',
             'investigationAgainst': 'license',
             'investigationId': str(investigation.investigationId),
             'submittingUser': str(investigation.submittingUser),

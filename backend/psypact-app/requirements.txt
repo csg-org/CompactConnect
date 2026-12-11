@@ -21,11 +21,11 @@ aws-cdk-lib==2.265.0
     #   -r requirements.in
     #   aws-cdk-aws-lambda-python-alpha
     #   cdk-nag
-aws-lambda-powertools==3.40.0
+aws-lambda-powertools==3.34.0
     # via -r requirements.in
-boto3==1.44.1
+boto3==1.43.74
     # via -r requirements.in
-botocore==1.44.1
+botocore==1.43.74
     # via
     #   boto3
     #   s3transfer
@@ -53,7 +53,7 @@ jsii==1.139.0
     #   aws-cdk-lib
     #   cdk-nag
     #   constructs
-marshmallow==4.4.0
+marshmallow==4.3.1
     # via -r requirements.in
 publication==0.0.3
     # via
@@ -71,7 +71,7 @@ python-dateutil==2.9.0.post0
     #   jsii
 pyyaml==6.0.3
     # via -r requirements.in
-s3transfer==0.19.3
+s3transfer==0.19.2
     # via boto3
 six==1.17.0
     # via python-dateutil

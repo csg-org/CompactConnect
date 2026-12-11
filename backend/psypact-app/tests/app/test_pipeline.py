@@ -10,7 +10,7 @@ from aws_cdk.aws_cognito import (
     CfnUserPoolResourceServer,
     CfnUserPoolRiskConfigurationAttachment,
 )
-from aws_cdk.aws_lambda import CfnFunction, CfnLayerVersion
+from aws_cdk.aws_lambda import CfnLayerVersion
 from aws_cdk.aws_ssm import CfnParameter
 
 from app import CompactConnectApp
@@ -301,9 +301,11 @@ class TestBackendPipeline(TstAppABC, TestCase):
                 props={'Value': {'Ref': list(layers.keys())[0]}},
             )
 
-    def test_synth_does_not_wire_provider_users_bucket_military_event_handler(self):
+    def test_synth_wires_provider_users_bucket_upload_handler(self):
+        """Object uploads finish military-affiliation initialization."""
         persistent_stack = self.app.test_backend_pipeline_stack.test_stage.persistent_stack
-        self.assertFalse(hasattr(persistent_stack.provider_users_bucket, 'process_events_handler'))
+        handler = persistent_stack.provider_users_bucket.process_events_handler
+        self.assertEqual('V1ProcessProviderS3EventsHandler', handler.node.id)
 
 
 class TestBackendPipelineVulnerable(TestCase):

@@ -1,5 +1,34 @@
 {
   "properties": {
+    "authorizations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "authorizationType": {
+            "enum": [
+              "APIT",
+              "TAP"
+            ],
+            "type": "string"
+          },
+          "dateOfExpiration": {
+            "format": "date",
+            "pattern": "^[12]{1}[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "authorizationType",
+          "dateOfExpiration",
+          "isActive"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
     "licenses": {
       "items": {
         "properties": {
@@ -2282,7 +2311,8 @@
     "birthMonthDay",
     "licenses",
     "privileges",
-    "militaryAffiliations"
+    "militaryAffiliations",
+    "authorizations"
   ],
   "type": "object",
   "$schema": "http://json-schema.org/draft-04/schema#"

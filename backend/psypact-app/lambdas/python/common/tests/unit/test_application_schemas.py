@@ -1,9 +1,12 @@
+import json
 import os
 from copy import deepcopy
 from unittest import TestCase
 
+from tests import TEST_JURISDICTIONS
+
 os.environ.setdefault('COMPACTS', '["aslp", "octp", "coun", "psypact"]')
-os.environ.setdefault('JURISDICTIONS', '["oh"]')
+os.environ['JURISDICTIONS'] = json.dumps(TEST_JURISDICTIONS)
 
 from cc_common.applicants.schema.api import (  # noqa: E402
     ApplicationResponseSchema,

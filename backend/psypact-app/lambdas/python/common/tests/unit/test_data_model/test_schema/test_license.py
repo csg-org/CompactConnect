@@ -237,22 +237,24 @@ class TestLicenseRecordSchema(TstLambdas):
 
 
 class TestLicenseUpdateRecordSchema(TstLambdas):
-    @patch('cc_common.config.datetime', autospec=True)
-    def test_load_dump(self, mock_datetime):
+    def test_load_dump(self):
         from cc_common.data_model.schema.license.record import LicenseUpdateRecordSchema
 
-        # We want to inspect how time-based fields are serialized in this schema, so we'll have to mock datetime.now
-        # for predictable results
-        mock_datetime.now.return_value = datetime(2020, 4, 7, 12, 59, 59, tzinfo=UTC)
+        # BaseRecordSchema stamps dateOfUpdate from the config object it imported.
+        # setUpClass later replaces common_lambdas.config.config, so patch the class
+        # of the object the schema method still holds.
+        from common_lambdas.data_model.schema import base_record
+
+        fixed_now = datetime(2020, 4, 7, 12, 59, 59, tzinfo=UTC)
 
         schema = LicenseUpdateRecordSchema()
 
         with open('tests/resources/dynamo/license-update.json') as f:
             record = json.load(f)
 
-        loaded_record = schema.load(record)
-
-        dumped_record = schema.dump(loaded_record)
+        with patch.object(type(base_record.config), 'current_standard_datetime', fixed_now):
+            loaded_record = schema.load(record)
+            dumped_record = schema.dump(loaded_record)
 
         # Round-trip SERDE with a fixed timestamp demonstrates that our sk generation is deterministic for the same
         # input values, which is an important property for this schema.

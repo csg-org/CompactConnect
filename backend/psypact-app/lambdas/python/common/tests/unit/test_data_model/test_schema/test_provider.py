@@ -107,9 +107,13 @@ class TestProviderRecordSchema(TstLambdas):
         new_date_of_update = datetime(2025, 2, 1, 0, 0, 0, tzinfo=UTC)
         expected_provider_record['dateOfUpdate'] = old_date_of_update.isoformat()
 
+        # The schema stamps dateOfUpdate from the config object it imported, which
+        # setUpClass does not replace.
+        from common_lambdas.data_model.schema import base_record
+
         schema = ProviderRecordSchema()
 
-        with patch('cc_common.config._Config.current_standard_datetime', new_date_of_update):
+        with patch.object(type(base_record.config), 'current_standard_datetime', new_date_of_update):
             loaded_record = schema.load(expected_provider_record.copy())
             # Verify we have the expected _old_ dateOfUpdate on load
             self.assertEqual(loaded_record['dateOfUpdate'], old_date_of_update)
