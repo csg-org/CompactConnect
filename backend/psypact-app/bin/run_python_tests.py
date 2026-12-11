@@ -125,10 +125,11 @@ def run_tests(cov: Coverage, args):
 
                 # Exit code 5 means the tests directory has no test modules. Several
                 # lambdas only re-export shared handlers, so that is not a failure.
+                # Keep going after a real failure so one run reports every directory.
                 if test_result == pytest.ExitCode.NO_TESTS_COLLECTED:
                     sys.stdout.write(f'No tests in {test_dir}\n')
                 elif test_result != 0 and exit_code == 0:
-                    return test_result
+                    exit_code = test_result
 
                 # Restore the original environment
                 os.environ = original_env  # noqa: B003
