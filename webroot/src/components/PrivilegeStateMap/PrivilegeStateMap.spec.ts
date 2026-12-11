@@ -162,7 +162,7 @@ describe('PrivilegeStateMap component', async () => {
         expect(labels).to.include.members(['VT', 'RI', 'DC', 'AS', 'MP']);
         expect(labels).to.not.include('Rhode Island');
         expect(wrapper.findAll('line')).to.have.lengthOf(9);
-        expect(wrapper.findAll('.callout-badge')).to.have.lengthOf(14);
+        expect(wrapper.findAll('.callout-badge')).to.have.lengthOf(14); // 8 small northeastern states + DC + 5 territories get badges with lines
     });
     it('should hide the map from assistive technology', async () => {
         const wrapper = await mountShallow(PrivilegeStateMap);
