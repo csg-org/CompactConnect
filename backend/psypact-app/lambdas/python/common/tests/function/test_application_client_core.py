@@ -1,8 +1,16 @@
+import json
 import os
+
+from tests import TEST_JURISDICTIONS
+
+# Attestation schemas freeze COMPACTS and JURISDICTIONS when the schema package
+# is imported, which happens at collection, before TstLambdas.setUpClass.
+os.environ.setdefault('COMPACTS', '["aslp", "octp", "coun", "psypact"]')
+os.environ['JURISDICTIONS'] = json.dumps(TEST_JURISDICTIONS)
 
 import boto3
 from boto3.dynamodb.conditions import Key
-from cc_common.applicants.application_client import task_token_hash
+from cc_common.applicants.application_client import task_token_hash  # noqa: E402
 from cc_common.applicants.application_state import SectionName, StateName
 from cc_common.applicants.attestation_seed import seed_application_attestations
 from cc_common.psypact_config import PsypactConfig
