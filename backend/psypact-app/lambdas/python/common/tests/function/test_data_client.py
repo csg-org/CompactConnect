@@ -12,6 +12,21 @@ from moto import mock_aws
 from tests.function import TstFunction
 
 
+def _aslp_license_record() -> dict:
+    """The shared license fixture is a PSYPACT psychologist record.
+
+    These tests store it beside the aslp provider and Nebraska speech-language
+    pathologist privilege, and they look the license up as Ohio ``slp``.
+    """
+    with open('tests/resources/dynamo/license.json') as f:
+        license_record = json.load(f)
+    license_record['compact'] = 'aslp'
+    license_record['licenseType'] = 'speech-language pathologist'
+    for key in ('pk', 'sk', 'licenseGSIPK'):
+        license_record[key] = license_record[key].replace('psypact', 'aslp').replace('/psych#', '/slp#')
+    return license_record
+
+
 @mock_aws
 @patch('common_lambdas.config._Config.current_standard_datetime', datetime.fromisoformat('2024-11-08T23:59:59+00:00'))
 @patch('cc_common.config._Config.current_standard_datetime', datetime.fromisoformat('2024-11-08T23:59:59+00:00'))
@@ -46,8 +61,7 @@ class TestDataClient(TstFunction):
 
         provider_id = self._load_provider_data()
 
-        with open('tests/resources/dynamo/license.json') as f:
-            license_record = json.load(f)
+        license_record = _aslp_license_record()
 
         self._provider_table.put_item(
             Item={
@@ -78,9 +92,7 @@ class TestDataClient(TstFunction):
             privilege_record = json.load(f)
         self._provider_table.put_item(Item=privilege_record)
 
-        with open('tests/resources/dynamo/license.json') as f:
-            license_record = json.load(f)
-        self._provider_table.put_item(Item=license_record)
+        self._provider_table.put_item(Item=_aslp_license_record())
 
         with open('tests/resources/dynamo/provider-ssn.json') as f:
             provider_ssn_record = json.load(f)
@@ -1291,7 +1303,6 @@ class TestDataClient(TstFunction):
             'createDate': investigation.creationDate.isoformat(),
             'effectiveDate': investigation.creationDate.isoformat(),
             'previous': {
-                'npi': '0608337260',
                 'licenseNumber': 'A0608337260',
                 'ssnLastFour': '1234',
                 'givenName': 'Björk',
@@ -1627,7 +1638,6 @@ class TestDataClient(TstFunction):
             'createDate': investigation.creationDate.isoformat(),
             'effectiveDate': investigation.creationDate.isoformat(),
             'previous': {
-                'npi': '0608337260',
                 'licenseNumber': 'A0608337260',
                 'ssnLastFour': '1234',
                 'givenName': 'Björk',
