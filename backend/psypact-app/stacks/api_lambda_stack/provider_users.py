@@ -458,6 +458,7 @@ class ProviderUsersLambdas:
         self.provider_users_stack.provider_users.grant(handler, 'cognito-idp:AdminDeleteUser')
         self.persistent_stack.rate_limiting_table.grant_read_write_data(handler)
         self.persistent_stack.email_notification_service_lambda.grant_invoke(handler)
+        self.recaptcha_secret.grant_read(handler)
 
         NagSuppressions.add_resource_suppressions_by_path(
             stack,
@@ -467,7 +468,7 @@ class ProviderUsersLambdas:
                     'id': 'AwsSolutions-IAM5',
                     'reason': 'The actions in this policy are specifically what this lambda needs '
                     'and are scoped to the provider table, the rate limiting table, the user pool, '
-                    'and the email notification lambda.',
+                    'the email notification lambda, and the reCAPTCHA secret.',
                 },
             ],
         )
