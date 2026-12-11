@@ -193,7 +193,7 @@ class TestProviderUsersApi(TestApi):
 
         api_lambda_stack_template.has_resource_properties(
             type=CfnFunction.CFN_RESOURCE_TYPE_NAME,
-            props={'Handler': 'handlers.provider_users.provider_users_api_handler'},
+            props={'Handler': 'provider_users_api_handler.provider_users_api_handler'},
         )
 
         post_method_request_model_logical_id_capture = Capture()
