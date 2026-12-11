@@ -19,8 +19,6 @@ const populateValidForm = (component): void => {
     component.formData.firstName.value = 'Test';
     component.formData.lastName.value = 'User';
     component.formData.email.value = 'test@example.com';
-    component.formData.newPassword.value = 'Test-Password-123!';
-    component.formData.confirmPassword.value = 'Test-Password-123!';
 };
 
 describe('RegisterLicenseePsypact page', async () => {
@@ -37,35 +35,10 @@ describe('RegisterLicenseePsypact page', async () => {
         expect(wrapper.find('#first-name').exists()).to.equal(true);
         expect(wrapper.find('#last-name').exists()).to.equal(true);
         expect(wrapper.find('#email').exists()).to.equal(true);
-        expect(wrapper.find('#new-password').exists()).to.equal(true);
-        expect(wrapper.find('#confirm-password').exists()).to.equal(true);
+        expect(wrapper.find('#new-password').exists()).to.equal(false);
+        expect(wrapper.find('#confirm-password').exists()).to.equal(false);
         expect(wrapper.find('input#password').exists()).to.equal(true);
         expect(wrapper.find('.register-licensee-psypact-summary-container').exists()).to.equal(false);
-    });
-    it('should not proceed to confirmation when passwords do not match', async () => {
-        const wrapper = await mountShallow(RegisterLicenseePsypact);
-        const component = wrapper.vm;
-
-        populateValidForm(component);
-        component.formData.confirmPassword.value = 'Different-Password-123!';
-        await component.handleProceedToConfirmation();
-
-        expect(component.isConfirmationScreen).to.equal(false);
-        expect(component.formData.confirmPassword.isValid).to.equal(false);
-        expect(component.formData.confirmPassword.errorMessage).to.equal('Passwords must match');
-    });
-    it('should not proceed to confirmation when the password ends with a space', async () => {
-        const wrapper = await mountShallow(RegisterLicenseePsypact);
-        const component = wrapper.vm;
-
-        populateValidForm(component);
-        component.formData.newPassword.value = 'abcdefghij1 ';
-        component.formData.confirmPassword.value = 'abcdefghij1 ';
-        await component.handleProceedToConfirmation();
-
-        expect(component.isConfirmationScreen).to.equal(false);
-        expect(component.formData.newPassword.isValid).to.equal(false);
-        expect(component.formData.newPassword.errorMessage).to.equal('Must not begin or end with a space');
     });
     it('should not proceed to confirmation when the form is invalid', async () => {
         const wrapper = await mountShallow(RegisterLicenseePsypact);
@@ -88,7 +61,6 @@ describe('RegisterLicenseePsypact page', async () => {
         expect(wrapper.find('.summary-first-name').text()).to.equal('Test');
         expect(wrapper.find('.summary-last-name').text()).to.equal('User');
         expect(wrapper.find('.summary-email').text()).to.equal('test@example.com');
-        expect(wrapper.find('.register-licensee-psypact-summary-container').text()).to.not.contain('Test-Password-123!');
     });
     it('should return to the form from confirmation', async () => {
         const wrapper = await mountShallow(RegisterLicenseePsypact);
@@ -111,7 +83,6 @@ describe('RegisterLicenseePsypact page', async () => {
             givenName: 'Test',
             familyName: 'User',
             email: 'test@example.com',
-            password: 'Test-Password-123!',
         });
     });
     it('should submit the psypact registration request and show success', async () => {
@@ -129,7 +100,6 @@ describe('RegisterLicenseePsypact page', async () => {
                 givenName: 'Test',
                 familyName: 'User',
                 email: 'test@example.com',
-                password: 'Test-Password-123!',
             },
         })).to.equal(true);
         expect(component.isFormSuccessful).to.equal(true);
@@ -223,8 +193,8 @@ describe('RegisterLicenseePsypact page', async () => {
         component.resetForm();
 
         expect(component.formData.firstName.value).to.equal('');
-        expect(component.formData.newPassword.value).to.equal('');
-        expect(component.formData.confirmPassword.value).to.equal('');
+        expect(component.formData.lastName.value).to.equal('');
+        expect(component.formData.email.value).to.equal('');
         expect(component.isConfirmationScreen).to.equal(false);
     });
     it('should mock populate a valid form', async () => {

@@ -1921,6 +1921,32 @@ describe('User Store Actions', async () => {
         expect(application.personalInformation.lastName).to.equal('Applicant');
         expect(fetched.personalInformation.firstName).to.equal('Updated');
     });
+    it('should successfully start update application request (submission with payment data)', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id' }) };
+        const data = {
+            id: '7',
+            attestations: [{ attestationId: 'submission-does-not-guarantee-approval', version: '1', value: true }],
+            opaqueData: { dataDescriptor: 'test-descriptor', dataValue: 'test-value' },
+        };
+
+        const application = await actions.updateApplicationRequestLicensee({ commit, dispatch, state }, { data });
+
+        mockDataApi.resetCreatedApplications();
+
+        expect(application).to.be.an.instanceof(Application);
+        expect(application.status).to.equal(ApplicationStatus.SUBMITTED);
+        expect(application.submitted).to.be.a('string');
+        expect(application.attestations).to.matchPattern([{
+            attestationId: 'submission-does-not-guarantee-approval',
+            text: 'I acknowledge this submission does not guarantee approval and that my application fee is non-refundable.',
+            version: '1',
+            value: true,
+        }]);
+        expect((application as any).opaqueData).to.equal(undefined);
+        expect(application.personalInformation.firstName).to.equal('Test');
+    });
     it('should successfully start update application request (intentional error)', async () => {
         const commit = sinon.spy();
         const dispatch = sinon.spy();

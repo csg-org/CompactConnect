@@ -2975,6 +2975,126 @@ export const applicantApplications = [
         },
     },
     // ========================================================
+    // =   COMPLETED READY TO PAY (APIT + TAP, TAP WAIVED)    =
+    // ========================================================
+    {
+        id: '7',
+        created: moment().subtract(1, 'week').format(serverDatetimeFormat),
+        submitted: null,
+        completed: null,
+        types: ['apit', 'tap'],
+        isRenewal: false,
+        status: 'started',
+        reviews: [],
+        attestations: getUnansweredAttestationResponses(attestationResponsesSubmit),
+        paymentCompensated: ['tap'],
+        personalInformation: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            firstName: 'Test',
+            middleName: null,
+            lastName: 'Applicant',
+            suffix: null,
+            phone: '+13035550100',
+            altPhone: null,
+            dob: moment().subtract(50, 'years').format(serverDateFormat),
+            ssnLastFour: '1111',
+            npi: '1111111111',
+            gender: 'male',
+            professionalName: 'Test Applicant, PhD.',
+            citizenship: 'us',
+            placeOfBirth: 'Springfield',
+            languages: ['en'],
+            mailingAddress1: '123 Fake St',
+            mailingAddress2: null,
+            mailingCity: 'Springfield',
+            mailingState: 'co',
+            mailingZip: '11111',
+        },
+        licenseHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            ePassport: {
+                mobilityNumber: '1111111',
+                issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+            },
+            ipc: {
+                mobilityNumber: '2222222',
+                issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+            },
+            licenses: [
+                {
+                    state: 'co',
+                    issueDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    licenseNumber: '1111111111',
+                    status: 'active',
+                },
+            ],
+        },
+        education: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            nameAtTime: 'Test Applicant',
+            institution: 'University of Psychology',
+            city: 'Springfield',
+            state: 'co',
+            degreeType: 'phd',
+            program: 'Clinical Psychology',
+            department: 'Psychology',
+            conferredDate: moment().subtract(7, 'months').format(serverDateFormat),
+            isCompleted: true,
+            accreditingBody: 'University of Psychology',
+            accreditingYear: moment().subtract(7, 'months').format('YYYY'),
+            isAccreditedByAuthority: true,
+            isProgramEquivalent: true,
+            accreditingContact: getBlankAccreditingContact(),
+            hasResidence: true,
+            transcripts: [],
+        },
+        conductHistory: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            attestations: attestationResponsesConduct.map((response) => ({ ...response })),
+            convictions: [],
+            notes: null,
+            documents: [],
+        },
+        homeState: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            applicationTypes: [
+                {
+                    applicationType: 'apit',
+                    state: 'co',
+                    startDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    isActiveMilitary: false,
+                    militaryDocuments: [],
+                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
+                },
+                {
+                    applicationType: 'tap',
+                    state: 'co',
+                    startDate: moment().subtract(6, 'months').format(serverDateFormat),
+                    isActiveMilitary: false,
+                    militaryDocuments: [],
+                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
+                },
+            ],
+        },
+        acknowledgements: {
+            applicantStatus: 'complete',
+            reviewStatus: 'awaiting-applicant',
+            reviews: [],
+            attestations: attestationResponsesAcknowledgements.map((response) => ({ ...response })),
+            signatureName: 'Test Applicant',
+        },
+    },
+    // ========================================================
     // =         COMPLETED READY TO SUBMIT (APIT + TAP)       =
     // ========================================================
     {
@@ -2986,7 +3106,7 @@ export const applicantApplications = [
         isRenewal: false,
         status: 'started',
         reviews: [],
-        attestations: [],
+        attestations: getUnansweredAttestationResponses(attestationResponsesSubmit),
         paymentCompensated: ['apit', 'tap'],
         personalInformation: {
             applicantStatus: 'complete',
@@ -3763,6 +3883,11 @@ export const applicationConfig = {
             amount: 50,
         },
     ],
+    isSandbox: true,
+    paymentProcessorPublicFields: {
+        apiLoginId: process.env.VUE_APP_MOCK_API_PAYMENT_LOGIN_ID,
+        publicClientKey: process.env.VUE_APP_MOCK_API_PAYMENT_CLIENT_KEY,
+    },
 };
 
 // =========================================================================================

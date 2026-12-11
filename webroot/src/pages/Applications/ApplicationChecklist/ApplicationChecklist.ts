@@ -158,9 +158,9 @@ class ApplicationChecklist extends Vue {
     }
 
     get continueLabel(): string {
-        return (this.application?.isFeeWaived())
-            ? this.$t('application.continueToSubmission')
-            : this.$t('application.continueToPayment');
+        return (this.application?.isPaymentRequired())
+            ? this.$t('application.continueToPayment')
+            : this.$t('application.continueToSubmission');
     }
 
     //
@@ -212,7 +212,10 @@ class ApplicationChecklist extends Vue {
     }
 
     continueApplication(): void {
-        console.log('continue application', this.applicationId);
+        this.$router.push({
+            name: 'ApplicationPaymentSummary',
+            params: { compact: this.$route.params.compact, applicationId: this.applicationId },
+        });
     }
 
     //

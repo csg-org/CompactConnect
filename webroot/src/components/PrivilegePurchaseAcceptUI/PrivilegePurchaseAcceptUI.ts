@@ -96,7 +96,7 @@ class PrivilegePurchaseAcceptUI extends Vue {
         const scriptSrc = (this.isSandboxMode)
             ? 'https://jstest.authorize.net/v3/AcceptUI.js'
             : 'https://js.authorize.net/v3/AcceptUI.js';
-        const componentContainer = document.getElementById('finalize-privilege-purchase-container');
+        const componentContainer = this.$el as HTMLElement | null;
         const script = document.createElement('script');
 
         // AcceptUI library expects handler function to be on the window object

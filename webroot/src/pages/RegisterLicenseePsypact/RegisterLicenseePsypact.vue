@@ -55,20 +55,6 @@
                             <InputText :formInput="formData.firstName" />
                             <InputText :formInput="formData.lastName" />
                             <InputText :formInput="formData.email" />
-                            <InputPassword
-                                :formInput="formData.newPassword"
-                                :joiMessages="joiMessages"
-                                :showEyeIcon="true"
-                                @input="validatePasswordMatch"
-                            />
-                            <InputPassword
-                                :formInput="formData.confirmPassword"
-                                :joiMessages="joiMessages"
-                                :showEyeIcon="true"
-                                :showRequirements="false"
-                                @input="validatePasswordMatch"
-                                @blur="validatePasswordMatch"
-                            />
                             <InputSubmit
                                 :formInput="formData.handleSubmitInitial"
                                 @click.prevent="handleProceedToConfirmation"
