@@ -161,7 +161,9 @@ class PaymentSummary extends mixins(MixinForm) {
     }
 
     get isSubmitEnabled(): boolean {
-        return this.isSubmitAvailable && this.isFormValid && !this.isFormLoading;
+        const canSubmitPayment = !this.isPaymentRequired || Boolean(this.paymentSdkConfig);
+
+        return this.isSubmitAvailable && this.isFormValid && !this.isFormLoading && canSubmitPayment;
     }
 
     get applicationTypeConfigs(): Array<ApplicationTypeConfig> {

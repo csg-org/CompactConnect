@@ -15,6 +15,7 @@ import { CompactSerializer, CompactType } from '@models/Compact/Compact.model';
 import { Application, ApplicationStatus } from '@models/Application/Application.model';
 import { dataApi as mockDataApi } from '@network/mocks/mock.data.api';
 import store from '@store/index';
+import { MutationTypes } from '@store/user/user.mutations';
 import { nextTick } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import _ from 'lodash';
@@ -131,6 +132,30 @@ describe('PaymentSummary page', async () => {
         await wrapper.find('#submit-attestation').setValue(true);
 
         expect(wrapper.findComponent(PrivilegePurchaseAcceptUI).props('isEnabled')).to.equal(true);
+        expect(wrapper.find('.payment-overlay-button').exists()).to.equal(false);
+    });
+    it('should keep the payment overlay until the payment config is available', async () => {
+        const wrapper = await mountPage('7');
+        const component = wrapper.vm;
+
+        store.commit(`user/${MutationTypes.GET_APPLICATION_CONFIG_SUCCESS}`, null);
+        component.hasFetched = false;
+        component.formData.submitAttestation.value = true;
+        component.validateAll({ asTouched: true, skipErrorScroll: true });
+        await nextTick();
+
+        expect(component.paymentSdkConfig).to.equal(null);
+        expect(component.isFeeUnavailable).to.equal(false);
+        expect(component.isSubmitEnabled).to.equal(false);
+        expect(wrapper.find('.fee-unavailable').exists()).to.equal(false);
+        expect(wrapper.find('.payment-overlay-button').exists()).to.equal(true);
+        expect(wrapper.findComponent(PrivilegePurchaseAcceptUI).exists()).to.equal(false);
+
+        await store.dispatch('user/getApplicationConfigRequest', { compact: CompactType.PSYPACT });
+        await nextTick();
+
+        expect(component.isSubmitEnabled).to.equal(true);
+        expect(wrapper.findComponent(PrivilegePurchaseAcceptUI).exists()).to.equal(true);
         expect(wrapper.find('.payment-overlay-button').exists()).to.equal(false);
     });
     it('should validate the attestation when the payment overlay button is clicked', async () => {
