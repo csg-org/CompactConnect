@@ -53,7 +53,7 @@ docker==7.2.0
     # via moto
 faker==40.36.0
     # via -r requirements-dev.in
-filelock==3.32.2
+filelock==4.3.0
     # via cachecontrol
 idna==3.18
     # via requests
@@ -76,7 +76,7 @@ mdurl==0.1.2
     # via markdown-it-py
 moto[dynamodb,s3]==5.2.2
     # via -r requirements-dev.in
-msgpack==1.2.1
+msgpack==1.2.3
     # via cachecontrol
 packageurl-python==0.17.6
     # via cyclonedx-python-lib
