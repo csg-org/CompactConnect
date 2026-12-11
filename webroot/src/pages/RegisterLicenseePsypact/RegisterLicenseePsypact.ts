@@ -12,12 +12,10 @@ import {
     Watch
 } from 'vue-facing-decorator';
 import { reactive, computed, nextTick } from 'vue';
-import { passwordValidation } from '@utils/cognitoAuth';
 import MixinForm from '@components/Forms/_mixins/form.mixin';
 import Section from '@components/Section/Section.vue';
 import Card from '@components/Card/Card.vue';
 import InputText from '@components/Forms/InputText/InputText.vue';
-import InputPassword from '@components/Forms/InputPassword/InputPassword.vue';
 import InputSubmit from '@components/Forms/InputSubmit/InputSubmit.vue';
 import InputButton from '@components/Forms/InputButton/InputButton.vue';
 import CheckCircle from '@components/Icons/CheckCircle/CheckCircle.vue';
@@ -31,7 +29,6 @@ import Joi from 'joi';
         Section,
         Card,
         InputText,
-        InputPassword,
         InputSubmit,
         InputButton,
         CheckCircle,
@@ -99,20 +96,6 @@ class RegisterLicenseePsypact extends mixins(MixinForm) {
                 autocomplete: 'email',
                 validation: Joi.string().required().email({ tlds: false }).messages(this.joiMessages.string),
             }),
-            newPassword: new FormInput({
-                id: 'new-password',
-                name: 'new-password',
-                label: computed(() => this.$t('common.password')),
-                autocomplete: 'new-password',
-                validation: passwordValidation(this.joiMessages),
-            }),
-            confirmPassword: new FormInput({
-                id: 'confirm-password',
-                name: 'confirm-password',
-                label: computed(() => this.$t('common.confirmPassword')),
-                autocomplete: 'new-password',
-                validation: Joi.string().required().messages(this.joiMessages.string),
-            }),
             handleSubmitInitial: new FormInput({
                 isSubmitInput: true,
                 id: 'submit-initial',
@@ -145,24 +128,8 @@ class RegisterLicenseePsypact extends mixins(MixinForm) {
         recaptchaContainer.appendChild(scriptEl);
     }
 
-    validatePasswordMatch(): void {
-        const confirmPasswordInput = this.formData.confirmPassword;
-        const { newPassword, confirmPassword } = this.formValues;
-
-        if (confirmPasswordInput && confirmPasswordInput.isTouched && newPassword !== confirmPassword) {
-            confirmPasswordInput.errorMessage = this.$t('common.passwordsMustMatch');
-            confirmPasswordInput.isValid = false;
-            this.checkValidForAll();
-        } else if (confirmPasswordInput && confirmPasswordInput.isTouched) {
-            confirmPasswordInput.errorMessage = '';
-            confirmPasswordInput.isValid = true;
-            this.checkValidForAll();
-        }
-    }
-
     async handleSubmit(): Promise<void> {
         this.validateAll({ asTouched: true });
-        this.validatePasswordMatch();
 
         if (this.isFormValid) {
             this.startFormLoading();
@@ -195,7 +162,6 @@ class RegisterLicenseePsypact extends mixins(MixinForm) {
 
     async handleProceedToConfirmation(): Promise<void> {
         this.validateAll({ asTouched: true });
-        this.validatePasswordMatch();
 
         if (this.isFormValid) {
             this.isConfirmationScreen = true;
@@ -232,14 +198,12 @@ class RegisterLicenseePsypact extends mixins(MixinForm) {
             firstName,
             lastName,
             email,
-            newPassword,
         } = this.formValues;
 
         return {
             givenName: firstName,
             familyName: lastName,
             email,
-            password: newPassword,
         };
     }
 
@@ -289,8 +253,6 @@ class RegisterLicenseePsypact extends mixins(MixinForm) {
         this.formData.firstName.value = '';
         this.formData.lastName.value = '';
         this.formData.email.value = '';
-        this.formData.newPassword.value = '';
-        this.formData.confirmPassword.value = '';
         this.isFormLoading = false;
         this.isFormSuccessful = false;
         this.isConfirmationScreen = false;
@@ -303,11 +265,8 @@ class RegisterLicenseePsypact extends mixins(MixinForm) {
         this.formData.firstName.value = 'Test';
         this.formData.lastName.value = 'User';
         this.formData.email.value = 'test@example.com';
-        this.formData.newPassword.value = 'Test-Password-123!';
-        this.formData.confirmPassword.value = 'Test-Password-123!';
         await nextTick();
         this.validateAll({ asTouched: true });
-        this.validatePasswordMatch();
     }
 
     //
