@@ -659,30 +659,21 @@ domain is first created. It ensures the indices/aliases exist with the correct m
 
 #### Index Mapping
 
-Each provider document contains all information you would see from the provider detail api endpoint with `readGeneral` permission. See the [application code](../../lambdas/python/search/handlers/manage_opensearch_indices.py) for the current mapping definition.
+Each OpenSearch document is one license. The document id is `providerId#jurisdiction#licenseType`. Privileges for a license type are stored on that type's home-license document. The mapping is the shared Cosmetology mapping in `backend/common-python/lambdas/search/opensearch_client.py`. It does not add NPI, military affiliations, or attestations.
 
 The index uses a custom ASCII-folding analyzer for name fields, which allows searching for names with international
 characters using their ASCII equivalents (e.g., searching "Jose" matches "José").
 
 ### Search API Endpoints
 
-The Search API provides two endpoints for querying the OpenSearch domain:
+The staff Search API has one endpoint for querying the OpenSearch domain:
 
 #### Provider Search
 ```
 POST /v1/compacts/{compact}/providers/search
 ```
 
-Returns provider records matching the query. Response includes the full provider document with licenses, privileges,
-and military affiliations.
-
-#### Privilege CSV Export
-```
-POST /v1/compacts/{compact}/privileges/export
-```
-
-Returns flattened privilege records. This endpoint queries the same provider index but extracts and flattens
-privileges, combining privilege data with license data to provide a denormalized list of objects which are then exported to a CSV file for downloading.
+Returns one hit per indexed license.
 
 ### Document Indexing
 
@@ -696,8 +687,8 @@ OpenSearch. This function is invoked manually through the AWS Console for:
 The function:
 1. Scans the provider table using the `providerDateOfUpdate` GSI
 2. Retrieves complete provider records for each provider
-3. Sanitizes data using `ProviderGeneralResponseSchema`
-4. Bulk indexes documents
+3. Builds one sanitized document per license with `ProviderOpenSearchDocumentSchema`
+4. Bulk indexes those documents under `providerId#jurisdiction#licenseType`
 
 **Resumable Processing**: If the function approaches the 15-minute Lambda timeout, it returns pagination information in the 
 `resumeFrom` field that can be passed as lambda input to continue processing:
@@ -728,7 +719,7 @@ To keep the OpenSearch index synchronized with changes in the provider DynamoDB 
 
 2. **EventBridge Pipe**: An EventBridge Pipe reads events from the DynamoDB stream and forwards them to an SQS queue.
 
-3. **Provider Update Ingest Lambda**: The Lambda function processes SQS message batches, determines the providers that were modified, and upserts their latest information into the appropriate OpenSearch index.
+3. **Provider Update Ingest Lambda**: The Lambda function processes SQS message batches, determines the providers that were modified, and upserts one document per remaining license into the appropriate OpenSearch index.
 
 ### Monitoring and Alarms
 

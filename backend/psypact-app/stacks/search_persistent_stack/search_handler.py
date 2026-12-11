@@ -1,16 +1,17 @@
 from aws_cdk import Duration
 from aws_cdk.aws_cloudwatch import Alarm, ComparisonOperator, TreatMissingData
 from aws_cdk.aws_cloudwatch_actions import SnsAction
+from aws_cdk.aws_dynamodb import ITable
 from aws_cdk.aws_ec2 import SubnetSelection
 from aws_cdk.aws_iam import IRole
 from aws_cdk.aws_logs import FilterPattern, MetricFilter, RetentionDays
 from aws_cdk.aws_opensearchservice import Domain
 from aws_cdk.aws_sns import ITopic
 from cdk_nag import NagSuppressions
-from common_constructs.python_function import PythonFunction
 from common_constructs.stack import Stack
 from constructs import Construct
 
+from common_constructs.psypact_python_function import PythonFunction
 from stacks.vpc_stack import VpcStack
 
 
@@ -27,6 +28,7 @@ class SearchHandler(Construct):
         scope: Construct,
         construct_id: str,
         opensearch_domain: Domain,
+        compact_configuration_table: ITable,
         vpc_stack: VpcStack,
         vpc_subnets: SubnetSelection,
         lambda_role: IRole,
@@ -38,6 +40,7 @@ class SearchHandler(Construct):
         :param scope: The scope of the construct
         :param construct_id: The id of the construct
         :param opensearch_domain: The reference to the OpenSearch domain resource
+        :param compact_configuration_table: Jurisdiction configuration, used to find data-live states
         :param vpc_stack: The VPC stack
         :param vpc_subnets: The VPC subnets for Lambda deployment
         :param lambda_role: The IAM role for the Lambda function
@@ -80,6 +83,7 @@ class SearchHandler(Construct):
             log_retention=RetentionDays.ONE_MONTH,
             environment={
                 'OPENSEARCH_HOST_ENDPOINT': opensearch_domain.domain_endpoint,
+                'COMPACT_CONFIGURATION_TABLE_NAME': compact_configuration_table.table_name,
                 **stack.common_env_vars,
             },
             timeout=Duration.seconds(29),
@@ -90,6 +94,7 @@ class SearchHandler(Construct):
             alarm_topic=alarm_topic,
         )
         opensearch_domain.grant_read(self.public_handler)
+        compact_configuration_table.grant_read_data(self.public_handler)
 
         # Create metric filter and alarm for public handler errors
         public_error_log_metric = MetricFilter(

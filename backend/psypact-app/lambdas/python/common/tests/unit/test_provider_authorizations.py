@@ -85,6 +85,36 @@ class TestAuthorizationResponseSchemas(TstLambdas):
                 loaded = schema_cls().load(self.provider)
                 self.assertEqual(self.provider['authorizations'], loaded['authorizations'])
 
+    def test_public_detail_schema_keeps_a_generated_privilege_and_license(self):
+        from cc_common.data_model.psypact_privilege_schema import PsypactJccProviderPublicResponseSchema
+
+        provider = dict(self.provider)
+        provider['authorizations'] = self.provider['authorizations']
+        provider['privileges'] = [
+            {
+                'type': 'privilege',
+                'providerId': provider['providerId'],
+                'compact': 'aslp',
+                'jurisdiction': 'ne',
+                'licenseJurisdiction': 'oh',
+                'licenseType': 'speech-language pathologist',
+                'dateOfExpiration': '2025-04-04',
+                'privilegeAuthorizationType': 'APIT',
+                'administratorSetStatus': 'active',
+                'status': 'active',
+                'adverseActions': [],
+                'investigations': [],
+            }
+        ]
+
+        loaded = PsypactJccProviderPublicResponseSchema().load(provider)
+
+        self.assertEqual('APIT', loaded['privileges'][0]['privilegeAuthorizationType'])
+        self.assertNotIn('privilegeId', loaded['privileges'][0])
+        self.assertNotIn('dateOfIssuance', loaded['privileges'][0])
+        self.assertEqual('A0608337260', loaded['licenses'][0]['licenseNumber'])
+        self.assertNotIn('authorizations', loaded)
+
     def test_public_schemas_drop_authorizations(self):
         from cc_common.data_model.psypact_privilege_schema import (
             PsypactJccProviderPublicResponseSchema,

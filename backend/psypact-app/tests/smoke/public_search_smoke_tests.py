@@ -12,6 +12,7 @@ from _common_smoke import add_common_python_to_path
 add_common_python_to_path()
 
 from common_smoke_test import public_search_smoke_tests as shared  # noqa: E402
+from provider_fixture import disposable_provider  # noqa: E402
 from smoke_common import (  # noqa: E402
     SmokeTestFailureException,
     call_public_get_provider,
@@ -117,17 +118,19 @@ def test_public_lookup_does_not_match_against_old_license_records(provider_conte
 
 if __name__ == '__main__':
     load_smoke_test_env()
-    shared.COMPACT = 'psypact'
-    shared.TEST_JURISDICTION = 'ne'
-    shared._assert_license_eligibility_for_smoke_license = (  # noqa: SLF001
-        _assert_license_eligibility_for_smoke_license
-    )
-    provider_context = shared.test_public_search_endpoints_returns_details_of_provider()
-    shared.test_public_query_endpoint_returns_ineligible_license_if_license_is_expired(
-        provider_context=provider_context
-    )
-    shared.test_public_query_endpoint_returns_ineligible_license_if_license_is_marked_by_jurisdiction_as_ineligible(
-        provider_context=provider_context
-    )
-    test_public_lookup_does_not_match_against_old_license_records(provider_context=provider_context)
-    logger.info('All public search smoke tests completed successfully.')
+    with disposable_provider('public-search'):
+        shared.COMPACT = 'psypact'
+        shared.TEST_JURISDICTION = 'ne'
+        shared._assert_license_eligibility_for_smoke_license = (  # noqa: SLF001
+            _assert_license_eligibility_for_smoke_license
+        )
+        wait_for_opensearch_sync()
+        provider_context = shared.test_public_search_endpoints_returns_details_of_provider()
+        shared.test_public_query_endpoint_returns_ineligible_license_if_license_is_expired(
+            provider_context=provider_context
+        )
+        shared.test_public_query_endpoint_returns_ineligible_license_if_license_is_marked_by_jurisdiction_as_ineligible(
+            provider_context=provider_context
+        )
+        test_public_lookup_does_not_match_against_old_license_records(provider_context=provider_context)
+        logger.info('All public search smoke tests completed successfully.')

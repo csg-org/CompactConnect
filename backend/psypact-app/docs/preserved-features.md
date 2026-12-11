@@ -92,9 +92,9 @@ Copied from Cosmetology.
 | --- | --- | --- |
 | Staff user API | `lambdas/python/staff-users/handlers/users.py`. `me.py` is `backend/common-python/lambdas/staff-users/handlers/me.py` | `backend/cosmetology-app/lambdas/python/staff-users/handlers/` |
 | Staff token claims | `lambdas/python/staff-user-pre-token/user_data.py`. `main.py` is `backend/common-python/lambdas/staff-user-pre-token/main.py` | `backend/cosmetology-app/lambdas/python/staff-user-pre-token/` |
-| Staff provider search | `lambdas/python/search/handlers/search.py` | `backend/cosmetology-app/lambdas/python/search/handlers/search.py` |
+| Staff provider search | `backend/common-python/lambdas/search/handlers/search.py` | `backend/cosmetology-app/lambdas/python/search/handlers/search.py` |
 | Public provider search | `backend/common-python/lambdas/search/handlers/public_search.py` | `backend/cosmetology-app/lambdas/python/search/handlers/public_search.py` |
-| Search index updates | `lambdas/python/search/handlers/provider_update_ingest.py`, `populate_provider_documents.py`, `manage_opensearch_indices.py` | `backend/cosmetology-app/lambdas/python/search/handlers/` |
+| Search index updates | `backend/common-python/lambdas/search/handlers/provider_update_ingest.py`, `populate_provider_documents.py`, `manage_opensearch_indices.py`, plus `utils.py` and `opensearch_client.py` | `backend/cosmetology-app/lambdas/python/search/` |
 
 ## Compact configuration, feature flags, and operations
 
@@ -139,4 +139,4 @@ Privileges are generated at read time, so these JCC flows are not carried:
 
 NotificationStack stays, including the privilege-purchase notification chain, for the coming purchase flow. The chain is defined and not yet called from the stack constructor. A different email is a new template and a client method. The Python handler keeps calling the shared email client.
 
-`ExpirationReminderStack`, `search/handlers/expiration_reminders.py`, and `search/expiration_reminder_tracker.py` stay for privilege expiration reminders. The stack is not in the pipeline. The handler queries OpenSearch for stored privilege documents, so the query and email data need to match generated privileges before it is deployed.
+`ExpirationReminderStack`, `search/handlers/expiration_reminders.py`, and `search/expiration_reminder_tracker.py` stay for privilege expiration reminders. The stack is not in the pipeline. The handler queries nested privileges on the per-license OpenSearch documents. The query and email data still need to match generated privileges before it is deployed.

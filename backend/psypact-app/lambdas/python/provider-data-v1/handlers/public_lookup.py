@@ -1,6 +1,7 @@
 from aws_lambda_powertools.utilities.typing import LambdaContext
 from cc_common.config import config, logger
-from cc_common.data_model.schema.provider.api import ProviderPublicResponseSchema, QueryProvidersRequestSchema
+from cc_common.data_model.psypact_privilege_schema import PsypactJccProviderPublicResponseSchema
+from cc_common.data_model.schema.provider.api import QueryProvidersRequestSchema
 from cc_common.utils import api_handler, delayed_function
 from common_lambdas.exceptions import CCInvalidRequestException, CCNotFoundException
 from marshmallow import ValidationError
@@ -104,7 +105,7 @@ def public_query_providers(event: dict, context: LambdaContext):  # noqa: ARG001
     # Convert generic field to more specific one for this API and sanitize data
     unsanitized_providers = resp.pop('items', [])
     # for the public query endpoint, we only return publicly available data
-    public_schema = ProviderPublicResponseSchema()
+    public_schema = PsypactJccProviderPublicResponseSchema()
     sanitized_providers = [public_schema.load(provider) for provider in unsanitized_providers]
 
     resp['providers'] = sanitized_providers
@@ -133,5 +134,5 @@ def public_get_provider(event: dict, context: LambdaContext):  # noqa: ARG001 un
             # Only return providers with privileges to the public endpoint
             raise CCNotFoundException('Provider not found')
 
-        public_schema = ProviderPublicResponseSchema()
+        public_schema = PsypactJccProviderPublicResponseSchema()
         return public_schema.load(provider_information)

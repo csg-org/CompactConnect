@@ -6,16 +6,15 @@ through them. ForgivingSchema drops any field those schemas do not declare, so
 these subclasses are bound over the shared names when this module is imported.
 """
 
+import cc_common.data_model.schema.license.api as license_api
 import common_lambdas.data_model.schema.privilege.api as privilege_api
 import common_lambdas.data_model.schema.provider.api as provider_api
 import common_lambdas.data_model.schema.provider.jcc_provider_api as jcc_provider_api
+from cc_common.schema.authorization import AUTHORIZATION_TYPES
 from common_lambdas.data_model.schema.base_record import ForgivingSchema
+from common_lambdas.data_model.schema.license.api import LicensePublicResponseSchema
 from marshmallow.fields import Boolean, List, Nested, String
 from marshmallow.validate import OneOf
-
-import cc_common.data_model.schema.license.api as license_api
-import cc_common.data_model.schema.privilege.api as privilege_response_api
-from cc_common.schema.authorization import AUTHORIZATION_TYPES
 
 _installed = False
 
@@ -87,28 +86,38 @@ class PsypactJccProviderReadPrivateResponseSchema(jcc_provider_api.ProviderReadP
 
 
 class PsypactJccProviderPublicResponseSchema(jcc_provider_api.ProviderPublicResponseSchema):
+    """Public provider detail.
+
+    Privileges are generated, so this uses the generated-privilege schema rather than the
+    purchase schema that requires a privilege id and issuance dates. Licenses use the public
+    license fields.
+    """
+
     privileges = _privilege_list(PsypactPrivilegePublicResponseSchema)
+    licenses = _privilege_list(LicensePublicResponseSchema)
 
 
 class PsypactProviderDetailGeneralResponseSchema(jcc_provider_api.ProviderGeneralResponseSchema):
     """Provider detail for a readGeneral caller.
 
-    Nested license and privilege records stay on the schemas this response already returns.
+    Privileges are generated, so this uses the generated-privilege schema rather than the
+    purchase schema that requires a privilege id and issuance dates.
     """
 
     licenses = _privilege_list(license_api.LicenseGeneralResponseSchema)
-    privileges = _privilege_list(privilege_response_api.PrivilegeGeneralResponseSchema)
+    privileges = _privilege_list(PsypactPrivilegeGeneralResponseSchema)
     authorizations = _authorizations()
 
 
 class PsypactProviderDetailReadPrivateResponseSchema(jcc_provider_api.ProviderReadPrivateResponseSchema):
     """Provider detail for a readPrivate caller.
 
-    Nested license and privilege records stay on the schemas this response already returns.
+    Privileges are generated, so this uses the generated-privilege schema rather than the
+    purchase schema that requires a privilege id and issuance dates.
     """
 
     licenses = _privilege_list(license_api.LicenseReadPrivateResponseSchema)
-    privileges = _privilege_list(privilege_response_api.PrivilegeReadPrivateResponseSchema)
+    privileges = _privilege_list(PsypactPrivilegeReadPrivateResponseSchema)
     authorizations = _authorizations()
 
 

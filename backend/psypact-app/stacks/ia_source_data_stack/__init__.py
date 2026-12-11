@@ -37,10 +37,10 @@ from aws_cdk.aws_rds import (
     StorageType,
 )
 from cdk_nag import NagSuppressions
-from common_constructs.python_function import PythonFunction
 from common_constructs.stack import AppStack
 from constructs import Construct
 
+from common_constructs.psypact_python_function import PythonFunction
 from stacks.vpc_stack import VpcStack
 
 # Shared snapshot arn:aws:rds:us-east-1:440342401730:snapshot:asppb-ia-inspiringapps-v1

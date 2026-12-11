@@ -1,7 +1,11 @@
 def investigation_handler(*args, **kwargs):
-    from cc_common.runtime import install
+    from cc_common.runtime import bind_runtime_config, install
 
     install()
-    from handlers.investigation import investigation_handler as shared
+    from handlers import encumbrance as encumbrance
+    from handlers import investigation as investigation
 
-    return shared(*args, **kwargs)
+    bind_runtime_config(investigation)
+    # Closing an investigation with an encumbrance calls the encumbrance helper, which has its own config.
+    bind_runtime_config(encumbrance)
+    return investigation.investigation_handler(*args, **kwargs)

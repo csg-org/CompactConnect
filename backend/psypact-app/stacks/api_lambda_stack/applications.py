@@ -3,9 +3,9 @@ from __future__ import annotations
 from aws_cdk import ArnFormat, Duration, Stack
 from aws_cdk.aws_iam import Effect, PolicyStatement
 from cdk_nag import NagSuppressions
-from common_constructs.python_function import PythonFunction
 from constructs import Construct
 
+from common_constructs.psypact_python_function import PythonFunction
 from stacks import api_lambda_stack as als
 from stacks import persistent_stack as ps
 from stacks.application_workflow_stack import ApplicationWorkflowStack

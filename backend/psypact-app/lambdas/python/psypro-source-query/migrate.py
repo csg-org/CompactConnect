@@ -11,7 +11,7 @@ A past expiration still migrates and does not by itself clear isActive.
 RenewalProcessTypeState.Status is the stored authorization standing. Its
 display name is written on the authorization and is not used to decide
 isActive, license standing, or provider standing. GetTrueStatus is not applied.
-providerId is a uuid5 of the lower-cased PSYPRO email. The same address
+providerId is a UUID version 4 derived from the lower-cased PSYPRO email. The same address
 always maps to the same provider, license, and authorization keys, so a later
 run replaces those items.
 """

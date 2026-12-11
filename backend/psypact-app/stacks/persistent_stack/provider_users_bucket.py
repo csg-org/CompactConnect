@@ -15,10 +15,10 @@ from cdk_nag import NagSuppressions
 from common_constructs.access_logs_bucket import AccessLogsBucket
 from common_constructs.backup_plan import CCBackupPlan
 from common_constructs.bucket import Bucket
-from common_constructs.python_function import PythonFunction
 from constructs import Construct
 
 import stacks.persistent_stack as ps
+from common_constructs.psypact_python_function import PythonFunction
 from stacks.backup_infrastructure_stack import BackupInfrastructureStack
 
 
@@ -56,6 +56,8 @@ class ProviderUsersBucket(Bucket):
             **kwargs,
         )
         self.log_groups = []
+
+        self._add_v1_object_events(provider_table, encryption_key)
 
         backup_enabled = environment_context['backup_enabled']
         if backup_enabled and backup_infrastructure_stack is not None:

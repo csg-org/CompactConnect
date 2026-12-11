@@ -39,6 +39,12 @@ class PsypactConfig(_Config):
 
         return PsypactDataClient(self)
 
+    @cached_property
+    def compact_configuration_client(self):
+        from cc_common.psypact_compact_configuration import PsypactCompactConfigurationClient
+
+        return PsypactCompactConfigurationClient(self)
+
     @property
     def provider_user_pool_id(self):
         return os.environ['PROVIDER_USER_POOL_ID']
