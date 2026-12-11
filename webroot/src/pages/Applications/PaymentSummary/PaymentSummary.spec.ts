@@ -58,7 +58,7 @@ describe('PaymentSummary page', async () => {
         expect(wrapper.exists()).to.equal(true);
         expect(wrapper.findComponent(PaymentSummary).exists()).to.equal(true);
     });
-    it('should fetch the application by ID from the route and the application config', async () => {
+    it('should request the licensee application and the application config', async () => {
         const dispatchSpy = sinon.spy(store, 'dispatch');
 
         await mountPage('7', mountShallow);
