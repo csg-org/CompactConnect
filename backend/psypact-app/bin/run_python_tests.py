@@ -101,7 +101,8 @@ def run_tests(args):
         else:
             command = [sys.executable, '-m', 'pytest', *pytest_args]
 
-        test_result = subprocess.run(command, cwd=dir_path, env=env, check=False).returncode
+        # The command is this interpreter plus fixed pytest arguments, not caller input.
+        test_result = subprocess.run(command, cwd=dir_path, env=env, check=False).returncode  # noqa: S603
 
         # Exit code 5 means the tests directory has no test modules. Several
         # lambdas only re-export shared handlers, so that is not a failure.

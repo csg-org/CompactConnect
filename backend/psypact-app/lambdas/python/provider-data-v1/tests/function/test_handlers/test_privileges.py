@@ -80,7 +80,9 @@ class TestDeactivatePrivilege(TstFunction):
         )
 
         # The user has read permission for psypact
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral ne/psypact.readPrivate'
+        event['requestContext']['authorizer']['claims']['scope'] = (
+            'openid email psypact/readGeneral ne/psypact.readPrivate'
+        )
         event['pathParameters'] = {
             'compact': 'psypact',
             'providerId': expected_provider['providerId'],

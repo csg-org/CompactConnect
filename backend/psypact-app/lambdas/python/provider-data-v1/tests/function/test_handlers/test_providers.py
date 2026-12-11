@@ -22,7 +22,9 @@ class TestQueryProviders(TstFunction):
             event = json.load(f)
 
         # The user has read permission for psypact
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral psypact/readPrivate'
+        event['requestContext']['authorizer']['claims']['scope'] = (
+            'openid email psypact/readGeneral psypact/readPrivate'
+        )
         event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps({'query': {'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}})
 
@@ -53,7 +55,9 @@ class TestQueryProviders(TstFunction):
             event = json.load(f)
 
         # The user has read permission for psypact
-        event['requestContext']['authorizer']['claims']['scope'] = 'openid email psypact/readGeneral psypact/readPrivate'
+        event['requestContext']['authorizer']['claims']['scope'] = (
+            'openid email psypact/readGeneral psypact/readPrivate'
+        )
         event['pathParameters'] = {'compact': 'psypact'}
         event['body'] = json.dumps(
             {'sorting': {'key': 'dateOfUpdate'}, 'query': {'jurisdiction': 'oh'}, 'pagination': {'pageSize': 10}},
