@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # ruff: noqa: I001
 """
-This script runs all Python tests in a unified pytest session, which allows coverage data collection to properly merge
-across multiple test suites.
+Run every PsyPACT Python suite in its own process and return non-zero if any suite failed.
 
-Note: This should be run from the 'backend' directory.
+Separate processes keep one suite's handlers package from being imported by the next suite.
+Coverage from those processes is combined when a report is requested.
 """
 
 import os
+import subprocess
 import sys
 import webbrowser
 from argparse import ArgumentParser
@@ -40,131 +41,94 @@ TEST_DIRS = (
 )
 
 
-def get_coverage():
-    # Initialize coverage.py with the existing .coveragerc
-    return Coverage(
-        config_file=APP_DIR / '.coveragerc',
-        # Coverage data in memory
-        data_file=None,
-    )
+def _suite_pythonpath(test_dir: str) -> str | None:
+    """PsyPACT common has to come before common-python so this app's cc_common wins."""
+    parts: list[str] = []
+    if test_dir != 'lambdas/python/common' and 'python' in test_dir:
+        parts.append(str(APP_DIR / 'lambdas/python/common'))
+    common_python = APP_DIR.parent / 'common-python'
+    if common_python.is_dir():
+        parts.append(str(common_python))
+    existing = os.environ.get('PYTHONPATH')
+    if existing:
+        parts.append(existing)
+    if not parts:
+        return None
+    return os.pathsep.join(parts)
 
 
-def clean_modules():
-    """
-    Clean up modules between test runs to prevent cross-contamination.
-    This is especially important for modules like config that maintain state.
-    """
-    # List of module prefixes to clean up
-    modules_to_clean = ['cc_common', 'common_lambdas', 'common_test', 'handlers', 'tests']
-
-    for module_name in list(sys.modules.keys()):
-        for prefix in modules_to_clean:
-            if module_name == prefix or module_name.startswith(f'{prefix}.'):
-                del sys.modules[module_name]
-
-    # Delete local modules after each run so we don't use cached modules and hit name clashes between tests
-    for local_dir in [*os.listdir()]:
-        # Remove the .py extension from the local file name
-        local_dir = local_dir.split('.py', 1)[0]
-        if local_dir.isidentifier():
-            for m in sorted(sys.modules.keys()):
-                if m.startswith(local_dir):
-                    del sys.modules[m]
-
-
-def run_tests(cov: Coverage, args):
-    cov.start()
-
-    # Track overall test result
+def run_tests(args):
+    # Each directory gets its own interpreter. One pytest process keeps the
+    # first suite's handlers package, so later directories import the wrong code.
     exit_code = 0
-    try:
-        # Prepare pytest arguments
-        pytest_args = ['tests', '--tb=short', '-W', 'ignore']
-        if args.verbose > 0:
-            pytest_args.append(f'-{"v" * args.verbose}')
+    pytest_args = ['tests', '--tb=short', '-W', 'ignore']
+    if args.verbose > 0:
+        pytest_args.append(f'-{"v" * args.verbose}')
 
-        # Run tests for each directory with the correct working directory
-        for test_dir in TEST_DIRS:
-            dir_path = APP_DIR / test_dir
-            if not dir_path.exists():
-                sys.stdout.write(f'Warning: Directory {dir_path} does not exist, skipping\n')
-                continue
+    for test_dir in TEST_DIRS:
+        dir_path = APP_DIR / test_dir
+        if not dir_path.exists():
+            sys.stdout.write(f'Warning: Directory {dir_path} does not exist, skipping\n')
+            continue
 
-            tests_dir = dir_path / 'tests'
-            if not tests_dir.exists():
-                sys.stdout.write(f'Warning: Tests directory {tests_dir} does not exist, skipping\n')
-                continue
+        tests_dir = dir_path / 'tests'
+        if not tests_dir.exists():
+            sys.stdout.write(f'Warning: Tests directory {tests_dir} does not exist, skipping\n')
+            continue
 
-            sys.stdout.write('\n' + '=' * 80 + '\n')
-            sys.stdout.write(f'Running tests in {test_dir}\n')
-            sys.stdout.write('=' * 80 + '\n')
+        sys.stdout.write('\n' + '=' * 80 + '\n')
+        sys.stdout.write(f'Running tests in {test_dir}\n')
+        sys.stdout.write('=' * 80 + '\n')
+        sys.stdout.flush()
 
-            # Save the original working directory and sys.path
-            original_dir = os.getcwd()
-            original_path = sys.path.copy()
-            original_env = os.environ.copy()
+        env = os.environ.copy()
+        pythonpath = _suite_pythonpath(test_dir)
+        if pythonpath is not None:
+            env['PYTHONPATH'] = pythonpath
 
-            try:
-                # Change to the test directory
-                os.chdir(dir_path)
+        if args.report:
+            command = [
+                sys.executable,
+                '-m',
+                'coverage',
+                'run',
+                '--parallel-mode',
+                f'--rcfile={APP_DIR / ".coveragerc"}',
+                '-m',
+                'pytest',
+                *pytest_args,
+            ]
+        else:
+            command = [sys.executable, '-m', 'pytest', *pytest_args]
 
-                # Set up PYTHONPATH for common lambda code and backend/common-python
-                common_python = APP_DIR.parent / 'common-python'
-                if common_python.is_dir() and str(common_python) not in sys.path:
-                    sys.path.insert(0, str(common_python))
-                if test_dir != 'lambdas/python/common' and 'python' in test_dir:
-                    common_path = APP_DIR / 'lambdas/python/common'
-                    if str(common_path) not in sys.path:
-                        sys.path.insert(0, str(common_path))
+        test_result = subprocess.run(command, cwd=dir_path, env=env, check=False).returncode
 
-                # Clean up modules before running tests
-                clean_modules()
-
-                # Run pytest for this directory
-                test_result = pytest.main(pytest_args)
-
-                # Exit code 5 means the tests directory has no test modules. Several
-                # lambdas only re-export shared handlers, so that is not a failure.
-                # Keep going after a real failure so one run reports every directory.
-                if test_result == pytest.ExitCode.NO_TESTS_COLLECTED:
-                    sys.stdout.write(f'No tests in {test_dir}\n')
-                elif test_result != 0 and exit_code == 0:
-                    exit_code = test_result
-
-                # Restore the original environment
-                os.environ = original_env  # noqa: B003
-
-                # Thorough module cleanup after each test suite
-                clean_modules()
-
-            finally:
-                # Restore the original working directory
-                os.chdir(original_dir)
-
-                # Restore the original sys.path
-                sys.path = original_path
-    finally:
-        # Stop coverage measurement
-        cov.stop()
-        cov.save()
+        # Exit code 5 means the tests directory has no test modules. Several
+        # lambdas only re-export shared handlers, so that is not a failure.
+        # Keep going after a real failure so one run reports every directory.
+        if test_result == pytest.ExitCode.NO_TESTS_COLLECTED:
+            sys.stdout.write(f'No tests in {test_dir}\n')
+        elif test_result != 0 and exit_code == 0:
+            exit_code = test_result
 
     return exit_code
 
 
 def main():
-    parser = ArgumentParser(description='Run all Python tests in a unified pytest session')
+    parser = ArgumentParser(description='Run every PsyPACT Python suite')
     parser.add_argument('--report', action='store_true', help='Generate HTML coverage report')
     parser.add_argument('--open-report', action='store_true', help='Open HTML coverage report after generation')
     parser.add_argument('--fail-under', type=float, default=90, help='Fail if coverage is under this percentage')
     parser.add_argument('--verbose', '-v', action='count', default=0, help='Increase verbosity')
     args = parser.parse_args()
 
-    cov = get_coverage()
-    exit_code = run_tests(cov, args)
+    exit_code = run_tests(args)
 
     # Generate coverage report if requested
     if args.report:
         sys.stdout.write('\nGenerating coverage report...\n')
+        cov = Coverage(config_file=APP_DIR / '.coveragerc')
+        cov.combine(strict=False)
         cov.html_report()
 
         if args.open_report:
