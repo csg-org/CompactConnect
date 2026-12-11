@@ -12,7 +12,7 @@ cachecontrol[filecache]==0.14.4
     # via
     #   cachecontrol
     #   pip-audit
-certifi==2026.7.22
+certifi==2026.10.19
     # via requests
 charset-normalizer==3.5.1
     # via requests
@@ -99,7 +99,7 @@ tomli-w==1.2.0
     # via pip-audit
 typing-extensions==4.16.0
     # via cyclonedx-python-lib
-urllib3==2.7.0
+urllib3==2.8.0
     # via requests
 wheel==0.48.0
     # via pip-tools
