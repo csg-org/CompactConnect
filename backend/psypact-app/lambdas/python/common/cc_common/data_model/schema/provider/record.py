@@ -238,6 +238,16 @@ class PsypactProviderRecordSchema(ProviderRecordSchema):
         return in_data
 
 
+def register_psypact_provider_schema() -> None:
+    """Register the PSYPACT provider schema again.
+
+    Importing the shared JCC provider record registers its own schema for type
+    ``provider`` and replaces this one. Call this after that import, and before
+    a load that looks the schema up by type.
+    """
+    BaseRecordSchema.register_schema('provider')(PsypactProviderRecordSchema)
+
+
 class ProviderUpdatePreviousRecordSchema(ForgivingSchema):
     """
     A snapshot of a previous state of a provider record

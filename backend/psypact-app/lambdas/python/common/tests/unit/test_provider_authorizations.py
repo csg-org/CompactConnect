@@ -56,6 +56,28 @@ class TestApprovedAuthorizations(TstLambdas):
 
         self.assertEqual('oh', records.get_provider_record().currentHomeJurisdiction)
 
+    def test_provider_without_uploaded_status_loads_through_the_psypact_schema(self):
+        from cc_common.psypact_records import PsypactProviderUserRecords
+
+        records = PsypactProviderUserRecords(
+            [
+                {
+                    'pk': f'psypact#PROVIDER#{PROVIDER_ID}',
+                    'sk': 'psypact#PROVIDER',
+                    'type': 'provider',
+                    'providerId': str(PROVIDER_ID),
+                    'compact': 'psypact',
+                    'givenName': 'Ada',
+                    'familyName': 'Lovelace',
+                    'compactConnectRegisteredEmailAddress': 'ada@example.com',
+                    'dateOfUpdate': '2026-01-01T00:00:00+00:00',
+                }
+            ]
+        )
+
+        self.assertEqual('Ada', records.get_provider_record().givenName)
+        self.assertEqual('provider', records.provider_records[0]['type'])
+
 
 class TestAuthorizationResponseSchemas(TstLambdas):
     def setUp(self):

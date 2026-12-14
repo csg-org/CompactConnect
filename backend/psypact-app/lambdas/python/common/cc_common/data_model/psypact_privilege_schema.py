@@ -184,10 +184,9 @@ def install_psypact_privilege_schemas() -> None:
     if _installed:
         return
 
-    from cc_common.data_model.schema.provider.record import PsypactProviderRecordSchema
-    from common_lambdas.data_model.schema.base_record import BaseRecordSchema
+    from cc_common.data_model.schema.provider.record import register_psypact_provider_schema
 
-    BaseRecordSchema.register_schema('provider')(PsypactProviderRecordSchema)
+    register_psypact_provider_schema()
 
     privilege_api.PrivilegeGeneralResponseSchema = PsypactPrivilegeGeneralResponseSchema
     privilege_api.PrivilegeReadPrivateResponseSchema = PsypactPrivilegeReadPrivateResponseSchema

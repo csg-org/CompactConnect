@@ -149,3 +149,39 @@ class TestProviderRecordSchema(TstLambdas):
         self.assertNotIn('jurisdictionUploadedLicenseStatus', loaded)
         self.assertNotIn('dateOfExpiration', loaded)
         self.assertNotIn('licenseStatus', loaded)
+
+    def test_query_load_uses_psypact_schema_after_the_jcc_module_registers(self):
+        from cc_common.data_model.schema.provider.record import PsypactProviderRecordSchema
+        from cc_common.utils import load_records_into_schemas
+        from common_lambdas.data_model.schema.base_record import BaseRecordSchema
+        from marshmallow import pre_load
+
+        class StolenProviderSchema(BaseRecordSchema):
+            """Stand-in for the shared provider schema that indexes the uploaded status."""
+
+            @pre_load
+            def _require_uploaded_status(self, in_data, **kwargs):  # noqa: ARG002
+                in_data['jurisdictionUploadedLicenseStatus']
+                return in_data
+
+        BaseRecordSchema.register_schema('provider')(StolenProviderSchema)
+        self.addCleanup(lambda: BaseRecordSchema.register_schema('provider')(PsypactProviderRecordSchema))
+        self.assertIsInstance(BaseRecordSchema.get_schema_by_type('provider'), StolenProviderSchema)
+        loaded = load_records_into_schemas(
+            [
+                {
+                    'pk': 'psypact#PROVIDER#89a6377e-c3a5-40e5-bca5-317ec854c570',
+                    'sk': 'psypact#PROVIDER',
+                    'type': 'provider',
+                    'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570',
+                    'compact': 'psypact',
+                    'givenName': 'Ada',
+                    'familyName': 'Lovelace',
+                    'compactConnectRegisteredEmailAddress': 'ada@example.com',
+                    'dateOfUpdate': '2026-01-01T00:00:00+00:00',
+                }
+            ]
+        )
+
+        self.assertEqual('Ada', loaded[0]['givenName'])
+        self.assertNotIn('jurisdictionUploadedLicenseStatus', loaded[0])
