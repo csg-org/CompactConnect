@@ -185,3 +185,55 @@ class TestProviderRecordSchema(TstLambdas):
 
         self.assertEqual('Ada', loaded[0]['givenName'])
         self.assertNotIn('jurisdictionUploadedLicenseStatus', loaded[0])
+
+    def test_shared_provider_classes_load_a_provider_without_uploaded_status(self):
+        from cc_common.data_model.schema.provider.record import register_psypact_provider_schema
+        from common_lambdas.data_model.schema.common import UpdateCategory
+        from common_lambdas.data_model.schema.provider import ProviderData as SharedProviderData
+        from common_lambdas.data_model.schema.provider.jcc_provider import ProviderData as JccProviderData
+        from common_lambdas.data_model.schema.provider.jcc_provider import ProviderUpdateData as JccProviderUpdateData
+
+        original_schemas = (
+            SharedProviderData._record_schema,  # noqa: SLF001 class attribute is the load schema
+            JccProviderData._record_schema,  # noqa: SLF001 class attribute is the load schema
+            JccProviderUpdateData._record_schema,  # noqa: SLF001 class attribute is the load schema
+        )
+
+        def restore_schemas():
+            SharedProviderData._record_schema = original_schemas[0]  # noqa: SLF001 class attribute is the load schema
+            JccProviderData._record_schema = original_schemas[1]  # noqa: SLF001 class attribute is the load schema
+            JccProviderUpdateData._record_schema = original_schemas[2]  # noqa: SLF001 class attribute is the load schema
+
+        self.addCleanup(restore_schemas)
+        register_psypact_provider_schema()
+
+        provider = SharedProviderData.from_database_record(
+            {
+                'pk': 'psypact#PROVIDER#89a6377e-c3a5-40e5-bca5-317ec854c570',
+                'sk': 'psypact#PROVIDER',
+                'type': 'provider',
+                'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570',
+                'compact': 'psypact',
+                'givenName': 'Ada',
+                'familyName': 'Lovelace',
+                'dateOfExpiration': '2026-12-31',
+                'dateOfUpdate': '2026-01-01T00:00:00+00:00',
+            }
+        )
+
+        self.assertEqual('Ada', provider.givenName)
+        self.assertNotIn('jurisdictionUploadedLicenseStatus', provider.to_dict())
+
+        update = JccProviderUpdateData.create_new(
+            {
+                'updateType': UpdateCategory.MILITARY_AFFILIATION_ENDED,
+                'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570',
+                'compact': 'psypact',
+                'previous': provider.to_dict(),
+                'createDate': datetime(2026, 1, 2, tzinfo=UTC),
+                'updatedValues': {},
+            }
+        )
+
+        self.assertEqual(UpdateCategory.MILITARY_AFFILIATION_ENDED, update.updateType)
+        self.assertNotIn('jurisdictionUploadedLicenseStatus', update.previous)

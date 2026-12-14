@@ -242,10 +242,28 @@ def register_psypact_provider_schema() -> None:
     """Register the PSYPACT provider schema again.
 
     Importing the shared JCC provider record registers its own schema for type
-    ``provider`` and replaces this one. Call this after that import, and before
-    a load that looks the schema up by type.
+    ``provider`` and replaces this one. The shared data classes also keep their
+    own schema instances. Encumbrance loads the provider through the shared
+    ``ProviderData`` instance, and ending a military affiliation writes history
+    through the JCC ``ProviderUpdateData`` instance. Point those at the PSYPACT
+    schemas so a provider stored without the jurisdiction-uploaded fields still loads.
     """
+    from common_lambdas.data_model.schema.provider import ProviderData as SharedProviderData
+    from common_lambdas.data_model.schema.provider.jcc_provider import ProviderData as JccProviderData
+    from common_lambdas.data_model.schema.provider.jcc_provider import ProviderUpdateData as JccProviderUpdateData
+
     BaseRecordSchema.register_schema('provider')(PsypactProviderRecordSchema)
+    provider_schema = getattr(register_psypact_provider_schema, 'provider_schema', None)
+    if provider_schema is None:
+        provider_schema = PsypactProviderRecordSchema()
+        register_psypact_provider_schema.provider_schema = provider_schema
+    update_schema = getattr(register_psypact_provider_schema, 'provider_update_schema', None)
+    if update_schema is None:
+        update_schema = ProviderUpdateRecordSchema()
+        register_psypact_provider_schema.provider_update_schema = update_schema
+    SharedProviderData._record_schema = provider_schema  # noqa: SLF001 shared class attribute is the load schema
+    JccProviderData._record_schema = provider_schema  # noqa: SLF001 shared class attribute is the load schema
+    JccProviderUpdateData._record_schema = update_schema  # noqa: SLF001 shared class attribute is the load schema
 
 
 class ProviderUpdatePreviousRecordSchema(ForgivingSchema):
