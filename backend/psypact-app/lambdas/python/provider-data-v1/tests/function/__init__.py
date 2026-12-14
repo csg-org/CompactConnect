@@ -302,6 +302,8 @@ class TstFunction(TstLambdas):
         with open(filename) as f:
             expected = json.load(f)
         expected = self._as_psypact_record(expected)
+        expected.pop('jurisdictionUploadedLicenseStatus', None)
+        expected.pop('jurisdictionUploadedCompactEligibility', None)
         for license_record in expected.get('licenses', []):
             license_record.pop('npi', None)
         for privilege in expected.get('privileges', []):

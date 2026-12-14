@@ -54,8 +54,8 @@ class TestPublicQueryProviders(TstFunction):
         expected_provider.pop('birthMonthDay')
         expected_provider.pop('compactConnectRegisteredEmailAddress')
         expected_provider.pop('dateOfExpiration')
-        expected_provider.pop('jurisdictionUploadedLicenseStatus')
-        expected_provider.pop('jurisdictionUploadedCompactEligibility')
+        expected_provider.pop('jurisdictionUploadedLicenseStatus', None)
+        expected_provider.pop('jurisdictionUploadedCompactEligibility', None)
         expected_provider.pop('militaryStatus')
 
         body = json.loads(resp['body'])
@@ -437,6 +437,9 @@ class TestPublicGetProvider(TstFunction):
 
     def test_public_get_provider_response_with_expected_fields_filtered(self):
         self._load_provider_data()
+        self.test_data_generator.put_default_jurisdiction_configuration_in_configuration_table(
+            {'compact': 'psypact', 'postalAbbreviation': 'oh', 'jurisdictionName': 'Ohio'}
+        )
 
         from handlers.public_lookup import public_get_provider
 
@@ -479,8 +482,8 @@ class TestPublicGetProvider(TstFunction):
         expected_provider['privileges'][0].pop('adverseActions', None)
         expected_provider['privileges'][0].pop('investigations')
         expected_provider.pop('dateOfExpiration')
-        expected_provider.pop('jurisdictionUploadedLicenseStatus')
-        expected_provider.pop('jurisdictionUploadedCompactEligibility')
+        expected_provider.pop('jurisdictionUploadedLicenseStatus', None)
+        expected_provider.pop('jurisdictionUploadedCompactEligibility', None)
         expected_provider.pop('militaryStatus')
         expected_provider.pop('militaryStatusNote')
 
@@ -491,6 +494,32 @@ class TestPublicGetProvider(TstFunction):
         # key generation in the LicenseUpdateRecordSchema for details.
         sensitive_hash = self._get_sensitive_hash()
         self.assertNotIn(sensitive_hash, resp['body'])
+
+    def test_public_get_provider_omits_licenses_from_jurisdictions_that_are_not_data_live(self):
+        self._load_provider_data()
+        self.test_data_generator.put_default_jurisdiction_configuration_in_configuration_table(
+            {'compact': 'psypact', 'postalAbbreviation': 'oh', 'jurisdictionName': 'Ohio'}
+        )
+        with open('../common/tests/resources/dynamo/license.json') as f:
+            hidden_license = json.load(f)
+        hidden_license['jurisdiction'] = 'ky'
+        hidden_license['sk'] = 'psypact#PROVIDER#license/ky/psych#'
+        hidden_license['licenseNumber'] = 'KY-HIDDEN'
+        self._provider_table.put_item(Item=hidden_license)
+
+        from handlers.public_lookup import public_get_provider
+
+        with open('../common/tests/resources/api-event.json') as f:
+            event = json.load(f)
+        del event['requestContext']['authorizer']
+        event['pathParameters'] = {'compact': 'psypact', 'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570'}
+        event['queryStringParameters'] = None
+
+        resp = public_get_provider(event, self.mock_context)
+
+        self.assertEqual(200, resp['statusCode'])
+        jurisdictions = {license_record['jurisdiction'] for license_record in json.loads(resp['body'])['licenses']}
+        self.assertEqual({'oh'}, jurisdictions)
 
     def test_public_get_provider_missing_provider_id(self):
         from handlers.public_lookup import public_get_provider

@@ -126,6 +126,8 @@ class TestPsyproMigration(unittest.TestCase):
         self.assertEqual('psychologist', by_type['license']['licenseType'])
         self.assertEqual('ada@example.com', by_type['license']['emailAddress'])
         self.assertNotIn('emailAddress', by_type['provider'])
+        self.assertNotIn('jurisdictionUploadedLicenseStatus', by_type['provider'])
+        self.assertNotIn('jurisdictionUploadedCompactEligibility', by_type['provider'])
         self.assertEqual('01-02', by_type['provider']['birthMonthDay'])
         self.assertEqual('1234', by_type['provider']['ssnLastFour'])
         self.assertEqual('Ann', by_type['license']['middleName'])

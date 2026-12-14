@@ -10,4 +10,4 @@ from .compact.record import CompactRecordSchema
 from .jurisdiction.record import JurisdictionRecordSchema
 from .license.record import LicenseRecordSchema
 from .privilege.record import PrivilegeRecordSchema
-from .provider.record import ProviderRecordSchema
+from .provider.record import ProviderRecordSchema, PsypactProviderRecordSchema

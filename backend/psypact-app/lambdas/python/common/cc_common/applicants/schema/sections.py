@@ -8,7 +8,7 @@ stored. The TypeScript names ``mainingZip`` and ``militarydocuments`` are
 
 from common_lambdas.data_model.schema.base_record import ForgivingSchema
 from common_lambdas.data_model.schema.common import CCRequestSchema
-from marshmallow import EXCLUDE
+from marshmallow import RAISE
 from marshmallow.fields import Boolean, Integer, List, Nested, String
 from marshmallow.validate import OneOf
 
@@ -16,10 +16,10 @@ from cc_common.applicants.application_state import ApplicationLicenseStatus, App
 
 
 class ApplicationValueSchema(CCRequestSchema, ForgivingSchema):
-    """Optional application value. Unknown keys are dropped and strings are trimmed."""
+    """Optional application value. Unknown keys are rejected and strings are trimmed."""
 
     class Meta:
-        unknown = EXCLUDE
+        unknown = RAISE
 
 
 def _str(**kwargs) -> String:

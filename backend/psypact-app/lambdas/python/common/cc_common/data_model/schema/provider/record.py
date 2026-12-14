@@ -29,7 +29,6 @@ from marshmallow.fields import UUID, AwareDateTime, Date, Email, List, Nested, S
 from marshmallow.validate import Length, Regexp
 
 
-@BaseRecordSchema.register_schema('provider')
 class ProviderRecordSchema(BaseRecordSchema):
     """
     Schema for provider records in the provider data table
@@ -187,6 +186,58 @@ class ProviderRecordSchema(BaseRecordSchema):
         return in_data
 
 
+_EXCLUDED_UPLOADED_STATUS_FIELDS = (
+    'jurisdictionUploadedLicenseStatus',
+    'jurisdictionUploadedCompactEligibility',
+)
+
+
+@BaseRecordSchema.register_schema('provider')
+class PsypactProviderRecordSchema(ProviderRecordSchema):
+    """Provider record used by PSYPACT.
+
+    A person can register before any license exists. License status stays on the license
+    record. The two jurisdiction-uploaded fields are not stored on the provider item.
+    License summary fields remain when the item already has them.
+    """
+
+    class Meta(ProviderRecordSchema.Meta):
+        exclude = _EXCLUDED_UPLOADED_STATUS_FIELDS
+
+    licenseJurisdiction = Jurisdiction(required=False, allow_none=False)
+    licenseStatus = ActiveInactive(required=False, allow_none=False)
+    compactEligibility = CompactEligibility(required=False, allow_none=False)
+    ssnLastFour = String(required=False, allow_none=False)
+    dateOfExpiration = Date(required=False, allow_none=False)
+    dateOfBirth = Date(required=False, allow_none=False)
+    providerDateOfUpdate = AwareDateTime(required=False, allow_none=False)
+
+    @pre_load
+    def _calculate_statuses(self, in_data, **kwargs):  # noqa: ARG002 unused-argument
+        """Calculate license status only when the raw item still has the source fields."""
+        if 'jurisdictionUploadedLicenseStatus' not in in_data or 'dateOfExpiration' not in in_data:
+            return in_data
+        if 'jurisdictionUploadedCompactEligibility' not in in_data:
+            return self._calculate_license_status(in_data)
+        return super()._calculate_statuses(in_data)
+
+    @pre_dump
+    def populate_birth_month_day(self, in_data, **kwargs):
+        if in_data.get('dateOfBirth') is None:
+            return in_data
+        return super().populate_birth_month_day(in_data, **kwargs)
+
+    @post_load
+    def drop_prov_date_of_update(self, in_data, **kwargs):
+        in_data.pop('providerDateOfUpdate', None)
+        return in_data
+
+    @post_load
+    def drop_fam_giv_mid(self, in_data, **kwargs):
+        in_data.pop('providerFamGivMid', None)
+        return in_data
+
+
 class ProviderUpdatePreviousRecordSchema(ForgivingSchema):
     """
     A snapshot of a previous state of a provider record
@@ -217,6 +268,18 @@ class ProviderUpdatePreviousRecordSchema(ForgivingSchema):
     dateOfUpdate = AwareDateTime(required=True, allow_none=False)
 
 
+class PsypactProviderUpdatePreviousRecordSchema(ProviderUpdatePreviousRecordSchema):
+    """Provider history values. The jurisdiction-uploaded fields are not part of the provider item."""
+
+    class Meta(ProviderUpdatePreviousRecordSchema.Meta):
+        exclude = _EXCLUDED_UPLOADED_STATUS_FIELDS
+
+    licenseJurisdiction = Jurisdiction(required=False, allow_none=False)
+    ssnLastFour = String(required=False, allow_none=False)
+    dateOfExpiration = Date(required=False, allow_none=False)
+    dateOfBirth = Date(required=False, allow_none=False)
+
+
 @BaseRecordSchema.register_schema('providerUpdate')
 class ProviderUpdateRecordSchema(BaseRecordSchema, ChangeHashMixin):
     """
@@ -231,11 +294,11 @@ class ProviderUpdateRecordSchema(BaseRecordSchema, ChangeHashMixin):
     updateType = UpdateType(required=True, allow_none=False)
     providerId = UUID(required=True, allow_none=False)
     compact = Compact(required=True, allow_none=False)
-    previous = Nested(ProviderUpdatePreviousRecordSchema, required=True, allow_none=False)
+    previous = Nested(PsypactProviderUpdatePreviousRecordSchema, required=True, allow_none=False)
     # this tracks when the update record was created
     createDate = AwareDateTime(required=True, allow_none=False)
     # We'll allow any fields that can show up in the previous field to be here as well, but none are required
-    updatedValues = Nested(ProviderUpdatePreviousRecordSchema(partial=True), required=True, allow_none=False)
+    updatedValues = Nested(PsypactProviderUpdatePreviousRecordSchema(partial=True), required=True, allow_none=False)
     # List of field names that were present in the previous record but removed in the update
     removedValues = List(String(), required=False, allow_none=False)
 

@@ -12,9 +12,10 @@ import common_lambdas.data_model.schema.provider.api as provider_api
 import common_lambdas.data_model.schema.provider.jcc_provider_api as jcc_provider_api
 from cc_common.schema.authorization import AUTHORIZATION_TYPES
 from common_lambdas.data_model.schema.base_record import ForgivingSchema
+from common_lambdas.data_model.schema.fields import ActiveInactive, CompactEligibility, Jurisdiction
 from common_lambdas.data_model.schema.license.api import LicensePublicResponseSchema
-from marshmallow.fields import Boolean, List, Nested, String
-from marshmallow.validate import OneOf
+from marshmallow.fields import Boolean, List, Nested, Raw, String
+from marshmallow.validate import Length, OneOf, Regexp
 
 _installed = False
 
@@ -57,35 +58,85 @@ def _authorizations():
     return List(Nested(ProviderAuthorizationResponseSchema), required=False, allow_none=False)
 
 
-class PsypactProviderGeneralResponseSchema(provider_api.ProviderGeneralResponseSchema):
+_EXCLUDED_UPLOADED_STATUS_FIELDS = (
+    'jurisdictionUploadedLicenseStatus',
+    'jurisdictionUploadedCompactEligibility',
+)
+
+
+class _PsypactStaffProviderResponse(ForgivingSchema):
+    """Staff provider response. Jurisdiction-uploaded status stays off the provider.
+
+    A registered provider may have no license yet. License summary fields stay when present.
+    """
+
+    class Meta(ForgivingSchema.Meta):
+        exclude = _EXCLUDED_UPLOADED_STATUS_FIELDS
+
+    licenseJurisdiction = Jurisdiction(required=False, allow_none=False)
+    licenseStatus = ActiveInactive(required=False, allow_none=False)
+    compactEligibility = CompactEligibility(required=False, allow_none=False)
+    dateOfExpiration = Raw(required=False, allow_none=False)
+    providerDateOfUpdate = Raw(required=False, allow_none=False)
+    birthMonthDay = String(required=False, allow_none=False, validate=Regexp('^[0-1]{1}[0-9]{1}-[0-3]{1}[0-9]{1}'))
+
+
+class _PsypactPublicProviderResponse(ForgivingSchema):
+    """Public provider response. The public schema does not return jurisdiction-uploaded status."""
+
+    class Meta(ForgivingSchema.Meta):
+        exclude = _EXCLUDED_UPLOADED_STATUS_FIELDS
+
+    jurisdictionUploadedLicenseStatus = ActiveInactive(required=False, allow_none=False)
+    jurisdictionUploadedCompactEligibility = CompactEligibility(required=False, allow_none=False)
+    licenseJurisdiction = Jurisdiction(required=False, allow_none=False)
+    licenseStatus = ActiveInactive(required=False, allow_none=False)
+    compactEligibility = CompactEligibility(required=False, allow_none=False)
+
+
+class PsypactProviderGeneralResponseSchema(_PsypactStaffProviderResponse, provider_api.ProviderGeneralResponseSchema):
     privileges = _privilege_list(PsypactPrivilegeGeneralResponseSchema)
     authorizations = _authorizations()
 
 
-class PsypactProviderReadPrivateResponseSchema(provider_api.ProviderReadPrivateResponseSchema):
+class PsypactProviderReadPrivateResponseSchema(
+    _PsypactStaffProviderResponse, provider_api.ProviderReadPrivateResponseSchema
+):
+    dateOfBirth = Raw(required=False, allow_none=False)
+    ssnLastFour = String(required=False, allow_none=False, validate=Length(equal=4))
     privileges = _privilege_list(PsypactPrivilegeReadPrivateResponseSchema)
     authorizations = _authorizations()
 
 
-class PsypactProviderPublicResponseSchema(provider_api.ProviderPublicResponseSchema):
+class PsypactProviderPublicResponseSchema(_PsypactPublicProviderResponse, provider_api.ProviderPublicResponseSchema):
     privileges = _privilege_list(PsypactPrivilegePublicResponseSchema)
 
 
-class PsypactProviderOpenSearchDocumentSchema(provider_api.ProviderOpenSearchDocumentSchema):
+class PsypactProviderOpenSearchDocumentSchema(
+    _PsypactStaffProviderResponse, provider_api.ProviderOpenSearchDocumentSchema
+):
     privileges = _privilege_list(PsypactPrivilegeGeneralResponseSchema)
 
 
-class PsypactJccProviderGeneralResponseSchema(jcc_provider_api.ProviderGeneralResponseSchema):
+class PsypactJccProviderGeneralResponseSchema(
+    _PsypactStaffProviderResponse, jcc_provider_api.ProviderGeneralResponseSchema
+):
     privileges = _privilege_list(PsypactPrivilegeGeneralResponseSchema)
     authorizations = _authorizations()
 
 
-class PsypactJccProviderReadPrivateResponseSchema(jcc_provider_api.ProviderReadPrivateResponseSchema):
+class PsypactJccProviderReadPrivateResponseSchema(
+    _PsypactStaffProviderResponse, jcc_provider_api.ProviderReadPrivateResponseSchema
+):
+    dateOfBirth = Raw(required=False, allow_none=False)
+    ssnLastFour = String(required=False, allow_none=False, validate=Length(equal=4))
     privileges = _privilege_list(PsypactPrivilegeReadPrivateResponseSchema)
     authorizations = _authorizations()
 
 
-class PsypactJccProviderPublicResponseSchema(jcc_provider_api.ProviderPublicResponseSchema):
+class PsypactJccProviderPublicResponseSchema(
+    _PsypactPublicProviderResponse, jcc_provider_api.ProviderPublicResponseSchema
+):
     """Public provider detail.
 
     Privileges are generated, so this uses the generated-privilege schema rather than the
@@ -97,7 +148,9 @@ class PsypactJccProviderPublicResponseSchema(jcc_provider_api.ProviderPublicResp
     licenses = _privilege_list(LicensePublicResponseSchema)
 
 
-class PsypactProviderDetailGeneralResponseSchema(jcc_provider_api.ProviderGeneralResponseSchema):
+class PsypactProviderDetailGeneralResponseSchema(
+    _PsypactStaffProviderResponse, jcc_provider_api.ProviderGeneralResponseSchema
+):
     """Provider detail for a readGeneral caller.
 
     Privileges are generated, so this uses the generated-privilege schema rather than the
@@ -109,13 +162,17 @@ class PsypactProviderDetailGeneralResponseSchema(jcc_provider_api.ProviderGenera
     authorizations = _authorizations()
 
 
-class PsypactProviderDetailReadPrivateResponseSchema(jcc_provider_api.ProviderReadPrivateResponseSchema):
+class PsypactProviderDetailReadPrivateResponseSchema(
+    _PsypactStaffProviderResponse, jcc_provider_api.ProviderReadPrivateResponseSchema
+):
     """Provider detail for a readPrivate caller.
 
     Privileges are generated, so this uses the generated-privilege schema rather than the
     purchase schema that requires a privilege id and issuance dates.
     """
 
+    dateOfBirth = Raw(required=False, allow_none=False)
+    ssnLastFour = String(required=False, allow_none=False, validate=Length(equal=4))
     licenses = _privilege_list(license_api.LicenseReadPrivateResponseSchema)
     privileges = _privilege_list(PsypactPrivilegeReadPrivateResponseSchema)
     authorizations = _authorizations()
@@ -126,6 +183,11 @@ def install_psypact_privilege_schemas() -> None:
     global _installed
     if _installed:
         return
+
+    from cc_common.data_model.schema.provider.record import PsypactProviderRecordSchema
+    from common_lambdas.data_model.schema.base_record import BaseRecordSchema
+
+    BaseRecordSchema.register_schema('provider')(PsypactProviderRecordSchema)
 
     privilege_api.PrivilegeGeneralResponseSchema = PsypactPrivilegeGeneralResponseSchema
     privilege_api.PrivilegeReadPrivateResponseSchema = PsypactPrivilegeReadPrivateResponseSchema

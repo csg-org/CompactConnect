@@ -961,10 +961,11 @@ class ProviderUserRecords:
         """
         return [*self._military_affiliation_records, *self._provider_update_records]
 
-    def generate_api_response_object(self) -> dict:
+    def generate_api_response_object(self, is_public_response: bool = False) -> dict:
         """
         Assemble a list of provider records into a single object used by the provider details api.
 
+        :param is_public_response: When true, omit licenses from jurisdictions that are not data-live.
         :return: A single provider record matching our provider details api schema.
         """
         provider = self.get_provider_record().to_dict()
@@ -1024,6 +1025,21 @@ class ProviderUserRecords:
             if active_since:
                 privilege_dict['activeSince'] = active_since
             privileges.append(privilege_dict)
+
+        if is_public_response:
+            from cc_common.psypact_compact_configuration import PsypactCompactConfigurationClient
+
+            data_live = {
+                jurisdiction.lower()
+                for jurisdiction in PsypactCompactConfigurationClient(config).get_data_live_jurisdictions(
+                    provider['compact']
+                )
+            }
+            licenses = [
+                license_dict
+                for license_dict in licenses
+                if str(license_dict.get('jurisdiction', '')).lower() in data_live
+            ]
 
         provider['licenses'] = licenses
         provider['privileges'] = privileges

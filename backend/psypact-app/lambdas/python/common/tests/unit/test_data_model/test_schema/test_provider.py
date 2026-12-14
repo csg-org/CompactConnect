@@ -10,14 +10,14 @@ from tests import TstLambdas
 class TestProviderRecordSchema(TstLambdas):
     def test_serde(self):
         """Test round-trip deserialization/serialization"""
-        from cc_common.data_model.schema import ProviderRecordSchema
+        from cc_common.data_model.schema import PsypactProviderRecordSchema
 
         with open('tests/resources/dynamo/provider.json') as f:
             expected_provider_record = json.load(f)
         # Convert this to the expected type coming out of the DB
         expected_provider_record['privilegeJurisdictions'] = set(expected_provider_record['privilegeJurisdictions'])
 
-        schema = ProviderRecordSchema()
+        schema = PsypactProviderRecordSchema()
         loaded_record = schema.load(expected_provider_record.copy())
         # assert licenseStatus field is added
         self.assertIn('licenseStatus', loaded_record)
@@ -31,42 +31,46 @@ class TestProviderRecordSchema(TstLambdas):
         del license_record['dateOfUpdate']
         del expected_provider_record['providerDateOfUpdate']
         del license_record['providerDateOfUpdate']
+        del expected_provider_record['jurisdictionUploadedLicenseStatus']
+        del expected_provider_record['jurisdictionUploadedCompactEligibility']
+        self.assertNotIn('jurisdictionUploadedLicenseStatus', license_record)
+        self.assertNotIn('jurisdictionUploadedCompactEligibility', license_record)
 
         self.assertEqual(expected_provider_record, license_record)
 
     def test_invalid(self):
-        from cc_common.data_model.schema import ProviderRecordSchema
+        from cc_common.data_model.schema import PsypactProviderRecordSchema
 
         with open('tests/resources/dynamo/provider.json') as f:
             license_data = json.load(f)
         license_data.pop('providerId')
 
         with self.assertRaises(ValidationError):
-            ProviderRecordSchema().load(license_data)
+            PsypactProviderRecordSchema().load(license_data)
 
     def test_provider_record_schema_sets_status_to_inactive_if_license_expired(self):
         """Test round-trip serialization/deserialization of license records"""
-        from cc_common.data_model.schema import ProviderRecordSchema
+        from cc_common.data_model.schema import PsypactProviderRecordSchema
 
         with open('tests/resources/dynamo/provider.json') as f:
             raw_provider_data = json.load(f)
             raw_provider_data['dateOfExpiration'] = '2020-01-01'
 
-        schema = ProviderRecordSchema()
+        schema = PsypactProviderRecordSchema()
         provider_data = schema.load(raw_provider_data)
 
         self.assertEqual('inactive', provider_data['licenseStatus'])
 
     def test_provider_record_schema_sets_status_to_inactive_if_license_status_inactive(self):
         """Test round-trip serialization/deserialization of license records"""
-        from cc_common.data_model.schema import ProviderRecordSchema
+        from cc_common.data_model.schema import PsypactProviderRecordSchema
 
         with open('tests/resources/dynamo/provider.json') as f:
             raw_provider_data = json.load(f)
             raw_provider_data['dateOfExpiration'] = '2100-01-01'
             raw_provider_data['jurisdictionUploadedLicenseStatus'] = 'inactive'
 
-        schema = ProviderRecordSchema()
+        schema = PsypactProviderRecordSchema()
         provider_data = schema.load(raw_provider_data)
 
         self.assertEqual('inactive', provider_data['licenseStatus'])
@@ -74,7 +78,7 @@ class TestProviderRecordSchema(TstLambdas):
 
     def test_provider_compact_ineligible_if_current_home_jurisdiction_does_not_match_license_jurisdiction(self):
         """Test case where user has moved to a different jurisdiction than their last known eligible license"""
-        from cc_common.data_model.schema import ProviderRecordSchema
+        from cc_common.data_model.schema import PsypactProviderRecordSchema
 
         with open('tests/resources/dynamo/provider.json') as f:
             raw_provider_data = json.load(f)
@@ -82,7 +86,7 @@ class TestProviderRecordSchema(TstLambdas):
             raw_provider_data['licenseJurisdiction'] = 'oh'
             raw_provider_data['currentHomeJurisdiction'] = 'az'
 
-        schema = ProviderRecordSchema()
+        schema = PsypactProviderRecordSchema()
         provider_data = schema.load(raw_provider_data)
 
         self.assertEqual('active', provider_data['licenseStatus'])
@@ -98,7 +102,7 @@ class TestProviderRecordSchema(TstLambdas):
         If 2 happens before 1, we could have an incorrect value in providerDateOfUpdate, which would
         break time-based querying of providers
         """
-        from cc_common.data_model.schema import ProviderRecordSchema
+        from cc_common.data_model.schema import PsypactProviderRecordSchema
 
         with open('tests/resources/dynamo/provider.json') as f:
             expected_provider_record = json.load(f)
@@ -111,7 +115,7 @@ class TestProviderRecordSchema(TstLambdas):
         # setUpClass does not replace.
         from common_lambdas.data_model.schema import base_record
 
-        schema = ProviderRecordSchema()
+        schema = PsypactProviderRecordSchema()
 
         with patch.object(type(base_record.config), 'current_standard_datetime', new_date_of_update):
             loaded_record = schema.load(expected_provider_record.copy())
@@ -123,3 +127,25 @@ class TestProviderRecordSchema(TstLambdas):
             self.assertEqual(new_date_of_update.isoformat(), dumped_record['dateOfUpdate'])
             # If 1 and 2 happened out of order, `providerDateOfUpdate` will be incorrect
             self.assertEqual(new_date_of_update.isoformat(), dumped_record['providerDateOfUpdate'])
+
+    def test_registered_provider_loads_without_a_license(self):
+        from cc_common.data_model.schema import PsypactProviderRecordSchema
+
+        loaded = PsypactProviderRecordSchema().load(
+            {
+                'pk': 'psypact#PROVIDER#89a6377e-c3a5-40e5-bca5-317ec854c570',
+                'sk': 'psypact#PROVIDER',
+                'type': 'provider',
+                'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570',
+                'compact': 'psypact',
+                'givenName': 'Ada',
+                'familyName': 'Lovelace',
+                'compactConnectRegisteredEmailAddress': 'ada@example.com',
+                'dateOfUpdate': '2026-01-01T00:00:00+00:00',
+            }
+        )
+
+        self.assertEqual('Ada', loaded['givenName'])
+        self.assertNotIn('jurisdictionUploadedLicenseStatus', loaded)
+        self.assertNotIn('dateOfExpiration', loaded)
+        self.assertNotIn('licenseStatus', loaded)

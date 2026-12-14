@@ -339,8 +339,8 @@ class TestMigrateProviderForSsnCorrection(TstFunction):
         self.assertEqual('Remaininggivenname', old_provider_record['givenName'])
         self.assertEqual('Remainingfamilyname', old_provider_record['familyName'])
         self.assertEqual('2035-01-01', old_provider_record['dateOfExpiration'])
-        self.assertEqual('inactive', old_provider_record['jurisdictionUploadedLicenseStatus'])
-        self.assertEqual('ineligible', old_provider_record['jurisdictionUploadedCompactEligibility'])
+        self.assertNotIn('jurisdictionUploadedLicenseStatus', old_provider_record)
+        self.assertNotIn('jurisdictionUploadedCompactEligibility', old_provider_record)
 
         # privilege jurisdictions reflect only the privilege that stayed behind (ky), not the migrated one (ne)
         self.assertEqual({'ky'}, set(old_provider_record['privilegeJurisdictions']))

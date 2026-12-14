@@ -106,7 +106,7 @@ The practitioner can save while `stateName` is `Started` or one of the three `Aw
 
 Section names: `personalInformation`, `licenseHistory`, `education`, `conductHistory`, `homeState`, `acknowledgements`, `payment`.
 
-An omitted section is left unchanged. An included empty object replaces that section. Fields inside a section follow the same rule: omit a field to leave it, send it to replace it. Unknown fields are rejected.
+An omitted section is left unchanged. An included empty object replaces that section. Fields inside a section follow the same rule: omit a field to leave it, send it to replace it. A property inside a section that the section schema does not define returns a validation error. The save is rejected, and the stored section stays as it was.
 
 Education, conduct history, home state, acknowledgements, and payment include an `attestations` array. Each object is `{ "attestationId", "text", "version", "value" }`. `version` is an integer. `value` is `null` until the practitioner answers, then `true` or `false`. Send `attestationId` and `value` to save an answer. The stored text and version stay the ones copied when the application was created. Omitting the array leaves the answers unchanged. Sending only that array does not clear the other fields in the section.
 

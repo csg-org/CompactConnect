@@ -278,15 +278,21 @@ class ProviderReadPrivateResponseSchema(ForgivingSchema):
     Python -> load() -> API
     """
 
+    class Meta(ForgivingSchema.Meta):
+        exclude = (
+            'jurisdictionUploadedLicenseStatus',
+            'jurisdictionUploadedCompactEligibility',
+        )
+
     providerId = Raw(required=True, allow_none=False)
     type = String(required=True, allow_none=False)
 
     dateOfUpdate = Raw(required=True, allow_none=False)
     compact = Compact(required=True, allow_none=False)
-    licenseJurisdiction = Jurisdiction(required=True, allow_none=False)
+    licenseJurisdiction = Jurisdiction(required=False, allow_none=False)
     currentHomeJurisdiction = CurrentHomeJurisdictionField(required=False, allow_none=False)
-    licenseStatus = ActiveInactive(required=True, allow_none=False)
-    compactEligibility = CompactEligibility(required=True, allow_none=False)
+    licenseStatus = ActiveInactive(required=False, allow_none=False)
+    compactEligibility = CompactEligibility(required=False, allow_none=False)
 
     npi = NationalProviderIdentifier(required=False, allow_none=False)
     givenName = String(required=True, allow_none=False, validate=Length(1, 100))
@@ -295,7 +301,7 @@ class ProviderReadPrivateResponseSchema(ForgivingSchema):
     suffix = String(required=False, allow_none=False, validate=Length(1, 100))
     # This date is determined by the license records uploaded by a state
     # they do not include a timestamp, so we use the Date field type
-    dateOfExpiration = Raw(required=True, allow_none=False)
+    dateOfExpiration = Raw(required=False, allow_none=False)
     compactConnectRegisteredEmailAddress = Email(required=False, allow_none=False)
 
     jurisdictionUploadedLicenseStatus = ActiveInactive(required=True, allow_none=False)
@@ -304,7 +310,7 @@ class ProviderReadPrivateResponseSchema(ForgivingSchema):
     privilegeJurisdictions = Set(String, required=False, allow_none=False, load_default=set())
     providerFamGivMid = String(required=False, allow_none=False, validate=Length(2, 400))
     providerDateOfUpdate = Raw(required=False, allow_none=False)
-    birthMonthDay = String(required=True, allow_none=False, validate=Regexp('^[0-1]{1}[0-9]{1}-[0-3]{1}[0-9]{1}'))
+    birthMonthDay = String(required=False, allow_none=False, validate=Regexp('^[0-1]{1}[0-9]{1}-[0-3]{1}[0-9]{1}'))
 
     # these records are present when getting provider information from the GET endpoint
     # so we check for them here and sanitize them if they are present
@@ -319,7 +325,7 @@ class ProviderReadPrivateResponseSchema(ForgivingSchema):
     militaryStatusNote = String(required=False, allow_none=False, load_default='')
 
     # these fields are specific to the read private role
-    dateOfBirth = Raw(required=True, allow_none=False)
+    dateOfBirth = Raw(required=False, allow_none=False)
     ssnLastFour = String(required=False, allow_none=False, validate=Length(equal=4))
 
 
@@ -337,15 +343,21 @@ class ProviderGeneralResponseSchema(ForgivingSchema):
     Python -> load() -> API
     """
 
+    class Meta(ForgivingSchema.Meta):
+        exclude = (
+            'jurisdictionUploadedLicenseStatus',
+            'jurisdictionUploadedCompactEligibility',
+        )
+
     providerId = Raw(required=True, allow_none=False)
     type = String(required=True, allow_none=False)
 
     dateOfUpdate = Raw(required=True, allow_none=False)
     compact = Compact(required=True, allow_none=False)
-    licenseJurisdiction = Jurisdiction(required=True, allow_none=False)
+    licenseJurisdiction = Jurisdiction(required=False, allow_none=False)
     currentHomeJurisdiction = CurrentHomeJurisdictionField(required=False, allow_none=False)
-    licenseStatus = ActiveInactive(required=True, allow_none=False)
-    compactEligibility = CompactEligibility(required=True, allow_none=False)
+    licenseStatus = ActiveInactive(required=False, allow_none=False)
+    compactEligibility = CompactEligibility(required=False, allow_none=False)
 
     npi = NationalProviderIdentifier(required=False, allow_none=False)
     givenName = String(required=True, allow_none=False, validate=Length(1, 100))
@@ -353,7 +365,7 @@ class ProviderGeneralResponseSchema(ForgivingSchema):
     familyName = String(required=True, allow_none=False, validate=Length(1, 100))
     suffix = String(required=False, allow_none=False, validate=Length(1, 100))
     # This date is determined by the license records uploaded by a state
-    dateOfExpiration = Raw(required=True, allow_none=False)
+    dateOfExpiration = Raw(required=False, allow_none=False)
     compactConnectRegisteredEmailAddress = Email(required=False, allow_none=False)
 
     jurisdictionUploadedLicenseStatus = ActiveInactive(required=True, allow_none=False)
@@ -362,7 +374,7 @@ class ProviderGeneralResponseSchema(ForgivingSchema):
     privilegeJurisdictions = Set(String, required=False, allow_none=False, load_default=set())
     providerFamGivMid = String(required=False, allow_none=False, validate=Length(2, 400))
     providerDateOfUpdate = Raw(required=False, allow_none=False)
-    birthMonthDay = String(required=True, allow_none=False, validate=Regexp('^[0-1]{1}[0-9]{1}-[0-3]{1}[0-9]{1}'))
+    birthMonthDay = String(required=False, allow_none=False, validate=Regexp('^[0-1]{1}[0-9]{1}-[0-3]{1}[0-9]{1}'))
 
     # these records are present when getting provider information from the GET endpoint
     # so we check for them here and sanitize them if they are present
@@ -393,10 +405,10 @@ class ProviderPublicResponseSchema(ForgivingSchema):
 
     dateOfUpdate = Raw(required=True, allow_none=False)
     compact = Compact(required=True, allow_none=False)
-    licenseJurisdiction = Jurisdiction(required=True, allow_none=False)
+    licenseJurisdiction = Jurisdiction(required=False, allow_none=False)
     currentHomeJurisdiction = CurrentHomeJurisdictionField(required=False, allow_none=False)
-    licenseStatus = ActiveInactive(required=True, allow_none=False)
-    compactEligibility = CompactEligibility(required=True, allow_none=False)
+    licenseStatus = ActiveInactive(required=False, allow_none=False)
+    compactEligibility = CompactEligibility(required=False, allow_none=False)
     npi = NationalProviderIdentifier(required=False, allow_none=False)
     givenName = String(required=True, allow_none=False, validate=Length(1, 100))
     middleName = String(required=False, allow_none=False, validate=Length(1, 100))

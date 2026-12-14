@@ -5,7 +5,11 @@ from tests import TstLambdas
 
 class TestRegistration(TstLambdas):
     def test_license_privilege_lookup(self):
-        from cc_common.data_model.schema import LicenseRecordSchema, PrivilegeRecordSchema, ProviderRecordSchema
+        from cc_common.data_model.schema import (
+            LicenseRecordSchema,
+            PrivilegeRecordSchema,
+            PsypactProviderRecordSchema,
+        )
         from common_lambdas.data_model.schema.base_record import BaseRecordSchema
 
         with open('tests/resources/dynamo/privilege.json') as f:
@@ -24,7 +28,7 @@ class TestRegistration(TstLambdas):
         self.assertIsInstance(license_schema, LicenseRecordSchema)
 
         provider_schema = BaseRecordSchema.get_schema_by_type(provider_data['type'])
-        self.assertIsInstance(provider_schema, ProviderRecordSchema)
+        self.assertIsInstance(provider_schema, PsypactProviderRecordSchema)
 
     def test_invalid_type(self):
         from common_lambdas.data_model.schema.base_record import BaseRecordSchema

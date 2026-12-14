@@ -4,8 +4,8 @@ from datetime import date, datetime
 from uuid import UUID
 
 from cc_common.data_model.schema.provider.record import (
-    ProviderRecordSchema,
     ProviderUpdateRecordSchema,
+    PsypactProviderRecordSchema,
 )
 from common_lambdas.data_model.schema.common import CCDataClass
 
@@ -16,7 +16,7 @@ class ProviderData(CCDataClass):
     """
 
     # Define record schema at the class level
-    _record_schema = ProviderRecordSchema()
+    _record_schema = PsypactProviderRecordSchema()
 
     # Require valid data when creating instances
     _requires_data_at_construction = True
@@ -30,20 +30,20 @@ class ProviderData(CCDataClass):
         return self._data['compact']
 
     @property
-    def licenseJurisdiction(self) -> str:
-        return self._data['licenseJurisdiction']
+    def licenseJurisdiction(self) -> str | None:
+        return self._data.get('licenseJurisdiction')
 
     @property
-    def jurisdictionUploadedLicenseStatus(self) -> str:
-        return self._data['jurisdictionUploadedLicenseStatus']
+    def jurisdictionUploadedLicenseStatus(self) -> str | None:
+        return self._data.get('jurisdictionUploadedLicenseStatus')
 
     @property
-    def jurisdictionUploadedCompactEligibility(self) -> str:
-        return self._data['jurisdictionUploadedCompactEligibility']
+    def jurisdictionUploadedCompactEligibility(self) -> str | None:
+        return self._data.get('jurisdictionUploadedCompactEligibility')
 
     @property
-    def ssnLastFour(self) -> str:
-        return self._data['ssnLastFour']
+    def ssnLastFour(self) -> str | None:
+        return self._data.get('ssnLastFour')
 
     @property
     def npi(self) -> str | None:
@@ -66,12 +66,12 @@ class ProviderData(CCDataClass):
         return self._data.get('suffix')
 
     @property
-    def dateOfExpiration(self) -> date:
-        return self._data['dateOfExpiration']
+    def dateOfExpiration(self) -> date | None:
+        return self._data.get('dateOfExpiration')
 
     @property
-    def dateOfBirth(self) -> date:
-        return self._data['dateOfBirth']
+    def dateOfBirth(self) -> date | None:
+        return self._data.get('dateOfBirth')
 
     @property
     def compactConnectRegisteredEmailAddress(self) -> str | None:
@@ -136,8 +136,8 @@ class ProviderData(CCDataClass):
         return self._data.get('encumberedStatus')
 
     @property
-    def compactEligibility(self) -> str:
-        return self._data['compactEligibility']
+    def compactEligibility(self) -> str | None:
+        return self._data.get('compactEligibility')
 
     @property
     def licenseStatus(self) -> str | None:
