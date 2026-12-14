@@ -125,7 +125,7 @@ describe('LicenseActionsModal component', async () => {
         expect(items).to.include(wrapper.vm.$t('licensing.deactivate'));
         expect(items).to.not.include(wrapper.vm.$t('licensing.encumber'));
     });
-    it('should show privilege discipline items for a state admin and hide deactivate', async () => {
+    it('should show deactivate and discipline items for a privilege state admin', async () => {
         const wrapper = await mountActions({ type: 'privilege' });
 
         setCurrentUser(wrapper, buildCompactPermission({}, [{ isAdmin: true }]));
@@ -133,13 +133,36 @@ describe('LicenseActionsModal component', async () => {
         await wrapper.vm.$nextTick();
 
         expect(wrapper.vm.shouldShowMenu).to.equal(true);
-        expect(wrapper.vm.shouldShowDeactivateMenuItem).to.equal(false);
+        expect(wrapper.vm.shouldShowDeactivateMenuItem).to.equal(true);
         expect(wrapper.vm.shouldShowDisciplineMenuItems).to.equal(true);
 
         const items = wrapper.findAll('.license-menu-item').map((item) => item.text());
 
         expect(items).to.include(wrapper.vm.$t('licensing.encumber'));
-        expect(items).to.not.include(wrapper.vm.$t('licensing.deactivate'));
+        expect(items).to.include(wrapper.vm.$t('licensing.deactivate'));
+    });
+    it('should hide privilege deactivate for a state admin of another jurisdiction', async () => {
+        const wrapper = await mountActions({ type: 'privilege' });
+
+        setCurrentUser(wrapper, buildCompactPermission({}, [{
+            state: { abbrev: 'oh' } as any,
+            isAdmin: true,
+        }]));
+
+        expect(wrapper.vm.shouldShowMenu).to.equal(false);
+        expect(wrapper.vm.shouldShowDeactivateMenuItem).to.equal(false);
+        expect(wrapper.vm.shouldShowDisciplineMenuItems).to.equal(false);
+        expect(wrapper.find('.license-actions-menu-toggle').exists()).to.equal(false);
+    });
+    it('should hide privilege deactivate for a state write user who is not an admin', async () => {
+        const wrapper = await mountActions({ type: 'privilege' });
+
+        setCurrentUser(wrapper, buildCompactPermission({}, [{ isWrite: true }]));
+
+        expect(wrapper.vm.shouldShowMenu).to.equal(false);
+        expect(wrapper.vm.shouldShowDeactivateMenuItem).to.equal(false);
+        expect(wrapper.vm.shouldShowDisciplineMenuItems).to.equal(false);
+        expect(wrapper.find('.license-actions-menu-toggle').exists()).to.equal(false);
     });
     it('should hide unencumber and end investigation when neither status applies', async () => {
         const wrapper = await mountActions();
