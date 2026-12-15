@@ -13,6 +13,8 @@ import LicenseCard from '@/components/LicenseCard/LicenseCard.vue';
 import AuthorizationCard from '@components/AuthorizationCard/AuthorizationCard.vue';
 import ApplicationStatusCard from '@components/ApplicationStatusCard/ApplicationStatusCard.vue';
 import PrivilegeCard from '@/components/PrivilegeCard/PrivilegeCard.vue';
+import PrivilegeStateMap from '@components/PrivilegeStateMap/PrivilegeStateMap.vue';
+import InputToggle from '@components/Forms/InputToggle/InputToggle.vue';
 import PracticeStates from '@/components/Licensee/PracticeStates/PracticeStates.vue';
 import InputButton from '@components/Forms/InputButton/InputButton.vue';
 import InputSubmit from '@components/Forms/InputSubmit/InputSubmit.vue';
@@ -41,6 +43,8 @@ export interface AuthorizationSlot {
         AuthorizationCard,
         ApplicationStatusCard,
         PrivilegeCard,
+        PrivilegeStateMap,
+        InputToggle,
         PracticeStates,
         InputButton,
         InputSubmit,
@@ -55,6 +59,7 @@ export default class LicenseeDashboard extends Vue {
     // Data
     //
     isPrivsCollapsed = false;
+    privilegeViewInput: FormInput = new FormInput();
     isPastPrivsCollapsed = false;
     isPurchaseUnavailableModalDisplayed = false;
     formData: any = {};
@@ -63,6 +68,7 @@ export default class LicenseeDashboard extends Vue {
     // Lifecycle
     //
     created() {
+        this.initPrivilegeViewInput();
         this.initFormInputs();
     }
 
@@ -161,7 +167,18 @@ export default class LicenseeDashboard extends Vue {
     }
 
     get licenseePrivilegesTitle(): string {
-        return (this.$isAppModePsyPact) ? this.$t('licensing.providerPracticeStatesSelf') : this.$t('licensing.privileges');
+        const usesPracticeTitle = this.$isAppModePsyPact || this.$isAppModeSocialWork;
+        let title = this.$t('licensing.privileges');
+
+        if (usesPracticeTitle) {
+            title = this.$t('licensing.providerPracticeStatesSelf');
+        }
+
+        return title;
+    }
+
+    get isPrivilegeListView(): boolean {
+        return this.privilegeViewInput.value === 'list';
     }
 
     //
@@ -187,6 +204,23 @@ export default class LicenseeDashboard extends Vue {
 
     togglePrivsCollapsed() {
         this.isPrivsCollapsed = !this.isPrivsCollapsed;
+    }
+
+    initPrivilegeViewInput(): void {
+        const value = (this.$isAppModePsyPact) ? 'list' : 'map';
+
+        this.privilegeViewInput = new FormInput({
+            id: 'privilege-view',
+            name: 'privilegeView',
+            label: this.$t('licensing.privilegeViewLabel'),
+            shouldHideLabel: true,
+            shouldHideMargin: true,
+            value,
+            valueOptions: [
+                { value: 'map', name: this.$t('licensing.privilegeViewMap') },
+                { value: 'list', name: this.$t('licensing.privilegeViewList') },
+            ],
+        });
     }
 
     togglePastPrivsCollapsed() {

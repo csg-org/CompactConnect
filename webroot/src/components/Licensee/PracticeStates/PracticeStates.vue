@@ -7,7 +7,7 @@
 
 <template>
     <div class="practice-list-container">
-        <div v-if="!licenseeAllCredentials.length" class="no-practice">
+        <div v-if="!displayedCredentials.length" class="no-practice">
             {{ $t('licensing.providerNoPracticeStates') }}
         </div>
         <div v-else class="practice-list" role="table">
@@ -24,7 +24,7 @@
                 <div v-if="!isPublicSearch" class="practice-cell actions" role="columnheader"></div>
             </div>
             <div
-                v-for="(credential, index) in licenseeAllCredentials"
+                v-for="(credential, index) in displayedCredentials"
                 :key="index"
                 class="practice-row"
                 role="row"
