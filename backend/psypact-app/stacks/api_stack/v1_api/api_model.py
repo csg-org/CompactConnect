@@ -2494,6 +2494,7 @@ class ApiModel:
             SUBMISSION,
         )
 
+    @property
     def post_application_payment_request_model(self) -> Model:
         """POST payment. The card is omitted when the fee is fully compensated."""
         return self._application_model(
