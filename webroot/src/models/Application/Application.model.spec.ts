@@ -17,7 +17,8 @@ import {
     ReviewSectionStatus,
     ReviewerType,
     ApplicationLicenseStatus,
-    ApplicationSerializer
+    ApplicationSerializer,
+    ApplicationSubmitSerializer
 } from '@models/Application/Application.model';
 import i18n from '@/i18n';
 import moment from 'moment';
@@ -51,8 +52,8 @@ describe('Application model', () => {
         expect(application.isRenewal).to.equal(false);
         expect(application.status).to.equal(ApplicationStatus.STARTED);
         expect(application.reviews).to.matchPattern([]);
-        expect(application.attestations).to.matchPattern([]);
         expect(application.paymentCompensated).to.matchPattern([]);
+        expect(application.authorizationPayment).to.equal(null);
         expect(application.personalInformation).to.matchPattern({
             applicantStatus: ApplicantSectionStatus.INCOMPLETE,
             reviewStatus: ReviewSectionStatus.AWAITING_APPLICANT,
@@ -111,6 +112,7 @@ describe('Application model', () => {
             accreditingContact: null,
             hasResidence: null,
             transcripts: [],
+            attestations: [],
         });
         expect(application.conductHistory).to.matchPattern({
             applicantStatus: ApplicantSectionStatus.INCOMPLETE,
@@ -126,6 +128,7 @@ describe('Application model', () => {
             reviewStatus: ReviewSectionStatus.AWAITING_APPLICANT,
             reviews: [],
             applicationTypes: [],
+            attestations: [],
         });
         expect(application.acknowledgements).to.matchPattern({
             applicantStatus: ApplicantSectionStatus.INCOMPLETE,
@@ -133,6 +136,12 @@ describe('Application model', () => {
             reviews: [],
             attestations: [],
             signatureName: null,
+        });
+        expect(application.payment).to.matchPattern({
+            applicantStatus: ApplicantSectionStatus.INCOMPLETE,
+            reviewStatus: ReviewSectionStatus.AWAITING_APPLICANT,
+            reviews: [],
+            attestations: [],
         });
 
         // Test methods
@@ -168,6 +177,7 @@ describe('Application model', () => {
         expect(application.isApproved()).to.equal(false);
         expect(application.isRejected()).to.equal(false);
         expect(application.isDeactivated()).to.equal(false);
+        expect(application.isInternalError()).to.equal(false);
         expect(application.isFeeWaived()).to.equal(false);
         expect(application.isPaymentRequired()).to.equal(true);
         expect(application.applicantNotes()).to.matchPattern([]);
@@ -195,7 +205,15 @@ describe('Application model', () => {
         const file = {
             filename: 'test-filename',
             sizeBytes: 1,
+            s3Key: 'test-s3Key',
             downloadUri: 'test-downloadUri',
+        };
+        const authorizationPayment = {
+            transactionId: 'test-transactionId',
+            paidAt: 'test-paidAt',
+            amount: 'test-amount',
+            paidTypes: [ApplicationType.TAP],
+            compensatedTypes: [ApplicationType.APIT],
         };
         const data = {
             id: 'test-id',
@@ -206,8 +224,8 @@ describe('Application model', () => {
             isRenewal: true,
             status: ApplicationStatus.AWAITING_APPLICANT,
             reviews: [review],
-            attestations: [attestation],
             paymentCompensated: [ApplicationType.APIT],
+            authorizationPayment,
             personalInformation: {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
                 reviewStatus: ReviewSectionStatus.APPROVED,
@@ -275,10 +293,10 @@ describe('Application model', () => {
                     state: 'test-state',
                     zip: 'test-zip',
                     phone: 'test-phone',
-                    attestations: [attestation],
                 },
                 hasResidence: true,
                 transcripts: [file],
+                attestations: [attestation],
             },
             conductHistory: {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
@@ -304,8 +322,8 @@ describe('Application model', () => {
                     startDate: 'test-startDate',
                     isActiveMilitary: true,
                     militaryDocuments: [file],
-                    attestations: [attestation],
                 }],
+                attestations: [attestation],
             },
             acknowledgements: {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
@@ -313,6 +331,12 @@ describe('Application model', () => {
                 reviews: [review],
                 attestations: [attestation],
                 signatureName: 'test-signatureName',
+            },
+            payment: {
+                applicantStatus: ApplicantSectionStatus.COMPLETE,
+                reviewStatus: ReviewSectionStatus.APPROVED,
+                reviews: [review],
+                attestations: [attestation],
             },
         };
         const application = new Application(data);
@@ -327,14 +351,15 @@ describe('Application model', () => {
         expect(application.isRenewal).to.equal(data.isRenewal);
         expect(application.status).to.equal(data.status);
         expect(application.reviews).to.matchPattern(data.reviews);
-        expect(application.attestations).to.matchPattern(data.attestations);
         expect(application.paymentCompensated).to.matchPattern(data.paymentCompensated);
+        expect(application.authorizationPayment).to.matchPattern(data.authorizationPayment);
         expect(application.personalInformation).to.matchPattern(data.personalInformation);
         expect(application.licenseHistory).to.matchPattern(data.licenseHistory);
         expect(application.education).to.matchPattern(data.education);
         expect(application.conductHistory).to.matchPattern(data.conductHistory);
         expect(application.homeState).to.matchPattern(data.homeState);
         expect(application.acknowledgements).to.matchPattern(data.acknowledgements);
+        expect(application.payment).to.matchPattern(data.payment);
 
         // Test methods
         expect(application.createdDateDisplay()).to.equal('Invalid date');
@@ -396,6 +421,7 @@ describe('Application model', () => {
         const file = {
             filename: 'test-filename.pdf',
             sizeBytes: 1000,
+            s3Key: 'test-s3Key/test-filename.pdf',
             downloadUri: 'https://example.com/test-filename.pdf',
         };
         const data = {
@@ -407,8 +433,14 @@ describe('Application model', () => {
             isRenewal: true,
             status: ApplicationStatus.APPROVED,
             reviews: [review],
-            attestations: [attestation],
             paymentCompensated: [ApplicationType.APIT],
+            authorizationPayment: {
+                transactionId: 'test-transactionId',
+                paidAt: moment().subtract(1, 'week').format(serverDatetimeFormat),
+                amount: '100.00',
+                paidTypes: [ApplicationType.TAP],
+                compensatedTypes: [ApplicationType.APIT],
+            },
             personalInformation: {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
                 reviewStatus: ReviewSectionStatus.APPROVED,
@@ -476,10 +508,10 @@ describe('Application model', () => {
                     state: 'co',
                     zip: '11111',
                     phone: '+12223334444',
-                    attestations: [attestation],
                 },
                 hasResidence: true,
                 transcripts: [file],
+                attestations: [attestation],
             },
             conductHistory: {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
@@ -505,8 +537,8 @@ describe('Application model', () => {
                     startDate: moment().subtract(6, 'months').format(serverDateFormat),
                     isActiveMilitary: true,
                     militaryDocuments: [file],
-                    attestations: [attestation],
                 }],
+                attestations: [attestation],
             },
             acknowledgements: {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
@@ -515,8 +547,34 @@ describe('Application model', () => {
                 attestations: [attestation],
                 signatureName: 'test-signatureName',
             },
+            payment: {
+                applicantStatus: ApplicantSectionStatus.COMPLETE,
+                reviewStatus: ReviewSectionStatus.APPROVED,
+                reviews: [review],
+                attestations: [attestation],
+            },
         };
-        const application = ApplicationSerializer.fromServer(data);
+        const toServerReview = ({ reviewDate, ...serverReview }: any) => ({
+            ...serverReview,
+            reviewCompletionDate: reviewDate,
+        });
+        const toServerSection = ({ applicantStatus, reviews, ...serverSection }: any) => ({
+            ...serverSection,
+            calculatedSectionStatusForApplicant: applicantStatus,
+            reviews: reviews.map(toServerReview),
+        });
+        const serverData = {
+            ...data,
+            reviews: data.reviews.map(toServerReview),
+            personalInformation: toServerSection(data.personalInformation),
+            licenseHistory: toServerSection(data.licenseHistory),
+            education: toServerSection(data.education),
+            conductHistory: toServerSection(data.conductHistory),
+            homeState: toServerSection(data.homeState),
+            acknowledgements: toServerSection(data.acknowledgements),
+            payment: toServerSection(data.payment),
+        };
+        const application = ApplicationSerializer.fromServer(serverData);
 
         // Test field values
         expect(application).to.be.an.instanceof(Application);
@@ -528,14 +586,15 @@ describe('Application model', () => {
         expect(application.isRenewal).to.equal(data.isRenewal);
         expect(application.status).to.equal(data.status);
         expect(application.reviews).to.matchPattern(data.reviews);
-        expect(application.attestations).to.matchPattern(data.attestations);
         expect(application.paymentCompensated).to.matchPattern(data.paymentCompensated);
+        expect(application.authorizationPayment).to.matchPattern(data.authorizationPayment);
         expect(application.personalInformation).to.matchPattern(data.personalInformation);
         expect(application.licenseHistory).to.matchPattern(data.licenseHistory);
         expect(application.education).to.matchPattern(data.education);
         expect(application.conductHistory).to.matchPattern(data.conductHistory);
         expect(application.homeState).to.matchPattern(data.homeState);
         expect(application.acknowledgements).to.matchPattern(data.acknowledgements);
+        expect(application.payment).to.matchPattern(data.payment);
 
         // Test methods
         expect(application.createdDateDisplay()).to.equal(
@@ -590,33 +649,36 @@ describe('Application model', () => {
         expect(application.isRenewal).to.equal(false);
         expect(application.status).to.equal(ApplicationStatus.STARTED);
         expect(application.reviews).to.matchPattern([]);
-        expect(application.attestations).to.matchPattern([]);
         expect(application.paymentCompensated).to.matchPattern([]);
+        expect(application.authorizationPayment).to.equal(null);
         expect(application.personalInformation).to.matchPattern(defaultApplication.personalInformation);
         expect(application.licenseHistory).to.matchPattern(defaultApplication.licenseHistory);
         expect(application.education).to.matchPattern(defaultApplication.education);
         expect(application.conductHistory).to.matchPattern(defaultApplication.conductHistory);
         expect(application.homeState).to.matchPattern(defaultApplication.homeState);
         expect(application.acknowledgements).to.matchPattern(defaultApplication.acknowledgements);
+        expect(application.payment).to.matchPattern(defaultApplication.payment);
     });
     it('should create Application attestations through serializer with null defaults when server values are missing', () => {
         const application = ApplicationSerializer.fromServer({
-            attestations: [
-                {
-                    attestationId: 'test-attestationId-1',
-                    version: '1',
-                },
-                {
-                    attestationId: 'test-attestationId-2',
-                    text: 'test-text-2',
-                    version: 2,
-                    value: false,
-                },
-            ],
+            payment: {
+                attestations: [
+                    {
+                        attestationId: 'test-attestationId-1',
+                        version: '1',
+                    },
+                    {
+                        attestationId: 'test-attestationId-2',
+                        text: 'test-text-2',
+                        version: 2,
+                        value: false,
+                    },
+                ],
+            },
         });
 
         // Test field values
-        expect(application.attestations).to.matchPattern([
+        expect(application.payment?.attestations).to.matchPattern([
             {
                 attestationId: 'test-attestationId-1',
                 text: null,
@@ -825,58 +887,99 @@ describe('Application model', () => {
         });
         const getTransmitAttestation = (key: string, value: boolean | null) => ({
             attestationId: `test-attestationId-${key}`,
-            version: '1',
             value,
         });
         const application = new Application({
             id: 'test-id',
-            attestations: [getAttestation('application', true)],
             education: {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
+                nameAtTime: 'Ada',
+                institution: 'University',
+                isCompleted: true,
+                isAccreditedByAuthority: false,
+                isProgramEquivalent: true,
+                hasResidence: true,
                 accreditingContact: {
                     name: 'test-name',
-                    attestations: [getAttestation('education', true)],
+                    email: 'contact@example.com',
                 },
+                attestations: [getAttestation('education', true)],
             },
             conductHistory: {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
                 attestations: [getAttestation('conduct', false)],
+                notes: 'test-notes',
             },
             homeState: {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
                 applicationTypes: [{
                     applicationType: ApplicationType.APIT,
                     state: 'co',
-                    attestations: [getAttestation('homeState', null)],
+                    startDate: '2020-01-15',
+                    isActiveMilitary: false,
                 }],
+                attestations: [getAttestation('homeState', null)],
             },
             acknowledgements: {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
+                signatureName: 'Ada Lovelace',
                 attestations: [getAttestation('acknowledgements', true)],
+            },
+            payment: {
+                attestations: [getAttestation('payment', true)],
             },
         });
         const transmit = ApplicationSerializer.toServer(application);
 
-        expect(transmit).to.matchPattern({
-            id: application.id,
-            attestations: [getTransmitAttestation('application', true)],
-            education: {
-                accreditingContact: {
-                    attestations: [getTransmitAttestation('education', true)],
-                },
+        expect(transmit.personalInformation.middleName).to.equal('');
+        expect(transmit.education).to.matchPattern({
+            nameAtTime: 'Ada',
+            institution: 'University',
+            city: '',
+            state: '',
+            degreeType: '',
+            program: '',
+            department: '',
+            conferredDate: '',
+            isCompleted: true,
+            accreditingBody: '',
+            accreditingYear: '',
+            isAccreditedByAuthority: false,
+            isProgramEquivalent: true,
+            hasResidence: true,
+            accreditingContact: {
+                name: 'test-name',
+                email: 'contact@example.com',
+                city: '',
+                state: '',
+                zip: '',
+                phone: '',
             },
-            conductHistory: {
-                attestations: [getTransmitAttestation('conduct', false)],
-            },
-            homeState: {
-                applicationTypes: [{
-                    applicationType: ApplicationType.APIT,
-                    attestations: [getTransmitAttestation('homeState', null)],
-                }],
-            },
-            acknowledgements: {
-                attestations: [getTransmitAttestation('acknowledgements', true)],
-            },
+            transcripts: [],
+            attestations: [getTransmitAttestation('education', true)],
+        });
+        expect(transmit.conductHistory).to.matchPattern({
+            attestations: [getTransmitAttestation('conduct', false)],
+            convictions: [],
+            notes: 'test-notes',
+            documents: [],
+        });
+        expect(transmit.homeState).to.matchPattern({
+            applicationTypes: [{
+                applicationType: ApplicationType.APIT,
+                state: 'co',
+                startDate: '2020-01-15',
+                isActiveMilitary: false,
+                militaryDocuments: [],
+            }],
+            attestations: [getTransmitAttestation('homeState', null)],
+        });
+        expect(transmit.acknowledgements).to.matchPattern({
+            signatureName: 'Ada Lovelace',
+            attestations: [getTransmitAttestation('acknowledgements', true)],
+        });
+        expect(transmit.payment).to.matchPattern({
+            attestations: [getTransmitAttestation('payment', true)],
         });
     });
     it('should serialize an Application with default attestations for transmission to server', () => {
@@ -885,21 +988,43 @@ describe('Application model', () => {
         });
         const transmit = ApplicationSerializer.toServer(application);
 
-        expect(transmit).to.matchPattern({
-            id: application.id,
-            attestations: [],
-            education: {
-                accreditingContact: null,
+        expect(transmit.education.nameAtTime).to.equal('');
+        expect(transmit.education.accreditingContact).to.matchPattern({
+            name: '',
+            email: '',
+            city: '',
+            state: '',
+            zip: '',
+            phone: '',
+        });
+        expect(transmit.education.attestations).to.matchPattern([]);
+        expect(transmit.education.isCompleted).to.equal(undefined);
+        expect(transmit.conductHistory.attestations).to.matchPattern([]);
+        expect(transmit.conductHistory.notes).to.equal('');
+        expect(transmit.homeState.applicationTypes).to.matchPattern([]);
+        expect(transmit.homeState.attestations).to.matchPattern([]);
+        expect(transmit.acknowledgements.signatureName).to.equal('');
+        expect(transmit.acknowledgements.attestations).to.matchPattern([]);
+        expect(transmit.payment.attestations).to.matchPattern([]);
+    });
+    it('should serialize application payment requests with nested opaqueData', () => {
+        expect(ApplicationSubmitSerializer.toServer({
+            requestId: 'request-1',
+            opaqueData: {
+                dataDescriptor: 'COMMON.ACCEPT.INAPP.PAYMENT',
+                dataValue: 'nonce',
             },
-            conductHistory: {
-                attestations: [],
+        })).to.matchPattern({
+            requestId: 'request-1',
+            orderInformation: {
+                opaqueData: {
+                    dataDescriptor: 'COMMON.ACCEPT.INAPP.PAYMENT',
+                    dataValue: 'nonce',
+                },
             },
-            homeState: {
-                applicationTypes: [],
-            },
-            acknowledgements: {
-                attestations: [],
-            },
+        });
+        expect(ApplicationSubmitSerializer.toServer({ requestId: 'request-2' })).to.matchPattern({
+            requestId: 'request-2',
         });
     });
 });

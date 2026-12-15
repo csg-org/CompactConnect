@@ -214,10 +214,17 @@ describe('PaymentSummary page', async () => {
         dispatchSpy.restore();
         pushStub.restore();
 
-        const submitCall = dispatchSpy.getCalls().find((call) => call.args[0] === 'user/updateApplicationRequestLicensee');
+        const attestationCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/updateApplicationRequestLicensee');
+        const resubmitCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/resubmitApplicationRequestLicensee');
 
-        expect(submitCall?.args[1].data.opaqueData).to.matchPattern({});
-        expect(submitCall?.args[1].data.attestations[0].value).to.equal(true);
+        expect(attestationCall?.args[1].data.payment.attestations[0]).to.matchPattern({
+            attestationId: 'submission-does-not-guarantee-approval',
+            value: true,
+        });
+        expect(resubmitCall?.args[1].applicationId).to.equal('4');
+        expect(resubmitCall?.args[1].requestId).to.be.a('string');
         expect(pushStub.firstCall.args[0]).to.matchPattern({
             name: 'ApplicationSubmitSuccess',
             params: { compact: CompactType.PSYPACT, applicationId: '4' },
@@ -265,23 +272,22 @@ describe('PaymentSummary page', async () => {
         expect(component.isSubmitAvailable).to.equal(false);
         expect(component.isSubmitEnabled).to.equal(false);
     });
-    it('should prep the submission request data with the accepted attestation and payment data', async () => {
+    it('should prep the payment attestation request data with the accepted attestation', async () => {
         const wrapper = await mountPage('7', mountShallow);
         const component = wrapper.vm;
-        const opaqueData = { dataDescriptor: 'test-descriptor', dataValue: 'test-value' };
 
         component.formData.submitAttestation.value = true;
 
-        const requestData: any = component.prepRequestData(opaqueData);
+        const requestData: any = component.prepAttestationRequestData();
 
         expect(requestData).to.matchPattern({
             id: '7',
-            attestations: [{
-                attestationId: 'submission-does-not-guarantee-approval',
-                version: '1',
-                value: true,
-            }],
-            opaqueData,
+            payment: {
+                attestations: [{
+                    attestationId: 'submission-does-not-guarantee-approval',
+                    value: true,
+                }],
+            },
         });
     });
     it('should submit with the payment widget response and route to the success page', async () => {
@@ -301,11 +307,16 @@ describe('PaymentSummary page', async () => {
         dispatchSpy.restore();
         pushStub.restore();
 
-        const submitCall = dispatchSpy.getCalls().find((call) => call.args[0] === 'user/updateApplicationRequestLicensee');
+        const attestationCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/updateApplicationRequestLicensee');
+        const submitCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/submitApplicationRequestLicensee');
         const updatedApplication = await submitCall?.returnValue;
 
-        expect(submitCall?.args[1].data.opaqueData).to.matchPattern(opaqueData);
-        expect(submitCall?.args[1].data.attestations[0].value).to.equal(true);
+        expect(attestationCall?.args[1].data.payment.attestations[0].value).to.equal(true);
+        expect(submitCall?.args[1].applicationId).to.equal('7');
+        expect(submitCall?.args[1].requestId).to.be.a('string');
+        expect(submitCall?.args[1].opaqueData).to.matchPattern(opaqueData);
         expect(updatedApplication.homeState.applicationTypes.map((homeState) => ({
             applicationType: homeState.applicationType,
             state: homeState.state,
@@ -335,10 +346,15 @@ describe('PaymentSummary page', async () => {
         dispatchSpy.restore();
         pushStub.restore();
 
-        const submitCall = dispatchSpy.getCalls().find((call) => call.args[0] === 'user/updateApplicationRequestLicensee');
+        const attestationCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/updateApplicationRequestLicensee');
+        const submitCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/submitApplicationRequestLicensee');
         const updatedApplication = await submitCall?.returnValue;
 
-        expect(submitCall?.args[1].data.opaqueData).to.matchPattern({});
+        expect(attestationCall?.args[1].data.payment.attestations[0].value).to.equal(true);
+        expect(submitCall?.args[1].applicationId).to.equal('2');
+        expect(submitCall?.args[1].opaqueData).to.matchPattern({});
         expect(updatedApplication.homeState.applicationTypes.map((homeState) => ({
             applicationType: homeState.applicationType,
             state: homeState.state,

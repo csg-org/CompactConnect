@@ -197,7 +197,6 @@ describe('ConductHistory page', async () => {
         expect(requestData.attestations.find((attestation) =>
             attestation.attestationId === 'convicted-of-a-criminal-offense')).to.matchPattern({
             attestationId: 'convicted-of-a-criminal-offense',
-            version: '1',
             value: true,
         });
         expect(requestData.convictions).to.matchPattern([{
@@ -209,7 +208,7 @@ describe('ConductHistory page', async () => {
         expect(requestData.notes).to.equal('Explanation');
         expect(requestData.documents).to.matchPattern([
             { filename: 'document_1.pdf', sizeBytes: 2500000 },
-            { filename: 'new.pdf', sizeBytes: newFile.size },
+            { filename: 'new.pdf', s3Key: _.isString, sizeBytes: newFile.size },
         ]);
     });
     it('should remove existing documents from the request data', async () => {

@@ -275,7 +275,7 @@ class ApplicationStart extends mixins(MixinForm) {
     prepRequestData(): object {
         return {
             types: this.selectedTypes,
-            licenseJurisdiction: this.formValues.licenseState,
+            isRenewal: false,
         };
     }
 
@@ -295,7 +295,12 @@ class ApplicationStart extends mixins(MixinForm) {
                     });
                 }
             }).catch((err) => {
-                this.setError(err?.message || this.$t('serverErrors.networkError'));
+                if (err?.isPendingTimeout) {
+                    this.setError(this.$t('application.requestProcessing'));
+                    this.$store.dispatch('user/getApplicationsRequestLicensee');
+                } else {
+                    this.setError(err?.message || this.$t('serverErrors.networkError'));
+                }
             });
 
             this.endFormLoading();

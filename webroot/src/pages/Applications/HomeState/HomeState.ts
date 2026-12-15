@@ -15,6 +15,7 @@ import InputDate from '@components/Forms/InputDate/InputDate.vue';
 import InputCheckbox from '@components/Forms/InputCheckbox/InputCheckbox.vue';
 import InputFile from '@components/Forms/InputFile/InputFile.vue';
 import {
+    ApplicationAttestation,
     ApplicationFile,
     ApplicationHomeState,
     ApplicationSection,
@@ -53,41 +54,54 @@ class HomeState extends mixins(MixinApplicationSection) {
     //
     // Computed
     //
-    get homeStateSections(): Array<HomeStateSection> {
+    // One entry per selected application type. If the server omitted applicationTypes (common right after create),
+    // fall back to blank entries so the state / military UI still renders.
+    get homeStateApplicationTypes(): Array<ApplicationHomeState> {
         const types: Array<ApplicationType> = this.applicationData.types || [];
-        const homeStates: Array<ApplicationHomeState> = this.sectionData.applicationTypes || [];
+        const storedHomeStates: Array<ApplicationHomeState> = this.sectionData.applicationTypes || [];
+
+        return types.map((type) => {
+            const stored = storedHomeStates.find((homeState) => homeState.applicationType === type);
+
+            return stored || {
+                applicationType: type,
+                state: null,
+                startDate: null,
+                isActiveMilitary: false,
+                militaryDocuments: [],
+            };
+        });
+    }
+
+    get homeStateSections(): Array<HomeStateSection> {
         const typeTranslations = this.$tm('application.applicationTypes') || [];
 
-        return homeStates
-            .filter((homeState) => homeState.applicationType && types.includes(homeState.applicationType))
-            .map((homeState) => {
-                const type = homeState.applicationType as ApplicationType;
+        return this.homeStateApplicationTypes.map((homeState) => {
+            const type = homeState.applicationType as ApplicationType;
 
-                return {
-                    type,
-                    typeName: typeTranslations.find((translate) => translate.key === type)?.abbrev || type,
-                    homeState,
-                };
-            });
+            return {
+                type,
+                typeName: typeTranslations.find((translate) => translate.key === type)?.abbrev || type,
+                homeState,
+            };
+        });
+    }
+
+    get attestations(): Array<ApplicationAttestation> {
+        return this.sectionData.attestations || [];
+    }
+
+    get attestationInputs(): Array<FormInput> {
+        return this.attestations
+            .map((attestation) => this.formData[this.getAttestationKey(attestation)])
+            .filter((formInput) => Boolean(formInput));
     }
 
     //
     // Methods
     //
-    attestationPrefix(type: string): string {
-        return `homeState-${type}`;
-    }
-
     formInputFor(type: string, field: string): FormInput {
         return this.formData[`${type}${field}`];
-    }
-
-    attestationInputs(section: HomeStateSection): Array<FormInput> {
-        const prefix = this.attestationPrefix(section.type);
-
-        return (section.homeState.attestations || [])
-            .map((attestation) => this.formData[this.getAttestationKey(attestation, prefix)])
-            .filter((formInput) => Boolean(formInput));
     }
 
     isActiveMilitary(type: string): boolean {
@@ -126,16 +140,11 @@ class HomeState extends mixins(MixinApplicationSection) {
                 this.$t('application.militaryDocumentsTitle')
             );
 
-            (homeState.attestations || []).forEach((attestation) => {
-                const prefix = this.attestationPrefix(type);
-
-                formData[this.getAttestationKey(attestation, prefix)] = this.createAttestationCheckboxInput(
-                    attestation,
-                    prefix
-                );
-            });
-
             existingDocuments[type] = [...(homeState.militaryDocuments || [])];
+        });
+
+        this.attestations.forEach((attestation) => {
+            formData[this.getAttestationKey(attestation)] = this.createAttestationCheckboxInput(attestation);
         });
 
         formData.submit = new FormInput({
@@ -179,10 +188,10 @@ class HomeState extends mixins(MixinApplicationSection) {
             this.formInputFor(section.type, 'State').value = mockStates[index % mockStates.length];
             this.formInputFor(section.type, 'StartDate').value = '2020-01-15';
             this.formInputFor(section.type, 'IsActiveMilitary').value = false as any;
-            this.attestationInputs(section).forEach((formInput) => {
-                formInput.value = true as any;
-            });
             this.updateMilitaryDocumentsValidation(section.type);
+        });
+        this.attestationInputs.forEach((formInput) => {
+            formInput.value = true as any;
         });
     }
 
@@ -192,48 +201,42 @@ class HomeState extends mixins(MixinApplicationSection) {
 
     async prepSectionRequestData(): Promise<object> {
         const { formValues } = this;
-        const homeStates: Array<ApplicationHomeState> = this.sectionData.applicationTypes || [];
-        const applicationTypes = await Promise.all(homeStates.map(async (homeState) => {
-            const type = homeState.applicationType as string;
-            const isShown = this.homeStateSections.some((section) => section.type === type);
-            let prepped: object;
+        const shownTypes = this.homeStateSections.map((section) => section.type);
+        const storedHomeStates: Array<ApplicationHomeState> = this.sectionData.applicationTypes || [];
+        const shownApplicationTypes = await Promise.all(this.homeStateSections.map(async ({ type }) => {
+            const isActiveMilitary = formValues[`${type}IsActiveMilitary`] === true;
+            const militaryDocuments = (isActiveMilitary)
+                ? await this.prepFiles(this.existingDocuments[type], formValues[`${type}MilitaryDocuments`])
+                : [];
 
-            if (isShown) {
-                const isActiveMilitary = formValues[`${type}IsActiveMilitary`] === true;
-                const attestations = this.prepAttestations(homeState.attestations, {
-                    prefix: this.attestationPrefix(type),
-                });
-                const state = formValues[`${type}State`];
-                const startDate = formValues[`${type}StartDate`];
-                const militaryDocuments = (isActiveMilitary)
-                    ? await this.prepFiles(this.existingDocuments[type], formValues[`${type}MilitaryDocuments`])
-                    : [];
-
-                prepped = {
-                    applicationType: type,
-                    state,
-                    startDate,
-                    isActiveMilitary,
-                    militaryDocuments,
-                    attestations,
-                };
-            } else {
-                const attestations = this.prepAttestations(homeState.attestations);
-
-                prepped = {
-                    applicationType: type,
-                    state: homeState.state ?? null,
-                    startDate: homeState.startDate ?? null,
+            return {
+                applicationType: type,
+                state: formValues[`${type}State`],
+                startDate: formValues[`${type}StartDate`],
+                isActiveMilitary,
+                militaryDocuments,
+            };
+        }));
+        // Keep any stored entries for types no longer on the application unchanged
+        const preservedApplicationTypes = await Promise.all(
+            storedHomeStates
+                .filter((homeState) => (
+                    homeState.applicationType
+                    && !shownTypes.includes(homeState.applicationType)
+                ))
+                .map(async (homeState) => ({
+                    applicationType: homeState.applicationType,
+                    state: homeState.state ?? '',
+                    startDate: homeState.startDate ?? '',
                     isActiveMilitary: homeState.isActiveMilitary === true,
                     militaryDocuments: await this.prepFiles(homeState.militaryDocuments),
-                    attestations,
-                };
-            }
+                }))
+        );
 
-            return prepped;
-        }));
-
-        return { applicationTypes };
+        return {
+            applicationTypes: [...shownApplicationTypes, ...preservedApplicationTypes],
+            attestations: this.prepAttestations(this.attestations),
+        };
     }
 }
 

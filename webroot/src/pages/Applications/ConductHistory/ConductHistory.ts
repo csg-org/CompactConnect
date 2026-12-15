@@ -321,7 +321,7 @@ class ConductHistory extends mixins(MixinApplicationSection) {
                 type: formValues[`convictionType${entry.id}`],
             }))
             : [];
-        const notes = this.valueOrNull(formValues.notes);
+        const notes = this.valueOrEmpty(formValues.notes);
         const documents = await this.prepFiles(this.existingDocuments, formValues.documents);
 
         return {

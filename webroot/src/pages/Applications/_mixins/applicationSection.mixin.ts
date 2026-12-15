@@ -39,6 +39,7 @@ export const applicationSectionRoutes: Record<ApplicationSection, string> = {
     [ApplicationSection.CONDUCT_HISTORY]: 'ApplicationConductHistory',
     [ApplicationSection.HOME_STATE]: 'ApplicationHomeState',
     [ApplicationSection.ACKNOWLEDGEMENTS]: 'ApplicationAcknowledgements',
+    [ApplicationSection.PAYMENT]: 'ApplicationPaymentSummary',
 };
 
 export const applicationSectionOrder: Array<ApplicationSection> = [
@@ -233,8 +234,8 @@ class MixinApplicationSection extends mixins(MixinForm) {
         return options;
     }
 
-    valueOrNull(value: any): any {
-        return (value === '' || value === undefined) ? null : value;
+    valueOrEmpty(value: any): any {
+        return value ?? '';
     }
 
     textValidation(config: { isRequired?: boolean, max?: number } = {}): Joi.StringSchema {
@@ -338,21 +339,12 @@ class MixinApplicationSection extends mixins(MixinForm) {
         });
     }
 
-    prepAttestations(
-        attestations: Array<ApplicationAttestation> = [],
-        config: { prefix?: string, shouldReset?: boolean } = {}
-    ): Array<any> {
-        const { prefix, shouldReset = false } = config;
+    prepAttestations(attestations: Array<ApplicationAttestation> = [], config: { prefix?: string } = {}): Array<any> {
+        const { prefix } = config;
 
         return ApplicationAttestationsSerializer.toServer(attestations.map((attestation) => {
             const formInput = this.formData[this.getAttestationKey(attestation, prefix)];
-            let { value } = attestation;
-
-            if (shouldReset) {
-                value = null;
-            } else if (formInput) {
-                ({ value } = formInput);
-            }
+            const value = (formInput) ? formInput.value : attestation.value;
 
             return { ...attestation, value };
         }));

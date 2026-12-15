@@ -88,10 +88,14 @@ class ApplicationStatusCard extends Vue {
         return this.isRejected || this.isDeactivated;
     }
 
+    get isInternalError(): boolean {
+        return this.application?.isInternalError() || false;
+    }
+
     get currentStepIndex(): number {
         let stepIndex = 0;
 
-        if (this.isInReview || this.isNeedsAttention) {
+        if (this.isInReview || this.isNeedsAttention || this.isInternalError) {
             stepIndex = 2;
         } else if (this.isApproved || this.isRejectedOrDeactivated) {
             stepIndex = 3;
@@ -103,7 +107,7 @@ class ApplicationStatusCard extends Vue {
     get currentStepState(): StatusStepState {
         let stepState = StatusStepState.CURRENT;
 
-        if (this.isNeedsAttention) {
+        if (this.isNeedsAttention || this.isInternalError) {
             stepState = StatusStepState.ATTENTION;
         } else if (this.isApproved) {
             stepState = StatusStepState.APPROVED;
@@ -115,9 +119,13 @@ class ApplicationStatusCard extends Vue {
     }
 
     get reviewStepLabel(): string {
-        const status = (this.isNeedsAttention)
-            ? ApplicantSectionStatus.NEEDS_ATTENTION
-            : ApplicationStatus.STAFF_REVIEW;
+        let status: string = ApplicationStatus.STAFF_REVIEW;
+
+        if (this.isNeedsAttention) {
+            status = ApplicantSectionStatus.NEEDS_ATTENTION;
+        } else if (this.isInternalError) {
+            status = ApplicationStatus.INTERNAL_ERROR;
+        }
 
         return this.application?.getStatusDisplay(status) || '';
     }

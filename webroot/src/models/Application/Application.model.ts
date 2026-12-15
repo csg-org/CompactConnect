@@ -27,6 +27,7 @@ export enum ApplicationStatus {
     APPROVED = 'approved',
     REJECTED = 'rejected',
     DEACTIVATED = 'deactivated',
+    INTERNAL_ERROR = 'internal-error',
 }
 
 export enum ApplicantSectionStatus {
@@ -43,6 +44,7 @@ export enum ApplicationSection {
     CONDUCT_HISTORY = 'conductHistory',
     HOME_STATE = 'homeState',
     ACKNOWLEDGEMENTS = 'acknowledgements',
+    PAYMENT = 'payment',
 }
 
 export interface ApplicationSectionSummary {
@@ -99,6 +101,7 @@ export interface ApplicationLicense {
 export interface ApplicationFile {
     filename?: string | null;
     sizeBytes?: number | null;
+    s3Key?: string | null;
     downloadUri?: string | null;
 }
 
@@ -109,7 +112,14 @@ export interface ApplicationAccreditingContact {
     state?: string | null,
     zip?: string | null,
     phone?: string | null,
-    attestations?: Array<ApplicationAttestation>;
+}
+
+export interface ApplicationAuthorizationPayment {
+    transactionId?: string | null;
+    paidAt?: string | null;
+    amount?: string | null;
+    paidTypes?: Array<ApplicationType>;
+    compensatedTypes?: Array<ApplicationType>;
 }
 
 export interface ApplicationConductConviction {
@@ -125,7 +135,6 @@ export interface ApplicationHomeState {
     startDate?: string | null;
     isActiveMilitary?: boolean;
     militaryDocuments?: Array<ApplicationFile>;
-    attestations?: Array<ApplicationAttestation>;
 }
 
 // ========================================================
@@ -140,8 +149,8 @@ export interface InterfaceApplicationCreate {
     isRenewal?: boolean;
     status?: ApplicationStatus;
     reviews?: Array<ApplicationReview>;
-    attestations?: Array<ApplicationAttestation>;
     paymentCompensated?: Array<ApplicationType>;
+    authorizationPayment?: ApplicationAuthorizationPayment | null;
     personalInformation?: {
         applicantStatus: ApplicantSectionStatus,
         reviewStatus?: ReviewSectionStatus;
@@ -200,6 +209,7 @@ export interface InterfaceApplicationCreate {
         accreditingContact?: ApplicationAccreditingContact | null;
         hasResidence?: boolean | null;
         transcripts?: Array<ApplicationFile>;
+        attestations?: Array<ApplicationAttestation>;
     };
     conductHistory?: {
         applicantStatus: ApplicantSectionStatus,
@@ -215,6 +225,7 @@ export interface InterfaceApplicationCreate {
         reviewStatus?: ReviewSectionStatus;
         reviews?: Array<ApplicationReview>;
         applicationTypes?: Array<ApplicationHomeState>;
+        attestations?: Array<ApplicationAttestation>;
     };
     acknowledgements?: {
         applicantStatus: ApplicantSectionStatus,
@@ -222,6 +233,12 @@ export interface InterfaceApplicationCreate {
         reviews?: Array<ApplicationReview>;
         attestations?: Array<ApplicationAttestation>;
         signatureName?: string | null;
+    };
+    payment?: {
+        applicantStatus?: ApplicantSectionStatus,
+        reviewStatus?: ReviewSectionStatus;
+        reviews?: Array<ApplicationReview>;
+        attestations?: Array<ApplicationAttestation>;
     };
 }
 
@@ -235,6 +252,7 @@ const APPLICATION_SECTION_KEYS = [
     'conductHistory',
     'homeState',
     'acknowledgements',
+    'payment',
 ];
 
 export class Application implements InterfaceApplicationCreate {
@@ -248,8 +266,8 @@ export class Application implements InterfaceApplicationCreate {
     public isRenewal? = false;
     public status? = ApplicationStatus.STARTED;
     public reviews? = [];
-    public attestations? = [];
     public paymentCompensated? = [];
+    public authorizationPayment?: ApplicationAuthorizationPayment | null = null;
     public personalInformation? = {
         applicantStatus: ApplicantSectionStatus.INCOMPLETE,
         reviewStatus: ReviewSectionStatus.AWAITING_APPLICANT,
@@ -308,6 +326,7 @@ export class Application implements InterfaceApplicationCreate {
         accreditingContact: null,
         hasResidence: null,
         transcripts: [],
+        attestations: [],
     };
     public conductHistory? = { // eslint-disable-line lines-between-class-members
         applicantStatus: ApplicantSectionStatus.INCOMPLETE,
@@ -323,6 +342,7 @@ export class Application implements InterfaceApplicationCreate {
         reviewStatus: ReviewSectionStatus.AWAITING_APPLICANT,
         reviews: [],
         applicationTypes: [],
+        attestations: [],
     };
     public acknowledgements? = { // eslint-disable-line lines-between-class-members
         applicantStatus: ApplicantSectionStatus.INCOMPLETE,
@@ -330,6 +350,12 @@ export class Application implements InterfaceApplicationCreate {
         reviews: [],
         attestations: [],
         signatureName: null,
+    };
+    public payment? = { // eslint-disable-line lines-between-class-members
+        applicantStatus: ApplicantSectionStatus.INCOMPLETE,
+        reviewStatus: ReviewSectionStatus.AWAITING_APPLICANT,
+        reviews: [],
+        attestations: [],
     };
 
     constructor(data?: InterfaceApplicationCreate) {
@@ -467,6 +493,10 @@ export class Application implements InterfaceApplicationCreate {
         return this.status === ApplicationStatus.DEACTIVATED;
     }
 
+    public isInternalError(): boolean {
+        return this.status === ApplicationStatus.INTERNAL_ERROR;
+    }
+
     public isEditableByApplicant(): boolean {
         return this.isStarted() || this.isNeedsAttention();
     }
@@ -490,6 +520,7 @@ export class Application implements InterfaceApplicationCreate {
             this.conductHistory?.reviews,
             this.homeState?.reviews,
             this.acknowledgements?.reviews,
+            this.payment?.reviews,
         ];
         const applicationNotes: Array<string> = [];
         const sectionNotes: Array<string> = [];
@@ -536,9 +567,9 @@ export class ApplicationAttestationsSerializer {
     }
 
     static toServer(attestations?: Array<ApplicationAttestation>): Array<any> {
+        // The server keeps the attestation text & version that were copied when the application was created
         return (attestations || []).map((attestation) => ({
             attestationId: attestation.attestationId,
-            version: attestation.version,
             value: attestation.value ?? null,
         }));
     }
@@ -559,7 +590,7 @@ export class ApplicationReviewsSerializer {
                     } : undefined,
                     reviewerType: json.reviewerType,
                     reviewerStatus: json.reviewerStatus,
-                    reviewDate: json.reviewDate,
+                    reviewDate: json.reviewCompletionDate,
                     notesForApplicant: json.notesForApplicant,
                     notesForReviewers: json.notesForReviewers,
                 };
@@ -602,6 +633,7 @@ export class ApplicationFilesSerializer {
                 const file: ApplicationFile = {
                     filename: json.filename,
                     sizeBytes: json.sizeBytes,
+                    s3Key: json.s3Key,
                     downloadUri: json.downloadUri,
                 };
 
@@ -613,8 +645,9 @@ export class ApplicationFilesSerializer {
     }
 
     static toServer(files?: Array<ApplicationFile>): Array<any> {
-        return (files || []).map((file) => ({
+        return (files || []).map((file) => deleteUndefinedProperties({
             filename: file.filename,
+            s3Key: file.s3Key || undefined,
             sizeBytes: file.sizeBytes,
         }));
     }
@@ -632,7 +665,6 @@ export class ApplicationAccreditingContactSerializer {
                 state: json.state,
                 zip: json.zip,
                 phone: json.phone,
-                attestations: ApplicationAttestationsSerializer.fromServer(json.attestations),
             };
         }
 
@@ -673,7 +705,6 @@ export class ApplicationHomeStatesSerializer {
                     startDate: json.startDate,
                     isActiveMilitary: json.isActiveMilitary || false,
                     militaryDocuments: ApplicationFilesSerializer.fromServer(json.militaryDocuments),
-                    attestations: ApplicationAttestationsSerializer.fromServer(json.attestations),
                 };
 
                 homeStates.push(homeState);
@@ -681,6 +712,28 @@ export class ApplicationHomeStatesSerializer {
         }
 
         return homeStates;
+    }
+}
+
+export interface ApplicationSubmitRequest {
+    requestId?: string | null;
+    opaqueData?: {
+        dataDescriptor?: string;
+        dataValue?: string;
+    } | null;
+}
+
+export class ApplicationSubmitSerializer {
+    static toServer({ requestId, opaqueData }: ApplicationSubmitRequest = {}): any {
+        const { dataDescriptor, dataValue } = opaqueData || {};
+
+        // Order information is omitted when every selected type is payment compensated
+        return deleteUndefinedProperties({
+            requestId: requestId || undefined,
+            orderInformation: (dataDescriptor && dataValue) ? {
+                opaqueData: { dataDescriptor, dataValue },
+            } : undefined,
+        });
     }
 }
 
@@ -695,10 +748,16 @@ export class ApplicationSerializer {
             isRenewal: json.isRenewal || false,
             status: json.status,
             reviews: ApplicationReviewsSerializer.fromServer(json.reviews),
-            attestations: ApplicationAttestationsSerializer.fromServer(json.attestations),
             paymentCompensated: json.paymentCompensated || [],
+            authorizationPayment: (json.authorizationPayment) ? {
+                transactionId: json.authorizationPayment.transactionId || null,
+                paidAt: json.authorizationPayment.paidAt || null,
+                amount: json.authorizationPayment.amount || null,
+                paidTypes: json.authorizationPayment.paidTypes || [],
+                compensatedTypes: json.authorizationPayment.compensatedTypes || [],
+            } : null,
             personalInformation: {
-                applicantStatus: json.personalInformation?.applicantStatus,
+                applicantStatus: json.personalInformation?.calculatedSectionStatusForApplicant,
                 reviewStatus: json.personalInformation?.reviewStatus,
                 reviews: ApplicationReviewsSerializer.fromServer(json.personalInformation?.reviews),
                 firstName: json.personalInformation?.firstName,
@@ -722,7 +781,7 @@ export class ApplicationSerializer {
                 mailingZip: json.personalInformation?.mailingZip,
             },
             licenseHistory: {
-                applicantStatus: json.licenseHistory?.applicantStatus,
+                applicantStatus: json.licenseHistory?.calculatedSectionStatusForApplicant,
                 reviewStatus: json.licenseHistory?.reviewStatus,
                 reviews: ApplicationReviewsSerializer.fromServer(json.licenseHistory?.reviews),
                 ePassport: {
@@ -736,7 +795,7 @@ export class ApplicationSerializer {
                 licenses: ApplicationLicensesSerializer.fromServer(json.licenseHistory?.licenses),
             },
             education: {
-                applicantStatus: json.education?.applicantStatus,
+                applicantStatus: json.education?.calculatedSectionStatusForApplicant,
                 reviewStatus: json.education?.reviewStatus,
                 reviews: ApplicationReviewsSerializer.fromServer(json.education?.reviews),
                 nameAtTime: json.education?.nameAtTime,
@@ -756,9 +815,10 @@ export class ApplicationSerializer {
                     .fromServer(json.education?.accreditingContact),
                 hasResidence: json.education?.hasResidence ?? null,
                 transcripts: ApplicationFilesSerializer.fromServer(json.education?.transcripts),
+                attestations: ApplicationAttestationsSerializer.fromServer(json.education?.attestations),
             },
             conductHistory: {
-                applicantStatus: json.conductHistory?.applicantStatus,
+                applicantStatus: json.conductHistory?.calculatedSectionStatusForApplicant,
                 reviewStatus: json.conductHistory?.reviewStatus,
                 reviews: ApplicationReviewsSerializer.fromServer(json.conductHistory?.reviews),
                 attestations: ApplicationAttestationsSerializer.fromServer(json.conductHistory?.attestations),
@@ -767,51 +827,137 @@ export class ApplicationSerializer {
                 documents: ApplicationFilesSerializer.fromServer(json.conductHistory?.documents),
             },
             homeState: {
-                applicantStatus: json.homeState?.applicantStatus,
+                applicantStatus: json.homeState?.calculatedSectionStatusForApplicant,
                 reviewStatus: json.homeState?.reviewStatus,
                 reviews: ApplicationReviewsSerializer.fromServer(json.homeState?.reviews),
                 applicationTypes: ApplicationHomeStatesSerializer.fromServer(json.homeState?.applicationTypes),
+                attestations: ApplicationAttestationsSerializer.fromServer(json.homeState?.attestations),
             },
             acknowledgements: {
-                applicantStatus: json.acknowledgements?.applicantStatus,
+                applicantStatus: json.acknowledgements?.calculatedSectionStatusForApplicant,
                 reviewStatus: json.acknowledgements?.reviewStatus,
                 reviews: ApplicationReviewsSerializer.fromServer(json.acknowledgements?.reviews),
                 attestations: ApplicationAttestationsSerializer.fromServer(json.acknowledgements?.attestations),
                 signatureName: json.acknowledgements?.signatureName,
+            },
+            payment: {
+                applicantStatus: json.payment?.calculatedSectionStatusForApplicant,
+                reviewStatus: json.payment?.reviewStatus,
+                reviews: ApplicationReviewsSerializer.fromServer(json.payment?.reviews),
+                attestations: ApplicationAttestationsSerializer.fromServer(json.payment?.attestations),
             },
         };
 
         return new Application(applicationData);
     }
 
+    // The server PATCH treats an omitted field as unchanged, so unanswered booleans are omitted & strings clear with ""
     static toServer(applicationModel: Application): any {
         const {
-            attestations,
+            personalInformation,
+            licenseHistory,
             education,
             conductHistory,
             homeState,
             acknowledgements,
+            payment,
         }: InterfaceApplicationCreate = applicationModel;
+        const toString = (value?: string | null): string => value ?? '';
+        const toBoolean = (value?: boolean | null): boolean | undefined => (
+            (typeof value === 'boolean') ? value : undefined
+        );
 
         return {
-            id: applicationModel.id,
-            attestations: ApplicationAttestationsSerializer.toServer(attestations),
-            education: {
-                accreditingContact: (education?.accreditingContact) ? {
-                    attestations: ApplicationAttestationsSerializer.toServer(education.accreditingContact.attestations),
-                } : null,
+            personalInformation: {
+                firstName: toString(personalInformation?.firstName),
+                middleName: toString(personalInformation?.middleName),
+                lastName: toString(personalInformation?.lastName),
+                suffix: toString(personalInformation?.suffix),
+                phone: toString(personalInformation?.phone),
+                altPhone: toString(personalInformation?.altPhone),
+                dob: toString(personalInformation?.dob),
+                ssnLastFour: toString(personalInformation?.ssnLastFour),
+                npi: toString(personalInformation?.npi),
+                gender: toString(personalInformation?.gender),
+                professionalName: toString(personalInformation?.professionalName),
+                citizenship: toString(personalInformation?.citizenship),
+                placeOfBirth: toString(personalInformation?.placeOfBirth),
+                languages: personalInformation?.languages || [],
+                mailingAddress1: toString(personalInformation?.mailingAddress1),
+                mailingAddress2: toString(personalInformation?.mailingAddress2),
+                mailingCity: toString(personalInformation?.mailingCity),
+                mailingState: toString(personalInformation?.mailingState),
+                mailingZip: toString(personalInformation?.mailingZip),
             },
+            licenseHistory: {
+                ePassport: {
+                    mobilityNumber: toString(licenseHistory?.ePassport?.mobilityNumber),
+                    issueDate: toString(licenseHistory?.ePassport?.issueDate),
+                },
+                ipc: {
+                    mobilityNumber: toString(licenseHistory?.ipc?.mobilityNumber),
+                    issueDate: toString(licenseHistory?.ipc?.issueDate),
+                },
+                licenses: (licenseHistory?.licenses || []).map((license) => deleteUndefinedProperties({
+                    state: toString(license.state),
+                    issueDate: toString(license.issueDate),
+                    licenseNumber: toString(license.licenseNumber),
+                    status: license.status || undefined,
+                })),
+            },
+            education: deleteUndefinedProperties({
+                nameAtTime: toString(education?.nameAtTime),
+                institution: toString(education?.institution),
+                city: toString(education?.city),
+                state: toString(education?.state),
+                degreeType: toString(education?.degreeType),
+                program: toString(education?.program),
+                department: toString(education?.department),
+                conferredDate: toString(education?.conferredDate),
+                isCompleted: toBoolean(education?.isCompleted),
+                accreditingBody: toString(education?.accreditingBody),
+                accreditingYear: toString(education?.accreditingYear),
+                isAccreditedByAuthority: toBoolean(education?.isAccreditedByAuthority),
+                isProgramEquivalent: toBoolean(education?.isProgramEquivalent),
+                accreditingContact: {
+                    name: toString(education?.accreditingContact?.name),
+                    email: toString(education?.accreditingContact?.email),
+                    city: toString(education?.accreditingContact?.city),
+                    state: toString(education?.accreditingContact?.state),
+                    zip: toString(education?.accreditingContact?.zip),
+                    phone: toString(education?.accreditingContact?.phone),
+                },
+                hasResidence: toBoolean(education?.hasResidence),
+                transcripts: ApplicationFilesSerializer.toServer(education?.transcripts),
+                attestations: ApplicationAttestationsSerializer.toServer(education?.attestations),
+            }),
             conductHistory: {
                 attestations: ApplicationAttestationsSerializer.toServer(conductHistory?.attestations),
+                convictions: (conductHistory?.convictions || []).map((conviction) => ({
+                    charge: toString(conviction.charge),
+                    location: toString(conviction.location),
+                    date: toString(conviction.date),
+                    type: toString(conviction.type),
+                })),
+                notes: toString(conductHistory?.notes),
+                documents: ApplicationFilesSerializer.toServer(conductHistory?.documents),
             },
             homeState: {
-                applicationTypes: (homeState?.applicationTypes || []).map((homeStateType) => ({
+                applicationTypes: (homeState?.applicationTypes || []).map((homeStateType) => deleteUndefinedProperties({
                     applicationType: homeStateType.applicationType,
-                    attestations: ApplicationAttestationsSerializer.toServer(homeStateType.attestations),
+                    state: toString(homeStateType.state),
+                    startDate: toString(homeStateType.startDate),
+                    isActiveMilitary: toBoolean(homeStateType.isActiveMilitary),
+                    militaryDocuments: ApplicationFilesSerializer.toServer(homeStateType.militaryDocuments),
                 })),
+                attestations: ApplicationAttestationsSerializer.toServer(homeState?.attestations),
             },
             acknowledgements: {
                 attestations: ApplicationAttestationsSerializer.toServer(acknowledgements?.attestations),
+                signatureName: toString(acknowledgements?.signatureName),
+            },
+            payment: {
+                attestations: ApplicationAttestationsSerializer.toServer(payment?.attestations),
             },
         };
     }

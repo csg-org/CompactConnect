@@ -374,17 +374,24 @@ class LicenseHistory extends mixins(MixinApplicationSection) {
     }
 
     prepSectionRequestData(): object {
-        const { formValues, sectionData } = this;
-
-        return {
-            ePassport: (this.isApit)
-                ? { mobilityNumber: formValues.ePassportNumber, issueDate: formValues.ePassportIssueDate }
-                : sectionData.ePassport || null,
-            ipc: (this.isTap)
-                ? { mobilityNumber: formValues.ipcNumber, issueDate: formValues.ipcIssueDate }
-                : sectionData.ipc || null,
+        const { formValues } = this;
+        const requestData: Record<string, any> = {
             licenses: formValues.licenses,
         };
+
+        // Mobility credentials for types not being applied for are omitted, which leaves them unchanged on the server
+        if (this.isApit) {
+            requestData.ePassport = {
+                mobilityNumber: formValues.ePassportNumber,
+                issueDate: formValues.ePassportIssueDate,
+            };
+        }
+
+        if (this.isTap) {
+            requestData.ipc = { mobilityNumber: formValues.ipcNumber, issueDate: formValues.ipcIssueDate };
+        }
+
+        return requestData;
     }
 }
 

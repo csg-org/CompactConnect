@@ -1921,31 +1921,55 @@ describe('User Store Actions', async () => {
         expect(application.personalInformation.lastName).to.equal('Applicant');
         expect(fetched.personalInformation.firstName).to.equal('Updated');
     });
-    it('should successfully start update application request (submission with payment data)', async () => {
+    it('should successfully start submit application request (payment)', async () => {
         const commit = sinon.spy();
         const dispatch = sinon.spy();
         const state = { model: new LicenseeUser({ id: 'test-user-id' }) };
-        const data = {
-            id: '7',
-            attestations: [{ attestationId: 'submission-does-not-guarantee-approval', version: '1', value: true }],
-            opaqueData: { dataDescriptor: 'test-descriptor', dataValue: 'test-value' },
-        };
+        const opaqueData = { dataDescriptor: 'test-descriptor', dataValue: 'test-value' };
 
-        const application = await actions.updateApplicationRequestLicensee({ commit, dispatch, state }, { data });
+        const application = await actions.submitApplicationRequestLicensee(
+            { commit, dispatch, state },
+            { applicationId: '7', requestId: 'request-1', opaqueData }
+        );
 
         mockDataApi.resetCreatedApplications();
 
         expect(application).to.be.an.instanceof(Application);
-        expect(application.status).to.equal(ApplicationStatus.SUBMITTED);
+        expect(application.status).to.equal(ApplicationStatus.STAFF_REVIEW);
         expect(application.submitted).to.be.a('string');
-        expect(application.attestations).to.matchPattern([{
-            attestationId: 'submission-does-not-guarantee-approval',
-            text: 'I acknowledge this submission does not guarantee approval and that my application fee is non-refundable.',
-            version: '1',
-            value: true,
-        }]);
-        expect((application as any).opaqueData).to.equal(undefined);
+        expect(application.authorizationPayment).to.matchPattern({
+            amount: '100.00',
+            paidTypes: ['apit'],
+            compensatedTypes: ['tap'],
+            paidAt: application.submitted,
+            transactionId: _.isString,
+        });
         expect(application.personalInformation.firstName).to.equal('Test');
+    });
+    it('should successfully start resubmit application request', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id' }) };
+
+        await actions.updateApplicationRequestLicensee(
+            { commit, dispatch, state },
+            {
+                data: {
+                    id: '4',
+                    personalInformation: { firstName: 'Updated' },
+                },
+            }
+        );
+
+        const application = await actions.resubmitApplicationRequestLicensee(
+            { commit, dispatch, state },
+            { applicationId: '4', requestId: 'request-2' }
+        );
+
+        mockDataApi.resetCreatedApplications();
+
+        expect(application).to.be.an.instanceof(Application);
+        expect(application.status).to.equal(ApplicationStatus.FIRST_REVIEW);
     });
     it('should successfully start update application request (intentional error)', async () => {
         const commit = sinon.spy();
@@ -2019,8 +2043,8 @@ describe('User Store Actions', async () => {
         expect(dispatch.calledOnce).to.equal(true);
         expect(dispatch.firstCall.args[0]).to.equal('uploadApplicationDocumentsSuccess');
         expect(uploaded).to.matchPattern([
-            { filename: 'one.pdf', sizeBytes: 3 },
-            { filename: 'two.png', sizeBytes: 4 },
+            { filename: 'one.pdf', s3Key: _.isString, sizeBytes: 3 },
+            { filename: 'two.png', s3Key: _.isString, sizeBytes: 4 },
         ]);
     });
     it('should successfully start upload application documents request (failed upload)', async () => {

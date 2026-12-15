@@ -13,12 +13,38 @@ import {
     responseError
 } from '@network/applicationsApi/interceptors';
 import { config as envConfig } from '@plugins/EnvConfig/envConfig.plugin';
-import { ApplicationSerializer } from '@models/Application/Application.model';
+import { CompactType } from '@models/Compact/Compact.model';
+import {
+    Application,
+    ApplicationSerializer,
+    ApplicationSubmitRequest,
+    ApplicationSubmitSerializer
+} from '@models/Application/Application.model';
 import { ApplicationConfigSerializer } from '@models/ApplicationConfig/ApplicationConfig.model';
 
 export interface DataApiInterface {
     api: AxiosInstance;
 }
+
+export const pendingPollConfig = {
+    intervalMs: 2000,
+    maxAttempts: 15,
+};
+
+export class ApplicationPendingTimeoutError extends Error {
+    public isPendingTimeout = true;
+    public applicationId: string;
+    public expectedStatus: string;
+
+    constructor(applicationId: string, expectedStatus: string) {
+        super(`Application ${applicationId} is still processing`);
+        this.name = 'ApplicationPendingTimeoutError';
+        this.applicationId = applicationId;
+        this.expectedStatus = expectedStatus;
+    }
+}
+
+const licenseeApplicationsPath = `/v1/compacts/${CompactType.PSYPACT}/provider-users/applications`;
 
 export class ApplicationsDataApi implements DataApiInterface {
     api: AxiosInstance;
@@ -72,11 +98,53 @@ export class ApplicationsDataApi implements DataApiInterface {
     }
 
     /**
+     * Resolve an application server response, polling when the server has accepted the request asynchronously (HTTP 202).
+     * @param  {object}               serverResponse The application or pending server response.
+     * @return {Promise<Application>}                An Application model instance.
+     */
+    public async resolveApplicationResponse(serverResponse: any): Promise<Application> {
+        const { pending, id: applicationId, expectedStatus } = serverResponse || {};
+
+        return (pending)
+            ? this.pollApplicationStatus(applicationId, expectedStatus)
+            : ApplicationSerializer.fromServer(serverResponse);
+    }
+
+    /**
+     * Poll an application until it reaches the expected status.
+     * @param  {string}               applicationId  The application ID.
+     * @param  {string}               expectedStatus The status the server expects the application to reach.
+     * @param  {number}               [attempt=1]    The current poll attempt.
+     * @return {Promise<Application>}                An Application model instance.
+     */
+    public async pollApplicationStatus(
+        applicationId: string,
+        expectedStatus: string,
+        attempt = 1
+    ): Promise<Application> {
+        await new Promise((resolve) => { setTimeout(resolve, pendingPollConfig.intervalMs); });
+
+        const application = await this.getAuthenticatedLicenseeApplication(applicationId);
+
+        if (application.status === expectedStatus) {
+            return application;
+        }
+
+        if (attempt >= pendingPollConfig.maxAttempts) {
+            throw new ApplicationPendingTimeoutError(applicationId, expectedStatus);
+        }
+
+        return this.pollApplicationStatus(applicationId, expectedStatus, attempt + 1);
+    }
+
+    /**
      * GET Authenticated Licensee User applications.
      * @return {Promise<object>} Response pagination metadata + an array of Application model instances.
      */
     public async getAuthenticatedLicenseeApplications() {
-        const serverResponse: any = await this.api.get(`/v1/provider-users/me/applications`);
+        const serverResponse: any = await this.api.get(licenseeApplicationsPath, {
+            params: { pageSize: 100 },
+        });
         const { items = [], pagination = {}} = serverResponse || {};
         const { prevLastKey, lastKey } = pagination;
         const response = {
@@ -94,7 +162,7 @@ export class ApplicationsDataApi implements DataApiInterface {
      * @return {Promise<Application>}               An Application model instance.
      */
     public async getAuthenticatedLicenseeApplication(applicationId: string) {
-        const serverResponse: any = await this.api.get(`/v1/provider-users/me/applications/${applicationId}`);
+        const serverResponse: any = await this.api.get(`${licenseeApplicationsPath}/${applicationId}`);
         const response = ApplicationSerializer.fromServer(serverResponse);
 
         return response;
@@ -106,10 +174,9 @@ export class ApplicationsDataApi implements DataApiInterface {
      * @return {Promise<Application>}      An Application model instance.
      */
     public async createAuthenticatedLicenseeApplication(data: object) {
-        const serverResponse: any = await this.api.post(`/v1/provider-users/me/applications`, data);
-        const response = ApplicationSerializer.fromServer(serverResponse);
+        const serverResponse: any = await this.api.post(licenseeApplicationsPath, data);
 
-        return response;
+        return this.resolveApplicationResponse(serverResponse);
     }
 
     /**
@@ -117,11 +184,42 @@ export class ApplicationsDataApi implements DataApiInterface {
      * @param  {object}               data The application request data (application ID + updated section data).
      * @return {Promise<Application>}      An Application model instance.
      */
-    public async updateAuthenticatedLicenseeApplication(data: object) {
-        const serverResponse: any = await this.api.patch(`/v1/provider-users/me/applications`, data);
+    public async updateAuthenticatedLicenseeApplication(data: any = {}) {
+        const { id: applicationId, ...sectionData } = data;
+        const serverResponse: any = await this.api.patch(`${licenseeApplicationsPath}/${applicationId}`, sectionData);
         const response = ApplicationSerializer.fromServer(serverResponse);
 
         return response;
+    }
+
+    /**
+     * POST Submit Authenticated Licensee User application (charges the application fee when one is due).
+     * @param  {string}                   applicationId The application ID.
+     * @param  {ApplicationSubmitRequest} data          The idempotency request ID + payment data.
+     * @return {Promise<Application>}                   An Application model instance.
+     */
+    public async submitAuthenticatedLicenseeApplication(applicationId: string, data: ApplicationSubmitRequest = {}) {
+        const serverResponse: any = await this.api.post(
+            `${licenseeApplicationsPath}/${applicationId}/payment`,
+            ApplicationSubmitSerializer.toServer(data)
+        );
+
+        return this.resolveApplicationResponse(serverResponse);
+    }
+
+    /**
+     * POST Resubmit Authenticated Licensee User application (after staff requested changes).
+     * @param  {string}               applicationId The application ID.
+     * @param  {string}               requestId     The idempotency request ID.
+     * @return {Promise<Application>}               An Application model instance.
+     */
+    public async resubmitAuthenticatedLicenseeApplication(applicationId: string, requestId: string) {
+        const serverResponse: any = await this.api.post(
+            `${licenseeApplicationsPath}/${applicationId}/resubmit`,
+            ApplicationSubmitSerializer.toServer({ requestId })
+        );
+
+        return this.resolveApplicationResponse(serverResponse);
     }
 
     /**
@@ -137,11 +235,24 @@ export class ApplicationsDataApi implements DataApiInterface {
 
     /**
      * GET Application configuration for a compact.
+     * Temporary stub: the backend does not yet expose a browser-readable payment config route,
+     * so return the same fee / Accept.js shape the mock API uses until that endpoint exists.
      * @param  {string}                     compact A compact type.
      * @return {Promise<ApplicationConfig>}         An ApplicationConfig model instance.
      */
     public async getApplicationConfig(compact: string) {
-        const serverResponse: any = await this.api.get(`/v1/compacts/${compact}/application-configuration`);
+        const serverResponse = {
+            compact,
+            applicationFees: [
+                { applicationType: 'apit', amount: 100 },
+                { applicationType: 'tap', amount: 50 },
+            ],
+            isSandbox: true,
+            paymentProcessorPublicFields: {
+                apiLoginId: process.env.VUE_APP_MOCK_API_PAYMENT_LOGIN_ID,
+                publicClientKey: process.env.VUE_APP_MOCK_API_PAYMENT_CLIENT_KEY,
+            },
+        };
         const response = ApplicationConfigSerializer.fromServer(serverResponse);
 
         return response;

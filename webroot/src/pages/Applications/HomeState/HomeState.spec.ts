@@ -18,7 +18,7 @@ import { nextTick } from 'vue';
 
 use(chaiMatchPattern);
 
-const apitAttestationKey = 'homeState-apit-comply-with-state-requirements';
+const homeStateAttestationKey = 'attestation-comply-with-state-requirements';
 
 const mountPage = async (applicationId: string, mountFn = mountFull) => {
     const wrapper = await mountFn(HomeState);
@@ -75,10 +75,10 @@ describe('HomeState page', async () => {
         expect(wrapper.find('.home-state-apit .card-title').text()).to.equal('APIT home state');
         expect(wrapper.find('.home-state-tap').exists()).to.equal(false);
         expect(component.formData.apitState.value).to.equal('');
-        expect(component.formData[apitAttestationKey].value).to.equal(false);
+        expect(component.formData[homeStateAttestationKey].value).to.equal(false);
         expect(wrapper.find('.policy-link').exists()).to.equal(true);
     });
-    it('should display a section per application type with its own acknowledgement', async () => {
+    it('should display a section per application type with one shared acknowledgement', async () => {
         const wrapper = await mountPage('2');
         const component = wrapper.vm;
 
@@ -86,8 +86,8 @@ describe('HomeState page', async () => {
         expect(wrapper.find('.home-state-tap .card-title').text()).to.equal('TAP home state');
         expect(component.formData.apitState.value).to.equal('co');
         expect(component.formData.tapState.value).to.equal('ky');
-        expect(component.formData[apitAttestationKey].value).to.equal(true);
-        expect(component.formData['homeState-tap-comply-with-state-requirements'].value).to.equal(true);
+        expect(component.formData[homeStateAttestationKey].value).to.equal(true);
+        expect(wrapper.findAll('.home-state-attestation').length).to.equal(1);
     });
     it('should hide home state entries that are not one of the application types', async () => {
         const wrapper = await mountPage('2', mountShallow);
@@ -96,6 +96,38 @@ describe('HomeState page', async () => {
         component.fetchedApplication.types = ['tap'];
 
         expect(component.homeStateSections.map((section) => section.type)).to.matchPattern(['tap']);
+    });
+    it('should fall back to blank sections from application types when applicationTypes is missing', async () => {
+        const wrapper = await mountPage('2', mountShallow);
+        const component = wrapper.vm;
+
+        component.fetchedApplication.homeState.applicationTypes = [];
+        component.initFormInputs();
+        await nextTick();
+
+        expect(component.homeStateSections.map((section) => section.type)).to.matchPattern(['apit', 'tap']);
+        expect(component.formData.apitState.value).to.equal('');
+        expect(component.formData.tapState.value).to.equal('');
+        expect(component.formData.apitIsActiveMilitary.value).to.equal(false);
+
+        const requestData: any = await component.prepSectionRequestData();
+
+        expect(requestData.applicationTypes).to.matchPattern([
+            {
+                applicationType: 'apit',
+                state: '',
+                startDate: '',
+                isActiveMilitary: false,
+                militaryDocuments: [],
+            },
+            {
+                applicationType: 'tap',
+                state: '',
+                startDate: '',
+                isActiveMilitary: false,
+                militaryDocuments: [],
+            },
+        ]);
     });
     it('should require military documents when declaring under active-duty orders', async () => {
         const wrapper = await mountPage('2');
@@ -141,7 +173,7 @@ describe('HomeState page', async () => {
 
         component.validateAll({ asTouched: true, skipErrorScroll: true });
 
-        expect(component.formData[apitAttestationKey].errorMessage).to.equal('Required');
+        expect(component.formData[homeStateAttestationKey].errorMessage).to.equal('Required');
         expect(component.formData.apitState.errorMessage).to.equal('Required field');
     });
     it('should upload military documents and prep the section request data', async () => {
@@ -164,11 +196,10 @@ describe('HomeState page', async () => {
                     state: 'co',
                     startDate: component.sectionData.applicationTypes[0].startDate,
                     isActiveMilitary: true,
-                    militaryDocuments: [{ filename: 'orders.pdf', sizeBytes: newFile.size }],
-                    attestations: [{
-                        attestationId: 'comply-with-state-requirements',
-                        version: '1',
-                        value: true,
+                    militaryDocuments: [{
+                        filename: 'orders.pdf',
+                        s3Key: _.isString,
+                        sizeBytes: newFile.size,
                     }],
                 },
                 {
@@ -177,13 +208,12 @@ describe('HomeState page', async () => {
                     startDate: component.sectionData.applicationTypes[1].startDate,
                     isActiveMilitary: false,
                     militaryDocuments: [],
-                    attestations: [{
-                        attestationId: 'comply-with-state-requirements',
-                        version: '1',
-                        value: true,
-                    }],
                 },
             ],
+            attestations: [{
+                attestationId: 'comply-with-state-requirements',
+                value: true,
+            }],
         });
     });
     it('should save the section and route to acknowledgements next', async () => {

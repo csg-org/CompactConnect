@@ -255,6 +255,53 @@ export default {
     updateApplicationFailureLicensee: ({ commit }, error: Error) => {
         commit(MutationTypes.UPDATE_APPLICATION_FAILURE, error);
     },
+    // SUBMIT LICENSEE APPLICATION (PAYMENT)
+    submitApplicationRequestLicensee: async ({ commit, dispatch, state }, { applicationId, requestId, opaqueData }) => {
+        const requestUserId = state.model?.id;
+
+        commit(MutationTypes.UPDATE_APPLICATION_REQUEST);
+        return dataApi.submitAuthenticatedLicenseeApplication(applicationId, { requestId, opaqueData })
+            .then((application) => {
+                const isRequestUserCurrent = state.model?.id === requestUserId;
+
+                if (isRequestUserCurrent) {
+                    dispatch('updateApplicationSuccessLicensee', application);
+                }
+
+                return (isRequestUserCurrent) ? application : null;
+            }).catch((error) => {
+                if (state.model?.id === requestUserId) {
+                    dispatch('updateApplicationFailureLicensee', error);
+
+                    throw error;
+                }
+
+                return null;
+            });
+    },
+    // RESUBMIT LICENSEE APPLICATION
+    resubmitApplicationRequestLicensee: async ({ commit, dispatch, state }, { applicationId, requestId }) => {
+        const requestUserId = state.model?.id;
+
+        commit(MutationTypes.UPDATE_APPLICATION_REQUEST);
+        return dataApi.resubmitAuthenticatedLicenseeApplication(applicationId, requestId).then((application) => {
+            const isRequestUserCurrent = state.model?.id === requestUserId;
+
+            if (isRequestUserCurrent) {
+                dispatch('updateApplicationSuccessLicensee', application);
+            }
+
+            return (isRequestUserCurrent) ? application : null;
+        }).catch((error) => {
+            if (state.model?.id === requestUserId) {
+                dispatch('updateApplicationFailureLicensee', error);
+
+                throw error;
+            }
+
+            return null;
+        });
+    },
     // UPLOAD LICENSEE APPLICATION DOCUMENTS
     uploadApplicationDocumentsRequest: async ({ commit, dispatch }, { applicationId, files = [] }) => {
         commit(MutationTypes.UPLOAD_APPLICATION_DOCUMENTS_REQUEST);
@@ -264,7 +311,7 @@ export default {
         return dataApi.postUploadApplicationDocumentIntent({ applicationId, fileNames }).then(async (intent) => {
             const documentUploadFields = intent?.documentUploadFields || [];
 
-            await Promise.all(files.map((file: File, index: number) => {
+            const uploadedFiles = await Promise.all(files.map((file: File, index: number) => {
                 const { url: postUrl, fields: uploadFields } = documentUploadFields[index] || {};
 
                 if (!postUrl || !uploadFields) {
@@ -276,12 +323,15 @@ export default {
                         if (uploadServerResponse?.status !== 204) {
                             throw new Error('Document Upload Failed');
                         }
+
+                        // The presigned S3 POST key is the object key the server stores for the file
+                        return { filename: file.name, s3Key: uploadFields.key, sizeBytes: file.size };
                     });
             }));
 
             dispatch('uploadApplicationDocumentsSuccess');
 
-            return files.map((file: File) => ({ filename: file.name, sizeBytes: file.size }));
+            return uploadedFiles;
         }).catch((error) => {
             dispatch('uploadApplicationDocumentsFailure', error);
 

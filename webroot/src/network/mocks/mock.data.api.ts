@@ -883,12 +883,7 @@ export class DataApi {
 
     // Update Authenticated Licensee User application
     public updateAuthenticatedLicenseeApplication(data: any = {}) {
-        const {
-            id: applicationId,
-            attestations,
-            opaqueData,
-            ...sectionUpdates
-        } = JSON.parse(JSON.stringify(data));
+        const { id: applicationId, ...sectionUpdates } = JSON.parse(JSON.stringify(data));
 
         return wait(500).then(() => {
             const serverApplication = getMockApplications().find((application) => application.id === applicationId);
@@ -903,21 +898,67 @@ export class DataApi {
                 updatedApplication[sectionKey] = {
                     ...updatedApplication[sectionKey],
                     ...sectionUpdates[sectionKey],
-                    applicantStatus: 'complete', // The server determines section completeness
+                    calculatedSectionStatusForApplicant: 'complete', // The server determines section completeness
                 };
             });
 
-            if (Array.isArray(attestations)) {
-                updatedApplication.attestations = attestations;
-            }
-
-            // The server treats the inclusion of payment data as the final submission
-            if (opaqueData) {
-                updatedApplication.status = 'submitted';
-                updatedApplication.submitted = moment().format(serverDatetimeFormat);
-            }
-
             fillMockAttestationText(updatedApplication);
+            updatedApplications[applicationId] = updatedApplication;
+
+            return ApplicationSerializer.fromServer(JSON.parse(JSON.stringify(updatedApplication)));
+        });
+    }
+
+    // Submit Authenticated Licensee User application (payment)
+    public submitAuthenticatedLicenseeApplication(applicationId: string, data: any = {}) {
+        return wait(1000).then(() => {
+            const serverApplication = getMockApplications().find((application) => application.id === applicationId);
+
+            if (!serverApplication || serverApplication.status !== 'started') {
+                throw new Error('Application payment is only accepted while the application is started');
+            }
+
+            const updatedApplication = JSON.parse(JSON.stringify(serverApplication));
+            const { types = [], paymentCompensated = [] } = updatedApplication;
+            const paidTypes = types.filter((type) => !paymentCompensated.includes(type));
+            const compensatedTypes = types.filter((type) => paymentCompensated.includes(type));
+            const amount = paidTypes.reduce((total, type) => {
+                const fee = applicationConfig.applicationFees.find((config) => config.applicationType === type);
+
+                return total + (Number(fee?.amount) || 0);
+            }, 0);
+
+            if (amount > 0 && !data.opaqueData?.dataValue) {
+                throw new Error('Card information is required when an application fee is due');
+            }
+
+            updatedApplication.status = 'staff-review';
+            updatedApplication.submitted = moment().format(serverDatetimeFormat);
+            updatedApplication.authorizationPayment = {
+                transactionId: (amount > 0) ? uuidv4() : undefined,
+                paidAt: updatedApplication.submitted,
+                amount: amount.toFixed(2),
+                paidTypes,
+                compensatedTypes,
+            };
+            updatedApplications[applicationId] = updatedApplication;
+
+            return ApplicationSerializer.fromServer(JSON.parse(JSON.stringify(updatedApplication)));
+        });
+    }
+
+    // Resubmit Authenticated Licensee User application
+    public resubmitAuthenticatedLicenseeApplication(applicationId: string) {
+        return wait(1000).then(() => {
+            const serverApplication = getMockApplications().find((application) => application.id === applicationId);
+
+            if (!serverApplication || serverApplication.status !== 'awaiting-applicant') {
+                throw new Error('Application resubmission is only accepted while awaiting the applicant');
+            }
+
+            const updatedApplication = JSON.parse(JSON.stringify(serverApplication));
+
+            updatedApplication.status = 'first-review';
             updatedApplications[applicationId] = updatedApplication;
 
             return ApplicationSerializer.fromServer(JSON.parse(JSON.stringify(updatedApplication)));
@@ -933,7 +974,7 @@ export class DataApi {
             documentUploadFields: fileNames.map((fileName) => ({
                 url: 'url.com',
                 fields: {
-                    key: fileName,
+                    key: `applications/${data.applicationId}/${uuidv4()}/${fileName}`,
                 },
             })),
         }));
@@ -951,7 +992,7 @@ export class DataApi {
 
     // Create Authenticated Licensee User application
     public createAuthenticatedLicenseeApplication(data: any = {}) {
-        const { types } = data;
+        const { types, isRenewal = false } = data;
 
         if (!Array.isArray(types) || !types.length) {
             return wait(500).then(() => { throw new Error('failed application create'); });
@@ -963,6 +1004,7 @@ export class DataApi {
             id: uuidv4(),
             created: moment().format(serverDatetimeFormat),
             types,
+            isRenewal,
             homeState: {
                 ...blankApplication.homeState,
                 applicationTypes: types.map((type) => getBlankHomeStateApplicationType(type)),

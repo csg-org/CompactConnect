@@ -12,6 +12,7 @@ import { userDataApi } from '@network/userApi/data.api';
 import { applicationsDataApi } from '@network/applicationsApi/data.api';
 import { exampleDataApi } from '@network/exampleApi/data.api';
 import { PaymentProcessorConfig, CompactConfig, CompactStateConfig } from '@models/Compact/Compact.model';
+import { ApplicationSubmitRequest } from '@models/Application/Application.model';
 
 export class DataApi {
     /**
@@ -747,6 +748,26 @@ export class DataApi {
      */
     public updateAuthenticatedLicenseeApplication(data: object) {
         return applicationsDataApi.updateAuthenticatedLicenseeApplication(data);
+    }
+
+    /**
+     * POST Submit Authenticated Licensee User application (charges the application fee when one is due).
+     * @param  {string}                   applicationId The application ID.
+     * @param  {ApplicationSubmitRequest} data          The idempotency request ID + payment data.
+     * @return {Promise<Application>}                   An Application model instance.
+     */
+    public submitAuthenticatedLicenseeApplication(applicationId: string, data: ApplicationSubmitRequest) {
+        return applicationsDataApi.submitAuthenticatedLicenseeApplication(applicationId, data);
+    }
+
+    /**
+     * POST Resubmit Authenticated Licensee User application (after staff requested changes).
+     * @param  {string}               applicationId The application ID.
+     * @param  {string}               requestId     The idempotency request ID.
+     * @return {Promise<Application>}               An Application model instance.
+     */
+    public resubmitAuthenticatedLicenseeApplication(applicationId: string, requestId: string) {
+        return applicationsDataApi.resubmitAuthenticatedLicenseeApplication(applicationId, requestId);
     }
 
     /**

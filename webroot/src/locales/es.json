@@ -1178,6 +1178,10 @@
                 "key": "deactivated"
             },
             {
+                "name": "Error del sistema",
+                "key": "internal-error"
+            },
+            {
                 "name": "Desconocido",
                 "key": "unknown"
             }
@@ -1390,6 +1394,7 @@
         "submitApplication": "Enviar la solicitud",
         "submittingApplication": "Enviando la solicitud...",
         "submitError": "Hubo un error al enviar su solicitud. Inténtelo de nuevo.",
+        "requestProcessing": "Su solicitud aún se está procesando. Vuelva a consultar su panel en unos minutos.",
         "submitSuccessTitle": "Solicitud enviada",
         "submitUpdateSuccessTitle": "Solicitud actualizada",
         "whatHappensNext": "Qué sigue",

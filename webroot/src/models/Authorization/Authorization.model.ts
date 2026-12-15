@@ -108,12 +108,9 @@ export class Authorization implements InterfaceAuthorizationCreate {
 export class AuthorizationSerializer {
     static fromServer(json: any): Authorization {
         const authorizationData = {
-            id: json.id,
-            type: json.type,
-            status: json.status,
-            issueDate: json.issueDate,
-            renewalDate: json.renewalDate,
-            expireDate: json.expireDate,
+            type: (json.authorizationType) ? json.authorizationType.toLowerCase() : null,
+            status: (json.isActive) ? AuthorizationStatus.ACTIVE : AuthorizationStatus.INACTIVE,
+            expireDate: json.dateOfExpiration,
         };
 
         return new Authorization(authorizationData);
