@@ -684,6 +684,36 @@ class ApplicationClient:
             raise CCNotFoundException('Application not found')
         return stored
 
+    def record_authorization_payment(self, compact: str, application_id: str, payment: Mapping) -> dict:
+        """Store the application fee receipt once, while the application is still started.
+
+        A replay of the same receipt returns the stored item. A different receipt conflicts.
+        """
+        updated = self.config.current_standard_datetime.isoformat()
+
+        def accept(latest: Mapping) -> bool:
+            existing = latest.get('authorizationPayment') or {}
+            return (
+                existing.get('transactionId') == payment.get('transactionId')
+                and existing.get('amount') == payment.get('amount')
+                and list(existing.get('paidTypes') or []) == list(payment.get('paidTypes') or [])
+            )
+
+        return self._write_application(
+            compact,
+            application_id,
+            update_expression='SET authorizationPayment = :payment, dateOfUpdate = :now ADD version :one',
+            condition='stateName = :started AND attribute_not_exists(authorizationPayment)',
+            values={
+                ':payment': dict(payment),
+                ':now': updated,
+                ':one': 1,
+                ':started': StateName.STARTED.value,
+            },
+            conflict_message='Application payment was already recorded',
+            accept=accept,
+        )
+
     def acquire_reopen_lock(self, compact: str, application_id: str, request_id: str) -> dict:
         """Hold the application for one reopen request.
 

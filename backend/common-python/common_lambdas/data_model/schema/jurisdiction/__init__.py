@@ -3,6 +3,7 @@
 # ruff: noqa: N801, N802, N815, ARG002 invalid-name unused-kwargs
 
 from common_lambdas.data_model.schema.common import CCDataClass
+from common_lambdas.data_model.schema.jurisdiction.jcc_jurisdiction import Jurisdiction  # noqa: F401
 from common_lambdas.data_model.schema.jurisdiction.record import JurisdictionRecordSchema
 
 

@@ -121,6 +121,27 @@ class TestTransactionClient(TstFunction):
         self.assertEqual(transaction_date, item['transactionDate'])
         self.assertIn('dateOfUpdate', item)
 
+    def test_store_unsettled_transaction_keeps_licensee_and_application(self):
+        from cc_common.data_model.transaction_client import TransactionClient
+
+        client = TransactionClient(self.config)
+        transaction_date = datetime.now(UTC).isoformat()
+        client.store_unsettled_transaction(
+            compact='aslp',
+            transaction_id='test-tx-paid',
+            transaction_date=transaction_date,
+            licensee_id='provider-1',
+            application_id='app-1',
+        )
+
+        pk = 'COMPACT#aslp#UNSETTLED_TRANSACTIONS'
+        response = self._transaction_history_table.query(
+            KeyConditionExpression='pk = :pk', ExpressionAttributeValues={':pk': pk}
+        )
+        item = response['Items'][0]
+        self.assertEqual('provider-1', item['licenseeId'])
+        self.assertEqual('app-1', item['applicationId'])
+
     def test_store_unsettled_transaction_with_invalid_data(self):
         """Test that storing unsettled transaction with invalid data doesn't raise exception"""
         from cc_common.data_model.transaction_client import TransactionClient

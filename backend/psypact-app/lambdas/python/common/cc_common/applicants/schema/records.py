@@ -67,6 +67,16 @@ class ReopenLockSchema(ApplicationValueSchema):
     workflowExpiresAt = _str()
 
 
+class AuthorizationPaymentSchema(ApplicationValueSchema):
+    """Receipt for the application fee. A fully compensated fee has no transaction id."""
+
+    transactionId = _str()
+    paidAt = _str()
+    amount = _str()
+    paidTypes = List(_enum(ApplicationType), required=False, allow_none=True)
+    compensatedTypes = List(_enum(ApplicationType), required=False, allow_none=True)
+
+
 class ApplicationTableRecordSchema(BaseRecordSchema):
     """Shared key handling for application-table items. Business fields stay optional."""
 
@@ -118,6 +128,7 @@ class ApplicationRecordSchema(ApplicationTableRecordSchema):
     submitted = _str()
     completed = _str()
     paymentCompensated = List(_enum(ApplicationType), required=False, allow_none=True)
+    authorizationPayment = Nested(AuthorizationPaymentSchema, required=False, allow_none=True)
     reviews = List(Nested(ApplicationReviewSchema), required=False, allow_none=True)
     assignedFirstReviewerMetadata = Nested(AssignedReviewerMetadataSchema, required=False, allow_none=True)
     assignedSecondReviewerMetadata = Nested(AssignedReviewerMetadataSchema, required=False, allow_none=True)

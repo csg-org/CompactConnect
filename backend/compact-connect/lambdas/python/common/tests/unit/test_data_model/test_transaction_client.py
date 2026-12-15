@@ -180,3 +180,26 @@ class TestTransactionClient(TstLambdas):
         # Verify the privilege id is mapped as expected
         self.assertEqual(expected_privilege_id, result[0].lineItems[0]['privilegeId'])
         self.assertNotIn('privilegeId', result[0].lineItems[1])  # credit card fee line item
+
+    def test_authorization_fees_use_the_unsettled_licensee_id(self):
+        self.mock_config.provider_table = MagicMock()
+        self.mock_config.transaction_history_transaction_id_gsi_name = 'transactionIdGSI'
+        self.mock_config.transaction_history_table.query.return_value = {
+            'Items': [{'type': 'unsettled_transaction', 'licenseeId': 'provider-1'}]
+        }
+        line_item = deepcopy(DEFAULT_COMPACT_TRANSACTION_PRIVILEGE_LINE_ITEM)
+        line_item.update({'itemId': 'auth:apit', 'name': 'APIT', 'unitPrice': '200.00'})
+        test_transactions = [
+            self.test_data_generator.generate_default_transaction(
+                {
+                    'transactionId': 'tx-auth',
+                    'licenseeId': 'masked',
+                    'lineItems': [line_item],
+                }
+            )
+        ]
+
+        result = self.client.add_privilege_information_to_transactions('aslp', test_transactions)
+
+        self.mock_config.provider_table.query.assert_not_called()
+        self.assertEqual('provider-1', result[0].licenseeId)

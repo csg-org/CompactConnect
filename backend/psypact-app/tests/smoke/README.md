@@ -148,6 +148,8 @@ Many tests create temporary staff users and provider records and delete those wh
 
 `application_workflow_smoke_tests.py` uses that fixture. A passing run checks that every execution it started reached Succeeded, except a generation an abort scenario stopped. A failed run stops only this run's still-running executions. The caller-driven run reopens an application after an admin deactivation and after the script aborts its running execution. Each of those stops is run once before reviewers exist and once after section reviews have been saved. After reopen, the same reviewers edit those reviews, and the script checks that the original review objects were updated. It also saves a random yes or no for each version-1 attestation returned on education, conduct history, home state, acknowledgements, and payment, then checks that those answers are still on the same sections.
 
+Every scenario that leaves `started` pays first. The script posts a sandbox nonce to `POST .../applications/{applicationId}/payment`, waits for `staff-review`, and checks `authorizationPayment` for `apit` at $200 with a `transactionId`. The nonce comes from `paymentProcessorPublicFields` on the compact configuration item. Upload sandbox payment credentials before this run. The script does not upload them. `attestation_answers_are_saved` deactivates from `started` and does not pay. Resubmit, staff transition, override, deactivate, and reopen do not charge again.
+
 ## Troubleshooting
 
 ### Common Issues

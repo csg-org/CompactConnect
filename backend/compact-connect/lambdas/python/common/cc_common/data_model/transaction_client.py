@@ -164,6 +164,18 @@ class TransactionClient:
 
         return all_matching_transactions
 
+    def _licensee_id_from_unsettled_transaction(self, compact: str, transaction_id: str) -> str | None:
+        response = self.config.transaction_history_table.query(
+            IndexName=self.config.transaction_history_transaction_id_gsi_name,
+            KeyConditionExpression=Key('transactionId').eq(transaction_id) & Key('compact').eq(compact),
+            FilterExpression=Attr('type').eq('unsettled_transaction'),
+        )
+        for record in response.get('Items', []):
+            licensee_id = record.get('licenseeId')
+            if licensee_id:
+                return licensee_id
+        return None
+
     def _set_privilege_id_in_line_item(self, line_items: list[dict], item_id_prefix: str, privilege_id: str):
         for line_item in line_items:
             item_id = line_item.get('itemId')
@@ -190,6 +202,14 @@ class TransactionClient:
                     parts = item_id.split('-')
                     jurisdiction = parts[1].lower()
                     jurisdictions_to_process.add(jurisdiction)
+
+            if not jurisdictions_to_process:
+                # Authorization fees have no privilege to join. The unsettled record holds the
+                # provider id we stored at charge time, which Authorize.net may have masked.
+                licensee_id = self._licensee_id_from_unsettled_transaction(compact, transaction.transactionId)
+                if licensee_id:
+                    transaction.update({'licenseeId': licensee_id})
+                continue
 
             # Query for privilege records using the GSI
             gsi_pk = f'COMPACT#{compact}#TX#{transaction.transactionId}#'
@@ -295,9 +315,10 @@ class TransactionClient:
         the privilege was purchased, and the transaction report resolves practitioner names from that field.
         Without this, every transaction settled before a correction reports the practitioner as UNKNOWN.
 
-        Only settled 'transaction' records are written, since unsettled transactions do not have a licenseeId field.
-        Once it does settle, the settlement processing workflow resolves the licensee id from the privilege record,
-        which by then lives under the new provider id.
+        Only settled 'transaction' records are written. An unsettled record may carry a licenseeId for a
+        non-privilege charge, and this migration does not update that record.
+        Once a privilege purchase settles, the settlement processing workflow resolves the licensee id from the
+        privilege record, which by then lives under the new provider id.
 
         Writes are idempotent: a record already carrying the new licensee id is left alone, so a replay of a
         retried migration is a no-op.
@@ -359,13 +380,22 @@ class TransactionClient:
         )
         return updated_count
 
-    def store_unsettled_transaction(self, compact: str, transaction_id: str, transaction_date: str) -> None:
+    def store_unsettled_transaction(
+        self,
+        compact: str,
+        transaction_id: str,
+        transaction_date: str,
+        licensee_id: str | None = None,
+        application_id: str | None = None,
+    ) -> None:
         """
         Store an unsettled transaction record in DynamoDB.
 
         :param compact: The compact abbreviation
         :param transaction_id: The transaction ID from the payment processor
         :param transaction_date: ISO datetime string of when the transaction was submitted
+        :param licensee_id: Provider id for a charge that has no privilege record to join at settlement
+        :param application_id: Application id for an application-submission charge
         """
         try:
             # Create the record data
@@ -375,6 +405,10 @@ class TransactionClient:
                 'transactionDate': transaction_date,
                 'dateOfUpdate': datetime.now(UTC).isoformat(),
             }
+            if licensee_id:
+                record_data['licenseeId'] = licensee_id
+            if application_id:
+                record_data['applicationId'] = application_id
 
             # Validate and serialize using the schema
             unsettled_schema = UnsettledTransactionRecordSchema()

@@ -11,7 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from aws_lambda_powertools.utilities.typing import LambdaContext
 from common_lambdas.config import config, logger
-from common_lambdas.data_model.schema.compact.jcc_compact import Compact
+from common_lambdas.data_model.schema.compact import Compact
 from common_lambdas.data_model.schema.compact.common import COMPACT_TYPE
 from common_lambdas.data_model.schema.jurisdiction.common import JURISDICTION_TYPE
 from common_lambdas.exceptions import CCInternalException
@@ -291,6 +291,7 @@ def _generate_compact_summary_report(
     # Initialize variables
     compact_fees = 0
     transaction_fees = 0
+    authorization_fees = Decimal(0)
     configured_jurisdictions = _get_jurisdiction_postal_abbreviations(jurisdiction_configs)
     jurisdiction_fees: dict[str, Decimal] = {j['postalAbbreviation'].lower(): Decimal(0) for j in jurisdiction_configs}
     jurisdiction_privileges: dict[str, int] = {j['postalAbbreviation'].lower(): 0 for j in jurisdiction_configs}
@@ -311,6 +312,8 @@ def _generate_compact_summary_report(
                 compact_fees += fee
             elif item['itemId'] == 'credit-card-transaction-fee':
                 transaction_fees += fee
+            elif item['itemId'].startswith('auth:'):
+                authorization_fees += fee
             elif item['itemId'].startswith('priv:'):
                 jurisdiction = item['itemId'].split('-')[1].lower()
                 if jurisdiction in configured_jurisdictions:
@@ -374,6 +377,9 @@ def _generate_compact_summary_report(
     # Write compact fees
     writer.writerow(['Administrative Fees', f'${compact_fees:.2f}'])
 
+    if authorization_fees > 0:
+        writer.writerow(['Authorization Fees', f'${authorization_fees:.2f}'])
+
     # Write transaction fees if applicable
     if transaction_fees > 0 or (
         hasattr(compact_config, 'transactionFeeConfiguration')
@@ -419,7 +425,12 @@ def _generate_compact_transaction_report(transactions: list[dict], providers: di
     for transaction in transactions:
         provider = providers.get(transaction['licenseeId'], {})
         transaction_date = datetime.fromisoformat(transaction['batch']['settlementTimeUTC']).strftime('%m-%d-%Y')
-        compact_fee_item = next(item for item in transaction['lineItems'] if item['itemId'].endswith('-compact-fee'))
+        privilege_items = [item for item in transaction['lineItems'] if item['itemId'].startswith('priv:')]
+        compact_fee_item = None
+        if privilege_items:
+            compact_fee_item = next(
+                item for item in transaction['lineItems'] if item['itemId'].endswith('-compact-fee')
+            )
 
         # Get transaction fee if it exists
         transaction_fee_item = next(
@@ -427,26 +438,44 @@ def _generate_compact_transaction_report(transactions: list[dict], providers: di
         )
 
         # Write a row for each state privilege in the transaction
-        for item in transaction['lineItems']:
-            if item['itemId'].startswith('priv:'):
-                # Extract jurisdiction from itemId (format: priv:{compact}-{jurisdiction})
-                state = item['itemId'].split('-')[1].upper()
+        for item in privilege_items:
+            # Extract jurisdiction from itemId (format: priv:{compact}-{jurisdiction})
+            state = item['itemId'].split('-')[1].upper()
 
-                writer.writerow(
-                    [
-                        provider.get('givenName', 'UNKNOWN'),
-                        provider.get('familyName', 'UNKNOWN'),
-                        transaction['licenseeId'],
-                        transaction_date,
-                        state,
-                        item['unitPrice'],
-                        compact_fee_item['unitPrice'],
-                        transaction_fee_item['unitPrice'] if transaction_fee_item else '0',
-                        transaction['transactionId'],
-                        item.get('privilegeId', 'UNKNOWN'),
-                        transaction['transactionStatus'],
-                    ]
-                )
+            writer.writerow(
+                [
+                    provider.get('givenName', 'UNKNOWN'),
+                    provider.get('familyName', 'UNKNOWN'),
+                    transaction['licenseeId'],
+                    transaction_date,
+                    state,
+                    item['unitPrice'],
+                    compact_fee_item['unitPrice'],
+                    transaction_fee_item['unitPrice'] if transaction_fee_item else '0',
+                    transaction['transactionId'],
+                    item.get('privilegeId', 'UNKNOWN'),
+                    transaction['transactionStatus'],
+                ]
+            )
+
+        for item in transaction['lineItems']:
+            if not item['itemId'].startswith('auth:'):
+                continue
+            writer.writerow(
+                [
+                    provider.get('givenName', 'UNKNOWN'),
+                    provider.get('familyName', 'UNKNOWN'),
+                    transaction['licenseeId'],
+                    transaction_date,
+                    item['name'],
+                    item['unitPrice'],
+                    '0',
+                    '0',
+                    transaction['transactionId'],
+                    '',
+                    transaction['transactionStatus'],
+                ]
+            )
 
     return output.getvalue()
 

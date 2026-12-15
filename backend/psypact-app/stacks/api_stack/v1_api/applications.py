@@ -27,6 +27,7 @@ class Applications:
         self.compact_admin_scopes = compact_admin_scopes
         self.handler = api_lambda_stack.applications_lambdas.applicant_applications_handler
         self.staff_handler = api_lambda_stack.applications_lambdas.staff_applications_handler
+        self.payment_handler = api_lambda_stack.application_payment_lambdas.application_payment_handler
 
         # /v1/compacts/{compact}/provider-users/applications/{applicationId}
         self.application_resource = self.resource.add_resource('{applicationId}')
@@ -34,6 +35,8 @@ class Applications:
         self.submit_resource = self.application_resource.add_resource('submit')
         # /v1/compacts/{compact}/provider-users/applications/{applicationId}/resubmit
         self.resubmit_resource = self.application_resource.add_resource('resubmit')
+        # /v1/compacts/{compact}/provider-users/applications/{applicationId}/payment
+        self.payment_resource = self.application_resource.add_resource('payment')
 
         self._add_create()
         self._add_list()
@@ -41,6 +44,7 @@ class Applications:
         self._add_patch()
         self._add_submit()
         self._add_resubmit()
+        self._add_payment()
         self._add_staff_routes()
 
     def _integration(self) -> LambdaIntegration:
@@ -125,6 +129,26 @@ class Applications:
 
     def _add_resubmit(self) -> None:
         self._add_submission(self.resubmit_resource)
+
+    def _add_payment(self) -> None:
+        self.payment_resource.add_method(
+            'POST',
+            request_models={'application/json': self.api_model.post_application_payment_request_model},
+            method_responses=[
+                MethodResponse(
+                    status_code='200',
+                    response_models={'application/json': self.api_model.application_response_model},
+                ),
+                MethodResponse(
+                    status_code='202',
+                    response_models={'application/json': self.api_model.application_accepted_response_model},
+                ),
+            ],
+            request_validator=self.api.parameter_body_validator,
+            request_parameters={'method.request.header.Authorization': True},
+            authorizer=self.api.provider_users_authorizer,
+            integration=LambdaIntegration(self.payment_handler, timeout=Duration.seconds(29)),
+        )
 
     def _add_staff_routes(self) -> None:
         # /v1/compacts/{compact}/staff-users/applications/{applicationId}

@@ -27,7 +27,7 @@ from cc_common.applicants.application_state import (
 )
 from cc_common.applicants.assigned_reviewer import assigned_reviewer_metadata
 from cc_common.applicants.schema.calculated import calculate_applicant_status, calculate_review_comparison
-from cc_common.applicants.schema.records import AssignedReviewerMetadataSchema
+from cc_common.applicants.schema.records import AssignedReviewerMetadataSchema, AuthorizationPaymentSchema
 from cc_common.applicants.schema.reviews import (
     NOTE_MAX_LENGTH,
     ApplicationReviewSchema,
@@ -105,6 +105,24 @@ class CreateApplicationRequestSchema(StrictRequestSchema):
 class ApplicantSubmissionRequestSchema(StrictRequestSchema):
     """Submit or resubmit. The handler generates ``requestId`` when the caller omits it."""
 
+    requestId = _str()
+
+
+class OpaqueDataSchema(StrictRequestSchema):
+    """Accept.js nonce. The card number never reaches this API."""
+
+    dataDescriptor = _str(required=True, allow_none=False)
+    dataValue = _str(required=True, allow_none=False)
+
+
+class ApplicationPaymentOrderSchema(StrictRequestSchema):
+    opaqueData = Nested(OpaqueDataSchema, required=True, allow_none=False)
+
+
+class ApplicationPaymentRequestSchema(StrictRequestSchema):
+    """Pay and submit. Omit the card when the fee is fully compensated."""
+
+    orderInformation = Nested(ApplicationPaymentOrderSchema, required=False, allow_none=False)
     requestId = _str()
 
 
@@ -261,6 +279,7 @@ class StaffApplicationResponseSchema(ForgivingSchema):
     status = _enum(ApplicationStatus)
     reviews = List(Nested(ApplicationReviewSchema), required=False, allow_none=True)
     paymentCompensated = List(_enum(ApplicationType), required=False, allow_none=True)
+    authorizationPayment = Nested(AuthorizationPaymentSchema, required=False, allow_none=True)
     personalInformation = Nested(PersonalInformationResponseSchema, required=False, allow_none=True)
     licenseHistory = Nested(LicenseHistoryResponseSchema, required=False, allow_none=True)
     education = Nested(EducationSectionResponseSchema, required=False, allow_none=True)
@@ -384,6 +403,7 @@ def assemble_application_response(
         'status',
         'reviews',
         'paymentCompensated',
+        'authorizationPayment',
     ):
         if application_item.get(field_name) is not None:
             response[field_name] = application_item[field_name]

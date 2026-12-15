@@ -145,12 +145,13 @@ jobs:
         run: "pip-audit --ignore-vuln GHSA-4xh5-x5gv-qwph --ignore-vuln CVE-2026-41066"
 
       - name: Test backend
-        # This package re-exports the shared handlers and has no PsyPACT tests of its own.
-        # The shared purchase tests cover other compacts, so they are not run here.
+        # PsyPACT payment tests run here. The shared privilege-purchase suite targets other
+        # compacts and stays out of this job.
         run: |
           cd backend/psypact-app/lambdas/python/purchases
-          if find tests -name 'test_*.py' | grep -q .; then
-            PYTHONPATH=../common pytest tests --cov --cov-fail-under=90
-          else
-            echo "No PsyPACT purchase tests"
-          fi
+          PYTHONPATH=../common:../../../../common-python:../../../../common-python/lambdas/purchases \
+            pytest tests \
+            --cov=handlers.application_fees \
+            --cov=handlers.application_payment \
+            --cov=post_application_payment \
+            --cov-fail-under=90

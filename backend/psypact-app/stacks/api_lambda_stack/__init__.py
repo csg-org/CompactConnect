@@ -12,6 +12,7 @@ from stacks import persistent_stack as ps
 from stacks.application_workflow_stack import ApplicationWorkflowStack
 from stacks.provider_users import ProviderUsersStack
 
+from .application_payment import ApplicationPaymentLambdas
 from .applications import ApplicationsLambdas
 from .attestations import AttestationsLambdas
 from .compact_configuration_api import CompactConfigurationApiLambdas
@@ -131,6 +132,13 @@ class ApiLambdaStack(AppStack):
             scope=self,
             persistent_stack=persistent_stack,
             application_workflow_stack=application_workflow_stack,
+            api_lambda_stack=self,
+        )
+        self.application_payment_lambdas = ApplicationPaymentLambdas(
+            scope=self,
+            persistent_stack=persistent_stack,
+            application_workflow_stack=application_workflow_stack,
+            compact_payment_processor_secrets=compact_payment_processor_secrets,
             api_lambda_stack=self,
         )
 

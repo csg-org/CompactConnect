@@ -10,6 +10,7 @@ from common_constructs.stack import AppStack
 from common_constructs import cc_api
 from stacks.api_stack.v1_api.schema_gateway import (
     ACCEPTED,
+    APPLICATION_PAYMENT,
     ASSIGN_REVIEWERS,
     CREATE_APPLICATION,
     PATCH_APPLICATION,
@@ -2491,6 +2492,15 @@ class ApiModel:
             'V1PostApplicationSubmissionRequestModel',
             'Submit or resubmit an application',
             SUBMISSION,
+        )
+
+    def post_application_payment_request_model(self) -> Model:
+        """POST payment. The card is omitted when the fee is fully compensated."""
+        return self._application_model(
+            '_v1_post_application_payment_request_model',
+            'V1PostApplicationPaymentRequestModel',
+            'Pay an application fee and submit it',
+            APPLICATION_PAYMENT,
         )
 
     @property

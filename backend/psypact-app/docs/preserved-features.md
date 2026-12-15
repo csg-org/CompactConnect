@@ -48,7 +48,9 @@ The route is `GET /v1/compacts/{compact}/attestations/{attestationId}`.
 
 ## Authorize.Net
 
-The payment client is copied so a later application-submission flow can charge a card. The JCC privilege-purchase routes are not carried. `Purchases`, `PurchasesLambdas`, and `purchases/handlers/privileges.py` are removed. Credentials, transaction history, and reporting stay in `common-python` and are called from the owning app instead of copied.
+The payment client, unsettled and settled transaction records, credentials, settlement, and reporting stay shared copies of Compact Connect. Privilege-purchase HTTP routes stay removed. `Purchases`, `PurchasesLambdas`, and `purchases/handlers/privileges.py` are not carried.
+
+PsyPACT charges an application from `handlers/application_payment.py`. APIT is $200 (`auth:apit`) and TAP is $125 (`auth:tap`). The handler calls `PurchaseClient.process_prepared_charge`, stores the unsettled transaction, and writes the read-only `authorizationPayment` map on the application. A type listed in `paymentCompensated` is omitted. When nothing remains to charge, Authorize.net is skipped and the application is still submitted. A later resubmit does not charge again.
 
 | Where it runs | Source |
 | --- | --- |
@@ -59,6 +61,7 @@ The payment client is copied so a later application-submission flow can charge a
 | `backend/common-python/lambdas/purchases/report_window.py` | `backend/compact-connect/lambdas/python/purchases/report_window.py` |
 | `common_lambdas/data_model/transaction_client.py` | `backend/compact-connect/lambdas/python/common/cc_common/data_model/transaction_client.py` |
 | `common_lambdas/data_model/schema/purchase/` and `schema/transaction/` | `backend/compact-connect/lambdas/python/common/cc_common/data_model/schema/purchase/` and `schema/transaction/` |
+| `backend/psypact-app/lambdas/python/purchases/handlers/application_payment.py` | PsyPACT application payment. Not a copy. |
 
 ## Provider records, generated privileges, and public lookup
 
