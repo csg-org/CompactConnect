@@ -98,11 +98,6 @@ class ApiLambdaStack(AppStack):
             data_event_bus=data_event_bus,
             api_lambda_stack=self,
         )
-        # The GET SSN route is gone, so APIStack no longer imports this function. The
-        # deployed API stack still imports the generated export. Keep it until that
-        # import is gone, or CloudFormation rejects the export delete.
-        self.export_value(self.provider_management_lambdas.get_provider_ssn_handler.function_arn)
-
         # Public lookup lambdas
         self.public_lookup_lambdas = PublicLookupApiLambdas(
             scope=self,

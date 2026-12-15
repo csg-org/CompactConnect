@@ -1,6 +1,5 @@
 from aws_cdk.assertions import Capture, Template
 from aws_cdk.aws_apigateway import CfnMethod, CfnModel, CfnResource
-from aws_cdk.aws_cloudwatch import CfnAlarm
 from aws_cdk.aws_lambda import CfnFunction
 
 from tests.app.test_api import TestApi
@@ -339,7 +338,7 @@ class TestProviderManagementApi(TestApi):
         )
 
     def test_synth_omits_get_provider_ssn_endpoint(self):
-        """PsyPACT has no full SSN, so the GET route is unwired. The lambda stays for its export."""
+        """PsyPACT has no full SSN, so the route and its lambda are gone."""
         api_stack = self.app.sandbox_backend_stage.api_stack
         api_stack_template = Template.from_stack(api_stack)
         api_lambda_stack = self.app.sandbox_backend_stage.api_lambda_stack
@@ -352,69 +351,12 @@ class TestProviderManagementApi(TestApi):
         ]
         self.assertEqual(ssn_resources, [])
 
-        api_lambda_stack_template.has_resource_properties(
-            type=CfnFunction.CFN_RESOURCE_TYPE_NAME,
-            props={
-                'Handler': 'handlers.providers.get_provider_ssn',
-            },
-        )
-
-    def test_synth_generates_get_provider_ssn_alarms(self):
-        """The SSN lambda alarms stay while the route is unwired."""
-        api_lambda_stack = self.app.sandbox_backend_stage.api_lambda_stack
-        api_lambda_stack_template = Template.from_stack(api_lambda_stack)
-
-        # Ensure the anomaly detection alarm is created
-        alarms = api_lambda_stack_template.find_resources(CfnAlarm.CFN_RESOURCE_TYPE_NAME)
-        anomaly_alarm = TestApi.get_resource_properties_by_logical_id(
-            api_lambda_stack.get_logical_id(api_lambda_stack.provider_management_lambdas.ssn_anomaly_detection_alarm),
-            alarms,
-        )
-
-        # The alarm actions ref change depending on sandbox vs pipeline configuration, so we'll just
-        # make sure there is one action and remove it from the comparison
-        actions = anomaly_alarm.pop('AlarmActions', [])
-        self.assertEqual(len(actions), 1)
-
-        self.compare_snapshot(
-            anomaly_alarm,
-            'GET_PROVIDER_SSN_ANOMALY_DETECTION_ALARM_SCHEMA',
-            overwrite_snapshot=False,
-        )
-
-        # Ensure the ssn read rate-limited alarm is created
-        ssn_read_rate_limited_alarm = TestApi.get_resource_properties_by_logical_id(
-            api_lambda_stack.get_logical_id(
-                api_lambda_stack.provider_management_lambdas.ssn_rate_limited_alarm.node.default_child
-            ),
-            alarms,
-        )
-
-        actions = ssn_read_rate_limited_alarm.pop('AlarmActions', [])
-        self.assertEqual(len(actions), 1)
-
-        self.compare_snapshot(
-            ssn_read_rate_limited_alarm,
-            'GET_PROVIDER_SSN_READS_RATE_LIMITED_ALARM_SCHEMA',
-            overwrite_snapshot=False,
-        )
-
-        # Ensure the ssn endpoint disabled alarm is created
-        ssn_endpoint_disabled_alarm = TestApi.get_resource_properties_by_logical_id(
-            api_lambda_stack.get_logical_id(
-                api_lambda_stack.provider_management_lambdas.ssn_endpoint_disabled_alarm.node.default_child
-            ),
-            alarms,
-        )
-
-        actions = ssn_endpoint_disabled_alarm.pop('AlarmActions', [])
-        self.assertEqual(len(actions), 1)
-
-        self.compare_snapshot(
-            ssn_endpoint_disabled_alarm,
-            'GET_PROVIDER_SSN_ENDPOINT_DISABLED_ALARM_SCHEMA',
-            overwrite_snapshot=False,
-        )
+        ssn_handlers = [
+            resource
+            for resource in api_lambda_stack_template.find_resources(CfnFunction.CFN_RESOURCE_TYPE_NAME).values()
+            if resource.get('Properties', {}).get('Handler') == 'handlers.providers.get_provider_ssn'
+        ]
+        self.assertEqual(ssn_handlers, [])
 
     def test_synth_does_not_wire_deactivate_privilege(self):
         api_lambda_stack = self.app.sandbox_backend_stage.api_lambda_stack
