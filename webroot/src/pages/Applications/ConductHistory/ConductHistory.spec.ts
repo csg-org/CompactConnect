@@ -15,6 +15,7 @@ import { ApplicationSection } from '@models/Application/Application.model';
 import { dataApi as mockDataApi } from '@network/mocks/mock.data.api';
 import store from '@store/index';
 import { nextTick } from 'vue';
+import _ from 'lodash';
 
 use(chaiMatchPattern);
 

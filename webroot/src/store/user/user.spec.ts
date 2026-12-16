@@ -26,6 +26,7 @@ import { Application, ApplicationStatus, ApplicationType } from '@models/Applica
 import { ApplicationConfig } from '@models/ApplicationConfig/ApplicationConfig.model';
 import { Address } from '@models/Address/Address.model';
 import { dataApi as mockDataApi } from '@network/mocks/mock.data.api';
+import _ from 'lodash';
 import mutations, { MutationTypes } from './user.mutations';
 import actions from './user.actions';
 import getters from './user.getters';

@@ -405,6 +405,68 @@ describe('PaymentSummary page', async () => {
         expect(wrapper.find('#submit-error').attributes('role')).to.equal('alert');
         expect(scrollStub.calledWith('submit-error')).to.equal(true);
     });
+    it('should route to success when a timed-out payment has reached staff review', async () => {
+        const wrapper = await mountPage('7', mountShallow);
+        const component = wrapper.vm;
+        const pushStub = sinon.stub(component.$router, 'push');
+        const dispatchStub = sinon.stub(component.$store, 'dispatch').callsFake((action) => {
+            if (action === 'user/getApplicationsRequestLicensee') {
+                component.application.status = ApplicationStatus.STAFF_REVIEW;
+            }
+
+            if (action === 'user/submitApplicationRequestLicensee') {
+                const pendingError = new Error('still processing');
+
+                (pendingError as any).isPendingTimeout = true;
+
+                return Promise.reject(pendingError);
+            }
+
+            return Promise.resolve(component.application);
+        });
+
+        component.formData.submitAttestation.value = true;
+        await component.handleSubmit({});
+        dispatchStub.restore();
+        pushStub.restore();
+
+        expect(component.formErrorMessage).to.equal('');
+        expect(pushStub.firstCall.args[0]).to.matchPattern({
+            name: 'ApplicationSubmitSuccess',
+            params: { compact: CompactType.PSYPACT, applicationId: '7' },
+            query: {},
+        });
+    });
+    it('should keep processing feedback visible when the refreshed application is not ready to submit', async () => {
+        const wrapper = await mountPage('7');
+        const component = wrapper.vm;
+        const dispatchStub = sinon.stub(component.$store, 'dispatch').callsFake((action) => {
+            if (action === 'user/getApplicationsRequestLicensee') {
+                component.application.status = ApplicationStatus.INTERNAL_ERROR;
+            }
+
+            if (action === 'user/submitApplicationRequestLicensee') {
+                const pendingError = new Error('still processing');
+
+                (pendingError as any).isPendingTimeout = true;
+
+                return Promise.reject(pendingError);
+            }
+
+            return Promise.resolve(component.application);
+        });
+
+        component.formData.submitAttestation.value = true;
+        await component.handleSubmit({});
+        await nextTick();
+        dispatchStub.restore();
+
+        expect(component.isReadyToSubmit).to.equal(false);
+        expect(wrapper.find('.back-link').exists()).to.equal(true);
+        expect(wrapper.find('.summary-card').exists()).to.equal(false);
+        expect(wrapper.find('#submit-error').text())
+            .to.equal('Your request is still processing. Please check your dashboard again in a few minutes.');
+    });
     it('should route to the success page for any successful submission response', async () => {
         const wrapper = await mountPage('7', mountShallow);
         const component = wrapper.vm;

@@ -69,10 +69,10 @@
                             </a>
                         </div>
                     </section>
-                    <div v-if="formErrorMessage" id="submit-error" class="form-error-message" role="alert">
-                        {{ formErrorMessage }}
-                    </div>
                 </template>
+                <div v-if="formErrorMessage" id="submit-error" class="form-error-message" role="alert">
+                    {{ formErrorMessage }}
+                </div>
             </div>
             <div
                 v-if="application && isReadyToSubmit"

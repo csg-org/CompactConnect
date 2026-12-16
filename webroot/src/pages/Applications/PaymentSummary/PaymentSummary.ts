@@ -22,6 +22,7 @@ import {
     ApplicationAttestation,
     ApplicationAttestationsSerializer,
     ApplicationSection,
+    ApplicationStatus,
     ApplicationType
 } from '@models/Application/Application.model';
 import { ApplicationConfig } from '@models/ApplicationConfig/ApplicationConfig.model';
@@ -368,8 +369,23 @@ class PaymentSummary extends mixins(MixinForm) {
                 }
             } catch (err: any) {
                 if (err?.isPendingTimeout) {
-                    errorMessage = this.$t('application.requestProcessing');
-                    this.$store.dispatch('user/getApplicationsRequestLicensee');
+                    await this.$store.dispatch('user/getApplicationsRequestLicensee');
+
+                    const refreshedStatus = this.application?.status;
+                    const submittedStatuses = (isResubmission)
+                        ? [
+                            ApplicationStatus.FIRST_REVIEW,
+                            ApplicationStatus.SECOND_REVIEW,
+                            ApplicationStatus.FINAL_REVIEW,
+                        ]
+                        : [ApplicationStatus.STAFF_REVIEW];
+
+                    // The list refresh can land after the poll gives up; treat that as a completed submission
+                    if (refreshedStatus && submittedStatuses.includes(refreshedStatus)) {
+                        this.goToSuccess(applicationId, isResubmission);
+                    } else {
+                        errorMessage = this.$t('application.requestProcessing');
+                    }
                 } else {
                     errorMessage = err?.message || this.$t('application.submitError');
                 }
