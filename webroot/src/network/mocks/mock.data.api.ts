@@ -883,7 +883,12 @@ export class DataApi {
 
     // Update Authenticated Licensee User application
     public updateAuthenticatedLicenseeApplication(data: any = {}) {
-        const { id: applicationId, ...sectionUpdates } = JSON.parse(JSON.stringify(data));
+        const {
+            id: applicationId,
+            attestations,
+            opaqueData,
+            ...sectionUpdates
+        } = JSON.parse(JSON.stringify(data));
 
         return wait(500).then(() => {
             const serverApplication = getMockApplications().find((application) => application.id === applicationId);
@@ -901,6 +906,17 @@ export class DataApi {
                     applicantStatus: 'complete', // The server determines section completeness
                 };
             });
+
+            if (Array.isArray(attestations)) {
+                updatedApplication.attestations = attestations;
+            }
+
+            // The server treats the inclusion of payment data as the final submission
+            if (opaqueData) {
+                updatedApplication.status = 'submitted';
+                updatedApplication.submitted = moment().format(serverDatetimeFormat);
+            }
+
             fillMockAttestationText(updatedApplication);
             updatedApplications[applicationId] = updatedApplication;
 

@@ -237,6 +237,18 @@ const routes: Array<RouteConfig> = [
         meta: { requiresAuth: true, licenseeAccess: true, },
     },
     {
+        path: '/:compact/Application/:applicationId/Payment',
+        name: 'ApplicationPaymentSummary',
+        component: () => import(/* webpackChunkName: "licenseeApplication" */ '@pages/Applications/PaymentSummary/PaymentSummary.vue'),
+        meta: { requiresAuth: true, licenseeAccess: true, },
+    },
+    {
+        path: '/:compact/Application/:applicationId/Submitted',
+        name: 'ApplicationSubmitSuccess',
+        component: () => import(/* webpackChunkName: "licenseeApplication" */ '@pages/Applications/ApplicationSubmitSuccess/ApplicationSubmitSuccess.vue'),
+        meta: { requiresAuth: true, licenseeAccess: true, },
+    },
+    {
         path: '/:compact/MilitaryStatus',
         name: 'MilitaryStatus',
         component: () => import(/* webpackChunkName: "militaryStatus" */ '@pages/MilitaryStatus/MilitaryStatus.vue'),

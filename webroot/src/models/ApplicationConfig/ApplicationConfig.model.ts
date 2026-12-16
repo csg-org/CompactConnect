@@ -7,6 +7,7 @@
 
 import { deleteUndefinedProperties } from '@models/_helpers';
 import { ApplicationType } from '@models/Application/Application.model';
+import { PaymentSdkConfig } from '@models/CompactFeeConfig/CompactFeeConfig.model';
 
 // ========================================================
 // =                       Interface                      =
@@ -16,6 +17,7 @@ export type ApplicationFees = Partial<Record<ApplicationType, number>>;
 export interface InterfaceApplicationConfigCreate {
     compactType?: string | null;
     fees?: ApplicationFees;
+    paymentSdkConfig?: PaymentSdkConfig;
 }
 
 // ========================================================
@@ -24,6 +26,7 @@ export interface InterfaceApplicationConfigCreate {
 export class ApplicationConfig implements InterfaceApplicationConfigCreate {
     public compactType? = null;
     public fees?: ApplicationFees = {};
+    public paymentSdkConfig: PaymentSdkConfig = {};
 
     constructor(data?: InterfaceApplicationConfigCreate) {
         const cleanDataObject = deleteUndefinedProperties(data);
@@ -48,7 +51,12 @@ export class ApplicationConfig implements InterfaceApplicationConfigCreate {
 // ========================================================
 export class ApplicationConfigSerializer {
     static fromServer(json: any): ApplicationConfig {
-        const { compact, applicationFees } = json || {};
+        const {
+            compact,
+            applicationFees,
+            paymentProcessorPublicFields,
+            isSandbox
+        } = json || {};
         const fees: ApplicationFees = {};
 
         if (Array.isArray(applicationFees)) {
@@ -60,6 +68,11 @@ export class ApplicationConfigSerializer {
         const applicationConfigData = {
             compactType: compact,
             fees,
+            paymentSdkConfig: {
+                loginId: paymentProcessorPublicFields?.apiLoginId || '',
+                clientKey: paymentProcessorPublicFields?.publicClientKey || '',
+                isSandboxMode: (typeof isSandbox === 'boolean') ? isSandbox : false,
+            },
         };
 
         return new ApplicationConfig(applicationConfigData);
