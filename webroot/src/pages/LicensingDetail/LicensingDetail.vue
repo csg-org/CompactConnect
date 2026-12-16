@@ -182,14 +182,26 @@
                             />
                         </div>
                         <div class="title-text">{{ privilegesTitle }}</div>
-                        <ExpirationExplanationIcon v-if="!$isAppModePsyPact" />
+                        <ExpirationExplanationIcon v-if="!$isAppModePsyPact && !$isAppModeSocialWork" />
                     </div>
                     <CollapseCaretButton @toggleCollapse="togglePrivsCollapsed" />
                 </div>
-                <div v-if="!isPrivsCollapsed && $isAppModePsyPact" class="privilege-list-container">
-                    <PracticeStates :licensee="licensee" />
+                <div v-if="!isPrivsCollapsed" class="privilege-view-toggle">
+                    <InputToggle :formInput="privilegeViewInput" />
                 </div>
-                <div v-else-if="!isPrivsCollapsed" class="privilege-card-list-container">
+                <PrivilegeStateMap
+                    v-if="!isPrivsCollapsed && !isPrivilegeListView"
+                    :privileges="licenseePrivileges"
+                    :licenses="($isAppModePsyPact || $isAppModeSocialWork) ? licenseeLicenses : []"
+                    :homeJurisdiction="(homeState && homeState.abbrev) || ''"
+                />
+                <div v-if="!isPrivsCollapsed && isPrivilegeListView" class="privilege-list-container">
+                    <PracticeStates
+                        :licensee="licensee"
+                        :isPrivilegesOnly="!$isAppModePsyPact && !$isAppModeSocialWork"
+                    />
+                </div>
+                <div v-if="!isPrivsCollapsed && !isPrivilegeListView" class="privilege-card-list-container">
                     <template v-for="(privilege, index) in licenseePrivileges" :key="index">
                         <div v-if="index > 0
                             && privilege.licenseTypeAbbreviation() !==

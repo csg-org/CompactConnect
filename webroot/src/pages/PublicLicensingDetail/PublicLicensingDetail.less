@@ -15,7 +15,11 @@
         flex-direction: row;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 1rem;
+        margin-bottom: 3rem;
+
+        @media @tabletWidth {
+            margin-bottom: 1rem;
+        }
 
         .title-info {
             display: flex;
@@ -44,6 +48,8 @@
         }
 
         :deep(.collapse-caret-button) {
+            margin-left: auto;
+
             svg {
                 width: 2.4rem;
                 height: 1.4rem;
@@ -221,6 +227,13 @@
         @media @desktopWidth {
             margin: @spacingMobile @spacingDesktop;
             padding-top: @spacingMobile;
+        }
+
+        .privilege-view-toggle {
+            display: flex;
+            justify-content: flex-end;
+            width: 100%;
+            margin-bottom: 0.8rem;
         }
 
         .privilege-card-list-container {

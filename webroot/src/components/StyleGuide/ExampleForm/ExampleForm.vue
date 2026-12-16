@@ -21,6 +21,7 @@
                 <InputSelectMultiple :formInput="formData.states" />
                 <InputCheckbox :formInput="formData.isSubscribed" />
                 <InputRadioGroup :formInput="formData.status" />
+                <InputToggle :formInput="formData.view" />
                 <InputDate :formInput="formData.dob" />
                 <InputFile :formInput="formData.documents" />
                 <InputPassword

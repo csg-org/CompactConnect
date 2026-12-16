@@ -179,7 +179,7 @@ class LicenseActionsModal extends mixins(MixinForm) {
     }
 
     get shouldShowDeactivateMenuItem(): boolean {
-        return this.isPrivilege && this.isCurrentUserCompactAdmin;
+        return this.isPrivilege && this.isCurrentUserLicenseAdmin;
     }
 
     get shouldShowDisciplineMenuItems(): boolean {

@@ -211,8 +211,8 @@ class TestBackendPipeline(TstAppABC, TestCase):
                         'AccountTakeoverRiskConfiguration': {
                             'Actions': {
                                 'HighAction': {'EventAction': 'MFA_REQUIRED', 'Notify': True},
-                                'LowAction': {'EventAction': 'MFA_REQUIRED', 'Notify': True},
-                                'MediumAction': {'EventAction': 'MFA_REQUIRED', 'Notify': True},
+                                'LowAction': {'EventAction': 'MFA_REQUIRED', 'Notify': False},
+                                'MediumAction': {'EventAction': 'MFA_REQUIRED', 'Notify': False},
                             }
                         },
                         'CompromisedCredentialsRiskConfiguration': {'Actions': {'EventAction': 'BLOCK'}},
@@ -254,8 +254,8 @@ class TestBackendPipeline(TstAppABC, TestCase):
                         'AccountTakeoverRiskConfiguration': {
                             'Actions': {
                                 'HighAction': {'EventAction': 'MFA_REQUIRED', 'Notify': True},
-                                'LowAction': {'EventAction': 'MFA_REQUIRED', 'Notify': True},
-                                'MediumAction': {'EventAction': 'MFA_REQUIRED', 'Notify': True},
+                                'LowAction': {'EventAction': 'MFA_REQUIRED', 'Notify': False},
+                                'MediumAction': {'EventAction': 'MFA_REQUIRED', 'Notify': False},
                             },
                             'NotifyConfiguration': Match.object_like(
                                 {

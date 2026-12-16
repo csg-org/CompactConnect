@@ -883,7 +883,10 @@ export class DataApi {
 
     // Update Authenticated Licensee User application
     public updateAuthenticatedLicenseeApplication(data: any = {}) {
-        const { id: applicationId, ...sectionUpdates } = JSON.parse(JSON.stringify(data));
+        const {
+            id: applicationId,
+            ...sectionUpdates
+        } = JSON.parse(JSON.stringify(data));
 
         return wait(500).then(() => {
             const serverApplication = getMockApplications().find((application) => application.id === applicationId);
