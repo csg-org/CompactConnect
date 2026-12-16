@@ -29,6 +29,8 @@ class Applications:
         self.staff_handler = api_lambda_stack.applications_lambdas.staff_applications_handler
         self.payment_handler = api_lambda_stack.application_payment_lambdas.application_payment_handler
 
+        # /v1/compacts/{compact}/provider-users/applications/configuration
+        self.configuration_resource = self.resource.add_resource('configuration')
         # /v1/compacts/{compact}/provider-users/applications/{applicationId}
         self.application_resource = self.resource.add_resource('{applicationId}')
         # /v1/compacts/{compact}/provider-users/applications/{applicationId}/submit
@@ -45,6 +47,7 @@ class Applications:
         self._add_submit()
         self._add_resubmit()
         self._add_payment()
+        self._add_configuration()
         self._add_staff_routes()
 
     def _integration(self) -> LambdaIntegration:
@@ -142,6 +145,21 @@ class Applications:
                 MethodResponse(
                     status_code='202',
                     response_models={'application/json': self.api_model.application_accepted_response_model},
+                ),
+            ],
+            request_validator=self.api.parameter_body_validator,
+            request_parameters={'method.request.header.Authorization': True},
+            authorizer=self.api.provider_users_authorizer,
+            integration=LambdaIntegration(self.payment_handler, timeout=Duration.seconds(29)),
+        )
+
+    def _add_configuration(self) -> None:
+        self.configuration_resource.add_method(
+            'GET',
+            method_responses=[
+                MethodResponse(
+                    status_code='200',
+                    response_models={'application/json': self.api_model.application_configuration_response_model},
                 ),
             ],
             request_validator=self.api.parameter_body_validator,

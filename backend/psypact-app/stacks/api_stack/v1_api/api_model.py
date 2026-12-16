@@ -10,6 +10,7 @@ from common_constructs.stack import AppStack
 from common_constructs import cc_api
 from stacks.api_stack.v1_api.schema_gateway import (
     ACCEPTED,
+    APPLICATION_CONFIGURATION,
     APPLICATION_PAYMENT,
     ASSIGN_REVIEWERS,
     CREATE_APPLICATION,
@@ -2492,6 +2493,16 @@ class ApiModel:
             'V1PostApplicationSubmissionRequestModel',
             'Submit or resubmit an application',
             SUBMISSION,
+        )
+
+    @property
+    def application_configuration_response_model(self) -> Model:
+        """Fees, sandbox flag, and Accept.js public fields."""
+        return self._application_model(
+            '_v1_application_configuration_response_model',
+            'V1ApplicationConfigurationResponseModel',
+            'Application fees and public payment fields',
+            APPLICATION_CONFIGURATION,
         )
 
     @property

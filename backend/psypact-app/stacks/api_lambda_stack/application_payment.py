@@ -53,6 +53,7 @@ class ApplicationPaymentLambdas:
             environment={
                 **_application_environment(stack, application_table, application_workflow_stack),
                 'TRANSACTION_HISTORY_TABLE_NAME': transaction_history_table.table_name,
+                'COMPACT_CONFIGURATION_TABLE_NAME': persistent_stack.compact_configuration_table.table_name,
             },
             alarm_topic=persistent_stack.alarm_topic,
         )
@@ -68,6 +69,7 @@ class ApplicationPaymentLambdas:
         application_table.grant_read_write_data(self.application_payment_handler)
         _grant_application_transactions(self.application_payment_handler, application_table)
         transaction_history_table.grant_read_write_data(self.application_payment_handler)
+        persistent_stack.compact_configuration_table.grant_read_data(self.application_payment_handler)
         persistent_stack.shared_encryption_key.grant_encrypt_decrypt(self.application_payment_handler)
         self.application_payment_handler.add_to_role_policy(
             PolicyStatement(
@@ -120,8 +122,8 @@ class ApplicationPaymentLambdas:
                     'id': 'AwsSolutions-IAM5',
                     'reason': """
                     This policy is scoped to the application table, the transaction history table,
-                    their encryption key, the payment-processor secrets, this workflow's state
-                    machine, and its schedule group. SendTaskSuccess does not support a
+                    the compact configuration table, their encryption key, the payment-processor
+                    secrets, this workflow's state machine, and its schedule group. SendTaskSuccess does not support a
                     resource-level permission. Secret ARNs end in a generated suffix. The schedule
                     resource name ends in the group wildcard because each application creates its
                     own schedule.

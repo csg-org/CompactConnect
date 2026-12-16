@@ -130,6 +130,29 @@ class TestApplicationsApi(TestApi):
             integration=payment_integration,
             model_name='V1PostApplicationPaymentRequestModel',
         )
+        self._assert_method(
+            api_template,
+            api_stack,
+            resource=applications.configuration_resource,
+            method='GET',
+            authorizer_id=authorizer_id,
+            integration=payment_integration,
+        )
+        configuration = self._method_properties(
+            api_template,
+            applications.configuration_resource,
+            'GET',
+            api_stack,
+        )
+        configuration_model_id = configuration['MethodResponses'][0]['ResponseModels']['application/json']['Ref']
+        configuration_schema = api_template.find_resources(CfnModel.CFN_RESOURCE_TYPE_NAME)[configuration_model_id][
+            'Properties'
+        ]['Schema']
+        self.assertFalse(configuration_schema['additionalProperties'])
+        self.assertEqual(
+            ['applicationFees', 'isSandbox', 'paymentProcessorPublicFields'],
+            configuration_schema['required'],
+        )
         lambda_template.has_resource_properties(
             CfnFunction.CFN_RESOURCE_TYPE_NAME,
             {
@@ -139,6 +162,7 @@ class TestApplicationsApi(TestApi):
                     'Variables': {
                         'APPLICATION_TABLE_NAME': Match.any_value(),
                         'TRANSACTION_HISTORY_TABLE_NAME': Match.any_value(),
+                        'COMPACT_CONFIGURATION_TABLE_NAME': Match.any_value(),
                         'APPLICATION_STATE_MACHINE_ARN': Match.any_value(),
                     }
                 },

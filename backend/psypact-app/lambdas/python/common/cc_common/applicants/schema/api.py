@@ -126,6 +126,30 @@ class ApplicationPaymentRequestSchema(StrictRequestSchema):
     requestId = _str()
 
 
+class PaymentProcessorPublicFieldsSchema(StrictRequestSchema):
+    """Accept.js fields. The transaction key is not in this object."""
+
+    apiLoginId = _str(required=True, allow_none=False)
+    publicClientKey = _str(required=True, allow_none=False)
+
+
+class ApplicationFeeSchema(StrictRequestSchema):
+    applicationType = _enum(ApplicationType, required=True, allow_none=False)
+    amount = Integer(required=True, allow_none=False, strict=True)
+
+
+class ApplicationConfigurationResponseSchema(StrictRequestSchema):
+    """Fees and public merchant fields for the practitioner payment form."""
+
+    applicationFees = List(
+        Nested(ApplicationFeeSchema, required=True, allow_none=False),
+        required=True,
+        allow_none=False,
+    )
+    isSandbox = Boolean(required=True, allow_none=False)
+    paymentProcessorPublicFields = Nested(PaymentProcessorPublicFieldsSchema, required=True, allow_none=False)
+
+
 class PatchApplicationRequestSchema(StrictRequestSchema):
     """Practitioner edit. Each key is one section. An omitted section is not written."""
 

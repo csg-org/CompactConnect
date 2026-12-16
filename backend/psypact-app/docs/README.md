@@ -8,6 +8,8 @@ Features kept from Cosmetology and Compact Connect, and the files they were copi
 
 Staff and practitioner APIs are documented in:
 
-- [Internal API specification](./internal/api-specification/latest-oas30.json)
+- [Internal API specification](./internal/api-specification/latest-oas30.json) (exported `2026-12-15T11:01:15Z`)
 - [Search API specification](./search-internal/api-specification/latest-oas30.json)
+- [Application API for frontend integration](./internal/application-api.md)
+- [Authorize.net credentials](./onboarding/JURISDICTION_COMPACT_ONBOARDING.md#uploading-authorizenet-api-keys)
 - [Backend design](./design/README.md)

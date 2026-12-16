@@ -101,20 +101,21 @@ Both jurisdiction and compact administrators must provide contact details for sy
 > **Recommendation**: While the system supports multiple email addresses for each notification type, we recommend using distribution lists that users can subscribe to or unsubscribe from without requiring configuration changes.
 
 ## Uploading Authorize.net API Keys
-Compact administrators can configure their Authorize.net payment processing credentials through the CompactConnect UI. These 
-credentials are used to securely process payments for compact privilege applications. For detailed instructions on how to generate 
-these keys in your Authorize.net account, please visit the [Authorize.net documentation](https://support.authorize.net/knowledgebase/
-Knowledgearticle/?code=000001271). Once these credentials have been generated, the compact admin can set up payment processing for your 
-compact using the following steps:
 
-1. Log in to the CompactConnect UI as a compact administrator
-2. Navigate to the Compact Settings page (gear icon in the bottom left corner of the side navigation bar)
-3. Locate the "Authorize.net Credentials" section
-4. Enter the following Authorize.net credentials into the form and press "Submit":
-   - API Login ID
-   - Transaction Key
+Configure the compact fees before uploading payment credentials. The upload fails until that compact configuration exists.
 
-If the request is successful, payment processing will be enabled for your compact.
+A compact administrator sends `processor`, `apiLoginId`, and `transactionKey` to `POST /v1/compacts/psypact/credentials/payment-processor`.
 
-**Important Security Notes:**
-- If your credentials are ever compromised, or you suspect they might have been compromised, generate new ones immediately in your Authorize.net account and update them through the CompactConnect UI.
+```json
+{
+  "processor": "authorize.net",
+  "apiLoginId": "<API login ID>",
+  "transactionKey": "<transaction key>"
+}
+```
+
+`processor` is `authorize.net`. A successful request creates `compact-connect/env/{environment}/compact/psypact/credentials/payment-processor` when that name is missing, and writes `paymentProcessorPublicFields` on the compact configuration. The transaction key is not returned.
+
+Practitioners read `apiLoginId` and `publicClientKey` from `GET /v1/compacts/psypact/provider-users/applications/configuration`. That response is described in [Application API](../internal/application-api.md).
+
+If the credentials are compromised, generate new ones in the Authorize.net account and send this request again. Instructions for creating the keys are in the [Authorize.net documentation](https://support.authorize.net/knowledgebase/Knowledgearticle/?code=000001271).

@@ -25,6 +25,7 @@ from cc_common.applicants.schema.api import (  # noqa: E402
     AcknowledgementsResponseSchema,
     ApplicantSubmissionRequestSchema,
     ApplicationAcceptedResponseSchema,
+    ApplicationConfigurationResponseSchema,
     ApplicationPaymentRequestSchema,
     ApplicationResponseSchema,
     AssignReviewersRequestSchema,
@@ -57,6 +58,7 @@ PATCH_APPLICATION = marshmallow_json_schema(PatchApplicationRequestSchema)
 PATCH_APPLICATION_REVIEWS = marshmallow_json_schema(PatchApplicationReviewsRequestSchema)
 SUBMISSION = marshmallow_json_schema(ApplicantSubmissionRequestSchema)
 APPLICATION_PAYMENT = marshmallow_json_schema(ApplicationPaymentRequestSchema)
+APPLICATION_CONFIGURATION = marshmallow_json_schema(ApplicationConfigurationResponseSchema)
 ASSIGN_REVIEWERS = marshmallow_json_schema(AssignReviewersRequestSchema)
 TRANSITION = marshmallow_json_schema(TransitionRequestSchema)
 SET_STATUS = marshmallow_json_schema(SetApplicationStatusRequestSchema)

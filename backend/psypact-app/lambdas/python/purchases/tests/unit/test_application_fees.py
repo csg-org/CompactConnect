@@ -12,6 +12,7 @@ os.environ.setdefault(
 
 from common_lambdas.exceptions import CCInvalidRequestException  # noqa: E402
 from handlers.application_fees import (  # noqa: E402
+    application_fee_catalog,
     authorization_charge,
     authorization_payment,
     order_description,
@@ -21,6 +22,17 @@ from tests import TstLambdas  # noqa: E402
 
 
 class TestApplicationFees(TstLambdas):
+    def test_catalog_matches_the_charge_table(self):
+        self.assertEqual(
+            [
+                {'applicationType': 'apit', 'amount': 200},
+                {'applicationType': 'tap', 'amount': 125},
+            ],
+            application_fee_catalog(),
+        )
+        self.assertEqual(Decimal('200.00'), authorization_charge({'types': ['apit']}).amount)
+        self.assertEqual(Decimal('125.00'), authorization_charge({'types': ['tap']}).amount)
+
     def test_apit_tap_and_both(self):
         apit = authorization_charge({'types': ['apit']})
         tap = authorization_charge({'types': ['tap']})

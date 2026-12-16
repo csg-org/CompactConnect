@@ -43,6 +43,21 @@ def _type_value(value) -> str:
     return value.value if hasattr(value, 'value') else str(value)
 
 
+def application_fee_catalog() -> list[dict]:
+    """Fees the configuration endpoint returns. The charge path uses the same table."""
+    return [
+        {'applicationType': application_type, 'amount': _json_amount(_FEES[application_type])}
+        for application_type in (ApplicationType.APIT.value, ApplicationType.TAP.value)
+    ]
+
+
+def _json_amount(amount: Decimal) -> int:
+    whole = amount.to_integral_value()
+    if amount != whole:
+        raise CCInvalidRequestException('Application fees must be whole dollars')
+    return int(whole)
+
+
 def authorization_charge(application: Mapping) -> AuthorizationCharge:
     """Price the application types that are not listed in ``paymentCompensated``."""
     compensated = {_type_value(item) for item in application.get('paymentCompensated') or []}

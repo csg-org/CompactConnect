@@ -2,7 +2,7 @@
   "openapi": "3.0.1",
   "info": {
     "title": "LicenseApi",
-    "version": "2026-11-19T20:02:46Z"
+    "version": "2026-12-15T11:01:15Z"
   },
   "servers": [
     {
@@ -554,6 +554,73 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TestALicenz196y98UCnDo"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestALicen7QmIlFlZ87kM"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "TestBackendPsypactTestAPIStackLicenseApiProviderUsersPoolAuthorizer5D103B7C": []
+          }
+        ]
+      }
+    },
+    "/v1/compacts/{compact}/provider-users/applications/{applicationId}/payment": {
+      "post": {
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "compact",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestALicenz0KomFTBrt3Q"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "202 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestALicenh19D3yyBEt4y"
                 }
               }
             }
@@ -1453,57 +1520,6 @@
               "psypact/admin",
               "co/psypact.admin",
               "ut/psypact.admin"
-            ]
-          }
-        ]
-      }
-    },
-    "/v1/compacts/{compact}/providers/{providerId}/ssn": {
-      "get": {
-        "parameters": [
-          {
-            "name": "Authorization",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "compact",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "providerId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "200 response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TestALiceng8ljO9FigVJz"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "TestBackendPsypactTestAPIStackLicenseApiStaffUsersPoolAuthorizerDD6793F9": [
-              "psypact/readSSN",
-              "co/psypact.readSSN",
-              "ut/psypact.readSSN"
             ]
           }
         ]
@@ -2550,6 +2566,86 @@
         ]
       }
     },
+    "/v1/provider-users/me/military-affiliation": {
+      "post": {
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestALicennEExNtHqlAFP"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestALicenZoaQyC6EDVMi"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "TestBackendPsypactTestAPIStackLicenseApiProviderUsersPoolAuthorizer5D103B7C": []
+          }
+        ]
+      },
+      "patch": {
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestALiceni4PtqQs5Lgke"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestALicenz196y98UCnDo"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "TestBackendPsypactTestAPIStackLicenseApiProviderUsersPoolAuthorizer5D103B7C": []
+          }
+        ]
+      }
+    },
     "/v1/provider-users/registration": {
       "post": {
         "requestBody": {
@@ -2836,9 +2932,6 @@
                     },
                     "admin": {
                       "type": "boolean"
-                    },
-                    "readSSN": {
-                      "type": "boolean"
                     }
                   }
                 },
@@ -2857,9 +2950,6 @@
                             "type": "boolean"
                           },
                           "write": {
-                            "type": "boolean"
-                          },
-                          "readSSN": {
                             "type": "boolean"
                           }
                         },
@@ -3056,6 +3146,9 @@
         "additionalProperties": false
       },
       "TestALicenbsmez5uTy9AB": {
+        "required": [
+          "requestId"
+        ],
         "type": "object",
         "properties": {
           "reason": {
@@ -3115,6 +3208,30 @@
               "accreditingYear": {
                 "type": "string"
               },
+              "attestations": {
+                "type": "array",
+                "items": {
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
               "program": {
                 "type": "string"
               },
@@ -3135,12 +3252,6 @@
                   },
                   "name": {
                     "type": "string"
-                  },
-                  "attestations": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
                   },
                   "state": {
                     "type": "string"
@@ -3329,7 +3440,25 @@
               "attestations": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "convictions": {
@@ -3365,7 +3494,25 @@
               "attestations": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
                 }
               }
             },
@@ -3374,6 +3521,30 @@
           "homeState": {
             "type": "object",
             "properties": {
+              "attestations": {
+                "type": "array",
+                "items": {
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
               "applicationTypes": {
                 "type": "array",
                 "items": {
@@ -3407,17 +3578,41 @@
                         "additionalProperties": false
                       }
                     },
-                    "attestations": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
                     "state": {
                       "type": "string"
                     },
                     "startDate": {
                       "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "attestations": {
+                "type": "array",
+                "items": {
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
                     }
                   },
                   "additionalProperties": false
@@ -3449,9 +3644,6 @@
                     },
                     "admin": {
                       "type": "boolean"
-                    },
-                    "readSSN": {
-                      "type": "boolean"
                     }
                   }
                 },
@@ -3470,9 +3662,6 @@
                             "type": "boolean"
                           },
                           "write": {
-                            "type": "boolean"
-                          },
-                          "readSSN": {
                             "type": "boolean"
                           }
                         },
@@ -3535,9 +3724,6 @@
                           },
                           "admin": {
                             "type": "boolean"
-                          },
-                          "readSSN": {
-                            "type": "boolean"
                           }
                         }
                       },
@@ -3556,9 +3742,6 @@
                                   "type": "boolean"
                                 },
                                 "write": {
-                                  "type": "boolean"
-                                },
-                                "readSSN": {
                                   "type": "boolean"
                                 }
                               },
@@ -3609,6 +3792,33 @@
                 }
               },
               "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "TestALicennEExNtHqlAFP": {
+        "required": [
+          "affiliationType",
+          "fileNames"
+        ],
+        "type": "object",
+        "properties": {
+          "affiliationType": {
+            "type": "string",
+            "description": "The type of military affiliation",
+            "enum": [
+              "militaryMember",
+              "militaryMemberSpouse"
+            ]
+          },
+          "fileNames": {
+            "type": "array",
+            "description": "List of military affiliation file names",
+            "items": {
+              "maxLength": 150,
+              "type": "string",
+              "description": "The name of the file being uploaded"
             }
           }
         },
@@ -3667,6 +3877,30 @@
               "accreditingYear": {
                 "type": "string"
               },
+              "attestations": {
+                "type": "array",
+                "items": {
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
               "program": {
                 "type": "string"
               },
@@ -3687,12 +3921,6 @@
                   },
                   "name": {
                     "type": "string"
-                  },
-                  "attestations": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
                   },
                   "state": {
                     "type": "string"
@@ -4091,12 +4319,6 @@
             },
             "additionalProperties": false
           },
-          "attestations": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "acknowledgements": {
             "type": "object",
             "properties": {
@@ -4168,7 +4390,25 @@
               "attestations": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "calculatedSectionStatusForApplicant": {
@@ -4248,6 +4488,30 @@
                   "reviewers-differ"
                 ]
               },
+              "attestations": {
+                "type": "array",
+                "items": {
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
               "calculatedSectionStatusForApplicant": {
                 "type": "string",
                 "enum": [
@@ -4288,12 +4552,6 @@
                           }
                         },
                         "additionalProperties": false
-                      }
-                    },
-                    "attestations": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
                       }
                     },
                     "state": {
@@ -4343,6 +4601,41 @@
                 "type": "string"
               },
               "assignmentId": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "authorizationPayment": {
+            "type": "object",
+            "properties": {
+              "paidTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "apit",
+                    "tap"
+                  ]
+                }
+              },
+              "amount": {
+                "type": "string"
+              },
+              "compensatedTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "apit",
+                    "tap"
+                  ]
+                }
+              },
+              "paidAt": {
+                "type": "string"
+              },
+              "transactionId": {
                 "type": "string"
               }
             },
@@ -4528,7 +4821,25 @@
               "attestations": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "calculatedSectionStatusForApplicant": {
@@ -4564,6 +4875,107 @@
             },
             "additionalProperties": false
           },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "reviews": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "assignedDate": {
+                      "type": "string"
+                    },
+                    "reviewCompletionDate": {
+                      "type": "string"
+                    },
+                    "reviewerType": {
+                      "type": "string",
+                      "enum": [
+                        "first-reviewer",
+                        "second-reviewer",
+                        "final-reviewer"
+                      ]
+                    },
+                    "reviewer": {
+                      "type": "object",
+                      "properties": {
+                        "firstName": {
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "assignmentId": {
+                      "type": "string"
+                    },
+                    "notesForReviewers": {
+                      "type": "string"
+                    },
+                    "reviewerSelectedApplicationSectionStatus": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "approved",
+                        "rejected"
+                      ]
+                    },
+                    "notesForApplicant": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "calculatedSectionStatusForReviewComparison": {
+                "type": "string",
+                "enum": [
+                  "both-approve",
+                  "reviewers-differ"
+                ]
+              },
+              "attestations": {
+                "type": "array",
+                "items": {
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "calculatedSectionStatusForApplicant": {
+                "type": "string",
+                "enum": [
+                  "incomplete",
+                  "complete",
+                  "needs-attention",
+                  "confirm-details"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
           "id": {
             "type": "string"
           },
@@ -4581,6 +4993,22 @@
               "rejected",
               "deactivated",
               "internal-error"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "TestALiceni4PtqQs5Lgke": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The status to set the military affiliation to.",
+            "enum": [
+              "inactive"
             ]
           }
         },
@@ -4746,19 +5174,6 @@
         },
         "additionalProperties": false
       },
-      "TestALiceng8ljO9FigVJz": {
-        "required": [
-          "ssn"
-        ],
-        "type": "object",
-        "properties": {
-          "ssn": {
-            "pattern": "^[0-9]{3}-[0-9]{2}-[0-9]{4}$",
-            "type": "string",
-            "description": "The provider's social security number"
-          }
-        }
-      },
       "TestALicenmI2vYfvzLbYv": {
         "required": [
           "effectiveLiftDate"
@@ -4893,6 +5308,29 @@
             "additionalProperties": false
           },
           "homeState": {
+            "required": [
+              "sectionStatus"
+            ],
+            "type": "object",
+            "properties": {
+              "sectionStatus": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "rejected"
+                ]
+              },
+              "notesForReviewers": {
+                "type": "string"
+              },
+              "notesForApplicant": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "payment": {
             "required": [
               "sectionStatus"
             ],
@@ -5115,16 +5553,35 @@
       },
       "TestALicenBoVYLKoa3MmO": {
         "required": [
-          "email"
+          "email",
+          "familyName",
+          "givenName",
+          "token"
         ],
         "type": "object",
         "properties": {
+          "givenName": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "description": "Provider's given name"
+          },
+          "familyName": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "description": "Provider's family name"
+          },
           "email": {
             "maxLength": 100,
             "minLength": 5,
             "type": "string",
             "description": "Provider's email address",
             "format": "email"
+          },
+          "token": {
+            "type": "string",
+            "description": "ReCAPTCHA token"
           }
         }
       },
@@ -5347,6 +5804,70 @@
           }
         }
       },
+      "TestALicenZoaQyC6EDVMi": {
+        "required": [
+          "affiliationType",
+          "dateOfUpdate",
+          "dateOfUpload",
+          "documentUploadFields",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "dateOfUpload": {
+            "pattern": "^[12]{1}[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "description": "The date the document was uploaded",
+            "format": "date"
+          },
+          "affiliationType": {
+            "type": "string",
+            "description": "The type of military affiliation",
+            "enum": [
+              "militaryMember",
+              "militaryMemberSpouse"
+            ]
+          },
+          "fileNames": {
+            "type": "array",
+            "description": "List of military affiliation file names",
+            "items": {
+              "type": "string",
+              "description": "The name of the file being uploaded"
+            }
+          },
+          "dateOfUpdate": {
+            "type": "string",
+            "description": "The date the document was last updated",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "The status of the military affiliation"
+          },
+          "documentUploadFields": {
+            "type": "array",
+            "description": "The fields used to upload documents",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fields": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "The form fields used to upload the document"
+                },
+                "url": {
+                  "type": "string",
+                  "description": "The url to upload the document to"
+                }
+              },
+              "description": "The fields used to upload a specific document"
+            }
+          }
+        }
+      },
       "TestALicenuUrSEUfNtL92": {
         "required": [
           "newEmailAddress"
@@ -5365,6 +5886,7 @@
       },
       "TestALicenttlzu4eYPRt3": {
         "required": [
+          "authorizations",
           "birthMonthDay",
           "compact",
           "dateOfExpiration",
@@ -6467,6 +6989,35 @@
             "enum": [
               "psypact"
             ]
+          },
+          "authorizations": {
+            "type": "array",
+            "items": {
+              "required": [
+                "authorizationType",
+                "dateOfExpiration",
+                "isActive"
+              ],
+              "type": "object",
+              "properties": {
+                "dateOfExpiration": {
+                  "pattern": "^[12]{1}[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "type": "string",
+                  "format": "date"
+                },
+                "authorizationType": {
+                  "type": "string",
+                  "enum": [
+                    "APIT",
+                    "TAP"
+                  ]
+                },
+                "isActive": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
           },
           "type": {
             "type": "string",
@@ -7841,6 +8392,30 @@
                     "accreditingYear": {
                       "type": "string"
                     },
+                    "attestations": {
+                      "type": "array",
+                      "items": {
+                        "required": [
+                          "attestationId"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "attestationId": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer"
+                          },
+                          "value": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
                     "program": {
                       "type": "string"
                     },
@@ -7861,12 +8436,6 @@
                         },
                         "name": {
                           "type": "string"
-                        },
-                        "attestations": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
                         },
                         "state": {
                           "type": "string"
@@ -8127,12 +8696,6 @@
                   },
                   "additionalProperties": false
                 },
-                "attestations": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
                 "acknowledgements": {
                   "type": "object",
                   "properties": {
@@ -8164,7 +8727,25 @@
                     "attestations": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "required": [
+                          "attestationId"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "attestationId": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer"
+                          },
+                          "value": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false
                       }
                     },
                     "calculatedSectionStatusForApplicant": {
@@ -8203,6 +8784,30 @@
                         "both-approve",
                         "reviewers-differ"
                       ]
+                    },
+                    "attestations": {
+                      "type": "array",
+                      "items": {
+                        "required": [
+                          "attestationId"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "attestationId": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer"
+                          },
+                          "value": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
                     },
                     "calculatedSectionStatusForApplicant": {
                       "type": "string",
@@ -8246,12 +8851,6 @@
                               "additionalProperties": false
                             }
                           },
-                          "attestations": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
                           "state": {
                             "type": "string"
                           },
@@ -8267,6 +8866,41 @@
                 },
                 "completed": {
                   "type": "string"
+                },
+                "authorizationPayment": {
+                  "type": "object",
+                  "properties": {
+                    "paidTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "apit",
+                          "tap"
+                        ]
+                      }
+                    },
+                    "amount": {
+                      "type": "string"
+                    },
+                    "compensatedTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "apit",
+                          "tap"
+                        ]
+                      }
+                    },
+                    "paidAt": {
+                      "type": "string"
+                    },
+                    "transactionId": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "submitted": {
                   "type": "string"
@@ -8335,7 +8969,25 @@
                     "attestations": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "required": [
+                          "attestationId"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "attestationId": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer"
+                          },
+                          "value": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false
                       }
                     },
                     "calculatedSectionStatusForApplicant": {
@@ -8367,6 +9019,67 @@
                         },
                         "additionalProperties": false
                       }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "payment": {
+                  "type": "object",
+                  "properties": {
+                    "reviews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reviewCompletionDate": {
+                            "type": "string"
+                          },
+                          "notesForApplicant": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "calculatedSectionStatusForReviewComparison": {
+                      "type": "string",
+                      "enum": [
+                        "both-approve",
+                        "reviewers-differ"
+                      ]
+                    },
+                    "attestations": {
+                      "type": "array",
+                      "items": {
+                        "required": [
+                          "attestationId"
+                        ],
+                        "type": "object",
+                        "properties": {
+                          "attestationId": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer"
+                          },
+                          "value": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "calculatedSectionStatusForApplicant": {
+                      "type": "string",
+                      "enum": [
+                        "incomplete",
+                        "complete",
+                        "needs-attention",
+                        "confirm-details"
+                      ]
                     }
                   },
                   "additionalProperties": false
@@ -8780,6 +9493,40 @@
           }
         }
       },
+      "TestALicenz0KomFTBrt3Q": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "orderInformation": {
+            "required": [
+              "opaqueData"
+            ],
+            "type": "object",
+            "properties": {
+              "opaqueData": {
+                "required": [
+                  "dataDescriptor",
+                  "dataValue"
+                ],
+                "type": "object",
+                "properties": {
+                  "dataValue": {
+                    "type": "string"
+                  },
+                  "dataDescriptor": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
       "TestALiceneUgic831cSb1": {
         "required": [
           "attributes",
@@ -8800,9 +9547,6 @@
                     },
                     "admin": {
                       "type": "boolean"
-                    },
-                    "readSSN": {
-                      "type": "boolean"
                     }
                   }
                 },
@@ -8821,9 +9565,6 @@
                             "type": "boolean"
                           },
                           "write": {
-                            "type": "boolean"
-                          },
-                          "readSSN": {
                             "type": "boolean"
                           }
                         },
@@ -10100,6 +10841,30 @@
               "accreditingYear": {
                 "type": "string"
               },
+              "attestations": {
+                "type": "array",
+                "items": {
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
               "program": {
                 "type": "string"
               },
@@ -10120,12 +10885,6 @@
                   },
                   "name": {
                     "type": "string"
-                  },
-                  "attestations": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
                   },
                   "state": {
                     "type": "string"
@@ -10386,12 +11145,6 @@
             },
             "additionalProperties": false
           },
-          "attestations": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "acknowledgements": {
             "type": "object",
             "properties": {
@@ -10423,7 +11176,25 @@
               "attestations": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "calculatedSectionStatusForApplicant": {
@@ -10462,6 +11233,30 @@
                   "both-approve",
                   "reviewers-differ"
                 ]
+              },
+              "attestations": {
+                "type": "array",
+                "items": {
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
               },
               "calculatedSectionStatusForApplicant": {
                 "type": "string",
@@ -10505,12 +11300,6 @@
                         "additionalProperties": false
                       }
                     },
-                    "attestations": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
                     "state": {
                       "type": "string"
                     },
@@ -10526,6 +11315,41 @@
           },
           "completed": {
             "type": "string"
+          },
+          "authorizationPayment": {
+            "type": "object",
+            "properties": {
+              "paidTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "apit",
+                    "tap"
+                  ]
+                }
+              },
+              "amount": {
+                "type": "string"
+              },
+              "compensatedTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "apit",
+                    "tap"
+                  ]
+                }
+              },
+              "paidAt": {
+                "type": "string"
+              },
+              "transactionId": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
           },
           "submitted": {
             "type": "string"
@@ -10594,7 +11418,25 @@
               "attestations": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "calculatedSectionStatusForApplicant": {
@@ -10626,6 +11468,67 @@
                   },
                   "additionalProperties": false
                 }
+              }
+            },
+            "additionalProperties": false
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "reviews": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "reviewCompletionDate": {
+                      "type": "string"
+                    },
+                    "notesForApplicant": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "calculatedSectionStatusForReviewComparison": {
+                "type": "string",
+                "enum": [
+                  "both-approve",
+                  "reviewers-differ"
+                ]
+              },
+              "attestations": {
+                "type": "array",
+                "items": {
+                  "required": [
+                    "attestationId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "attestationId": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "value": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "calculatedSectionStatusForApplicant": {
+                "type": "string",
+                "enum": [
+                  "incomplete",
+                  "complete",
+                  "needs-attention",
+                  "confirm-details"
+                ]
               }
             },
             "additionalProperties": false

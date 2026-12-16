@@ -66,7 +66,7 @@ stateDiagram-v2
 
 ## Node, status, and actor
 
-- `Started` projects `started`. The applicant acts.
+- `Started` projects `started`. The applicant acts. The practitioner calls `POST .../applications/{applicationId}/payment`. That route stores the receipt and sends `SUBMIT`. `POST .../submit` does not start staff review.
 - `StaffReview` projects `staff-review`. A compact admin assigns reviewers.
 - `FirstReview`, `SecondReview`, and `FinalReview` project `first-review`, `second-review`, and `final-review`. The matching assigned reviewer acts.
 - `CommitteeFromFirst`, `CommitteeFromSecond`, and `CommitteeFromFinal` project `committee-review`. The reviewer who sent the application there keeps the actor role and can still edit that role's section reviews.
