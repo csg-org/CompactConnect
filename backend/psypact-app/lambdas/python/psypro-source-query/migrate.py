@@ -126,9 +126,9 @@ def _record_schemas():
     """Schemas live in the shared layer, which is not on the path until runtime."""
     from cc_common.data_model.psypact_authorization_schema import PsypactAuthorizationRecordSchema
     from cc_common.data_model.schema.license.record import LicenseRecordSchema
-    from cc_common.data_model.schema.provider.record import ProviderRecordSchema
+    from cc_common.data_model.schema.provider.record import PsypactProviderRecordSchema
 
-    return ProviderRecordSchema(), LicenseRecordSchema(), PsypactAuthorizationRecordSchema()
+    return PsypactProviderRecordSchema(), LicenseRecordSchema(), PsypactAuthorizationRecordSchema()
 
 
 def _dump_record(schema, data: dict) -> dict | None:
@@ -301,7 +301,6 @@ def _provider_item(
     home_jurisdiction: str,
     current_home: str | None,
     expiration: date,
-    has_active_home_license: bool,
 ) -> dict | None:
     given_name = _required_text(demographic, 'firstName')
     family_name = _required_text(demographic, 'lastName')
@@ -309,14 +308,10 @@ def _provider_item(
     ssn_last_four = _ssn_last_four(demographic)
     if not all([given_name, family_name, birth_date, ssn_last_four]):
         return None
-    standing = 'active' if has_active_home_license else 'inactive'
-    eligibility = 'eligible' if has_active_home_license else 'ineligible'
     data = {
         'providerId': uuid.UUID(provider_id),
         'compact': COMPACT,
         'licenseJurisdiction': home_jurisdiction,
-        'jurisdictionUploadedLicenseStatus': standing,
-        'jurisdictionUploadedCompactEligibility': eligibility,
         'ssnLastFour': ssn_last_four,
         'givenName': given_name,
         'familyName': family_name,
@@ -462,11 +457,6 @@ def plan_migration(
             demographic['email'] = emails[user_id]
         home = homes.get(user_id)
         user_licenses = licenses_by_user.get(user_id, [])
-        active_home_license = any(
-            (_required_text(license_row, 'jurisdiction') or '').lower() == home
-            and (_required_text(license_row, 'status') or '').lower() == 'active'
-            for license_row in user_licenses
-        )
         if home is None:
             skipped_providers += 1
         else:
@@ -477,7 +467,6 @@ def plan_migration(
                 home,
                 declared_homes.get(user_id),
                 expiration,
-                active_home_license,
             )
             if provider is None:
                 skipped_providers += 1

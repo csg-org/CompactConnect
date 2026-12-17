@@ -89,7 +89,9 @@ class AssignReviewersRequestSchema(StrictRequestSchema):
 
 
 class ReopenApplicationRequestSchema(StrictRequestSchema):
-    requestId = _str()
+    """Staff reopen. The caller supplies ``requestId`` and sends the same id on retry."""
+
+    requestId = _str(required=True, allow_none=False)
     reason = _note()
 
 

@@ -366,6 +366,11 @@ class PersistentStack(AppStack):
         self.export_value(bucket.bucket_name)
         self.export_value(bucket.bucket_arn)
         self.export_value(self.ssn_table.license_upload_role.role_arn)
+        # GetProviderSSNHandler was the only other stack that used this role. PersistentStack
+        # updates first, and the deployed ApiLambdaStack still imports the role twice:
+        # a Ref on the function, and a GetAtt of the ARN on its policies.
+        self.export_value(self.ssn_table.api_query_role.node.default_child.ref)
+        self.export_value(self.ssn_table.api_query_role.role_arn)
         queue = self.ssn_table.preprocessor_queue.queue
         self.export_value(queue.queue_url)
         self.export_value(queue.queue_arn)

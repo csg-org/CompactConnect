@@ -98,7 +98,6 @@ class ApiLambdaStack(AppStack):
             data_event_bus=data_event_bus,
             api_lambda_stack=self,
         )
-
         # Public lookup lambdas
         self.public_lookup_lambdas = PublicLookupApiLambdas(
             scope=self,

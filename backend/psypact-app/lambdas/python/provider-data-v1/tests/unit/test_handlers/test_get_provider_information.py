@@ -31,3 +31,18 @@ class TestGetProviderInformation(TstLambdas):
         self.assertEqual(result['authorizations'][0]['authorizationType'], 'APIT')
         installed_client.get_provider_user_records.assert_called_once()
         local_client.get_provider_user_records.assert_not_called()
+        installed_records.generate_api_response_object.assert_called_once_with(is_public_response=False)
+
+    def test_public_response_mode_reaches_the_record_builder(self):
+        from handlers import get_provider_information
+
+        installed_records = MagicMock()
+        installed_records.generate_api_response_object.return_value = {'providerId': 'abc', 'licenses': []}
+        installed_client = MagicMock()
+        installed_client.get_provider_user_records.return_value = installed_records
+
+        with patch('common_lambdas.config.config') as installed_config:
+            installed_config.data_client = installed_client
+            get_provider_information(compact='psypact', provider_id='abc', is_public_response=True)
+
+        installed_records.generate_api_response_object.assert_called_once_with(is_public_response=True)

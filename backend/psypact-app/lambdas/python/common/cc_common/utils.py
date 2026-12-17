@@ -878,6 +878,11 @@ def _provider_detail_response_schema(*, read_private: bool):
 
 def load_records_into_schemas(records: list[dict]):
     """Load records into their defined schema"""
+    from cc_common.data_model.schema.provider.record import register_psypact_provider_schema
+
+    # The JCC provider module registers type 'provider' when it is imported.
+    # A provider stored without the jurisdiction-uploaded fields then fails that schema.
+    register_psypact_provider_schema()
     try:
         return [BaseRecordSchema.get_schema_by_type(item['type']).load(item) for item in records]
     except ValidationError as e:

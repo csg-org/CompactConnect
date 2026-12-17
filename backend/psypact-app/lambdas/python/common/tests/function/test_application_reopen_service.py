@@ -111,7 +111,15 @@ class TestApplicationReopenService(TstLambdas):
         self.sfn = MagicMockSfn()
         self.workflow = ApplicationWorkflowClient(os.environ['APPLICATION_STATE_MACHINE_ARN'], self.sfn)
         self.reasons_at_schedule = []
-        self.service = ApplicationReopenService(
+        self.service = self._service(self._record_schedule)
+        metrics.metric_set.clear()
+        self._schedule_delete = patch(
+            'cc_common.applicants.application_schedule_client.ApplicationScheduleClient',
+        ).start()
+        self.addCleanup(patch.stopall)
+
+    def _service(self, schedule_creator):
+        return ApplicationReopenService(
             self.psypact_config,
             workflow_client=self.workflow,
             transition_service=ApplicationTransitionService(
@@ -121,16 +129,11 @@ class TestApplicationReopenService(TstLambdas):
                 poll_timeout_seconds=0,
                 backoff_seconds=0,
             ),
-            schedule_creator=self._record_schedule,
+            schedule_creator=schedule_creator,
             sleeper=lambda _seconds: None,
             poll_timeout_seconds=0,
             backoff_seconds=0,
         )
-        metrics.metric_set.clear()
-        self._schedule_delete = patch(
-            'cc_common.applicants.application_schedule_client.ApplicationScheduleClient',
-        ).start()
-        self.addCleanup(patch.stopall)
 
     def test_reopen_from_each_terminal_status_starts_staff_review(self):
         for state_name in (
@@ -284,6 +287,19 @@ class TestApplicationReopenService(TstLambdas):
         self.assertFalse(self.client.release_reopen_lock_on_failure(COMPACT, APPLICATION_ID, 'reopen-1'))
         self.assertEqual('reopen-1', self.client.get_application(COMPACT, APPLICATION_ID)['reopenLock']['requestId'])
 
+    def test_schedule_failure_before_commit_releases_the_lock(self):
+        self._create()
+        self._enter(StateName.APPROVED, terminal=True)
+        self.sfn.describe_execution.return_value = {'status': 'SUCCEEDED'}
+        self.service = self._service(self._fail_schedule)
+
+        with self.assertRaises(RuntimeError):
+            self.service.reopen(COMPACT, APPLICATION_ID, ADMIN, 'reopen-1', 'again')
+
+        stored = self.client.get_application(COMPACT, APPLICATION_ID)
+        self.assertNotIn('reopenLock', stored)
+        self.assertEqual(1, int(stored['generation']))
+
     def test_a_non_admin_cannot_reopen(self):
         self._create()
         self._enter(StateName.APPROVED, terminal=True)
@@ -326,6 +342,9 @@ class TestApplicationReopenService(TstLambdas):
     def _record_schedule(self, **_kwargs):
         stored = self.client.get_application(COMPACT, APPLICATION_ID)
         self.reasons_at_schedule.append(stored.get('deactivationReason'))
+
+    def _fail_schedule(self, **_kwargs):
+        raise RuntimeError('schedule create failed')
 
     def _create(self):
         self.client.create_application(

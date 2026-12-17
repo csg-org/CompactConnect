@@ -13,6 +13,7 @@ from cc_common.applicants.schema.api import (  # noqa: E402
     AssignReviewersRequestSchema,
     PatchApplicationRequestSchema,
     PatchApplicationReviewsRequestSchema,
+    ReopenApplicationRequestSchema,
     ResponseDocumentSchema,
     SetApplicationStatusRequestSchema,
     StaffApplicationResponseSchema,
@@ -392,17 +393,27 @@ class TestRecordSchemas(TestCase):
             SetApplicationStatusRequestSchema().load({'targetState': None, 'requestId': 'req-1'})
         with self.assertRaises(ValidationError):
             SetApplicationStatusRequestSchema().load({'reason': 'because'})
+        reopened = ReopenApplicationRequestSchema().load({'requestId': 'reopen-1', 'reason': 'again'})
+        self.assertEqual({'requestId': 'reopen-1', 'reason': 'again'}, reopened)
+        with self.assertRaises(ValidationError):
+            ReopenApplicationRequestSchema().load({'reason': 'again'})
+        with self.assertRaises(ValidationError):
+            ReopenApplicationRequestSchema().load({'requestId': None})
         assigned = AssignReviewersRequestSchema().load({'firstReviewerSub': 'sub-1'})
         self.assertEqual({'firstReviewerSub': 'sub-1'}, assigned)
-        patched = section_patch_schema('personalInformation').load({'firstName': '  Ada  ', 'mainingZip': 'nope'})
+        patched = section_patch_schema('personalInformation').load({'firstName': '  Ada  '})
         self.assertEqual({'firstName': 'Ada'}, patched)
+        with self.assertRaises(ValidationError):
+            section_patch_schema('personalInformation').load({'firstName': 'Ada', 'mainingZip': 'nope'})
         application = PatchApplicationRequestSchema().load(
-            {'personalInformation': {}, 'education': {'institution': '  Example  ', 'extra': True}}
+            {'personalInformation': {}, 'education': {'institution': '  Example  '}}
         )
         self.assertEqual(
             {'personalInformation': {}, 'education': {'institution': 'Example'}},
             application,
         )
+        with self.assertRaises(ValidationError):
+            PatchApplicationRequestSchema().load({'education': {'institution': 'Example', 'extra': True}})
         with self.assertRaises(ValidationError):
             PatchApplicationRequestSchema().load({'notASection': {}})
         with self.assertRaises(ValidationError):

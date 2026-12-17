@@ -14,7 +14,7 @@ class TestPaginated(TstLambdas):
 
     def test_pagination_parameters(self):
         from cc_common.data_model.query_paginator import paginated_query
-        from cc_common.data_model.schema import ProviderRecordSchema
+        from cc_common.data_model.schema import PsypactProviderRecordSchema
 
         calls = []
 
@@ -32,7 +32,7 @@ class TestPaginated(TstLambdas):
 
         self.assertEqual(
             {
-                'items': [ProviderRecordSchema().load(self._item)],
+                'items': [PsypactProviderRecordSchema().load(self._item)],
                 'pagination': {
                     'pageSize': 5,
                     'lastKey': b64encode(
@@ -63,7 +63,7 @@ class TestPaginated(TstLambdas):
         multiple times to fill out the requested page size.
         """
         from cc_common.data_model.query_paginator import paginated_query
-        from cc_common.data_model.schema import ProviderRecordSchema
+        from cc_common.data_model.schema import PsypactProviderRecordSchema
 
         calls = []
 
@@ -157,7 +157,7 @@ class TestPaginated(TstLambdas):
             {
                 # 3*4=12 items will have been returned from queries internally, but only 10 make it out to fill out the
                 # pageSize
-                'items': [ProviderRecordSchema().load(self._item)] * 10,
+                'items': [PsypactProviderRecordSchema().load(self._item)] * 10,
                 'pagination': {
                     'pageSize': 10,
                     'lastKey': b64encode(json.dumps({'pk': '11'}).encode('utf-8')).decode('utf-8'),
@@ -174,7 +174,7 @@ class TestPaginated(TstLambdas):
         closely at the last_key behavior between each query.
         """
         from cc_common.data_model.query_paginator import paginated_query
-        from cc_common.data_model.schema import ProviderRecordSchema
+        from cc_common.data_model.schema import PsypactProviderRecordSchema
 
         calls = []
 
@@ -280,7 +280,7 @@ class TestPaginated(TstLambdas):
             {
                 # 3*8=24 items will have been returned from queries internally, but only 10 make it out to fill out the
                 # pageSize
-                'items': [ProviderRecordSchema().load(self._item)] * 10,
+                'items': [PsypactProviderRecordSchema().load(self._item)] * 10,
                 'pagination': {
                     'pageSize': 10,
                     'lastKey': b64encode(
@@ -296,7 +296,7 @@ class TestPaginated(TstLambdas):
 
     def test_no_pagination_parameters(self):
         from cc_common.data_model.query_paginator import paginated_query
-        from cc_common.data_model.schema import ProviderRecordSchema
+        from cc_common.data_model.schema import PsypactProviderRecordSchema
 
         calls = []
 
@@ -309,7 +309,7 @@ class TestPaginated(TstLambdas):
 
         self.assertEqual(
             {
-                'items': [ProviderRecordSchema().load(self._item)],
+                'items': [PsypactProviderRecordSchema().load(self._item)],
                 'pagination': {'pageSize': 100, 'lastKey': None, 'prevLastKey': None},
             },
             resp,

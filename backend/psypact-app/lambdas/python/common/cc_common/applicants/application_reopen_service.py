@@ -79,6 +79,21 @@ class ApplicationReopenService:
             return stored
 
         application = self.applications.acquire_reopen_lock(compact, application_id, request_id)
+        try:
+            return self._reopen_after_lock(compact, application_id, caller, request_id, reason, application)
+        except Exception:
+            self.applications.release_reopen_lock_on_failure(compact, application_id, request_id)
+            raise
+
+    def _reopen_after_lock(
+        self,
+        compact: str,
+        application_id: str,
+        caller,
+        request_id: str,
+        reason: str,
+        application: Mapping,
+    ) -> TransitionResult:
         self._settle_old_execution(application, caller, request_id)
         application = self._require_application(compact, application_id)
         generation = _target_generation(application)

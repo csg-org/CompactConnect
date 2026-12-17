@@ -70,8 +70,18 @@ class PsypactProviderUserRecords(ProviderUserRecords):
         records = list(provider_records)
         # Pull authorizations out before the copied utility sees them. It logs any type it does not know.
         authorization_records = [record for record in records if record.get('type') == ProviderRecordType.AUTHORIZATION]
-        super().__init__([record for record in records if record.get('type') != ProviderRecordType.AUTHORIZATION])
-        # The shared utility loads the Cosmetology provider, which has no home jurisdiction.
+        # Leave the provider out of the shared constructor. That constructor loads it with the
+        # Cosmetology schema, which reads jurisdictionUploadedLicenseStatus.
+        super().__init__(
+            [
+                record
+                for record in records
+                if record.get('type') not in (ProviderRecordType.AUTHORIZATION, ProviderRecordType.PROVIDER)
+            ]
+        )
+        self.provider_records = [
+            record for record in records if record.get('type') != ProviderRecordType.AUTHORIZATION
+        ]
         self._provider_records = [
             PsypactProviderData.from_database_record(record)
             for record in records

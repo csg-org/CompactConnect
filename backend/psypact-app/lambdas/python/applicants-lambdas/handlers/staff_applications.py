@@ -278,7 +278,7 @@ def _reopen(event, compact: str, caller: Caller) -> dict:
         compact,
         application_id,
         caller,
-        loaded.get('requestId') or str(uuid4()),
+        loaded['requestId'],
         loaded.get('reason') or '',
     )
     return _outcome(compact, application_id, result)
