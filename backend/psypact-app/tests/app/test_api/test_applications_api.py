@@ -35,6 +35,7 @@ class TestApplicationsApi(TestApi):
                         'APPLICATION_SCHEDULE_GROUP_NAME': Match.any_value(),
                         'APPLICATION_EXPIRY_FUNCTION_ARN': Match.any_value(),
                         'APPLICATION_SCHEDULER_ROLE_ARN': Match.any_value(),
+                        'PROVIDER_USER_BUCKET_NAME': Match.any_value(),
                     }
                 },
             },
@@ -101,6 +102,37 @@ class TestApplicationsApi(TestApi):
         self._assert_method(
             api_template,
             api_stack,
+            resource=applications.documents_resource,
+            method='POST',
+            authorizer_id=authorizer_id,
+            integration=integration,
+            model_name='V1PostApplicationDocumentsRequestModel',
+            required=['section', 'fileNames'],
+        )
+        applicant_policy = self._role_policy(
+            lambda_template,
+            api_lambda_stack,
+            api_lambda_stack.applications_lambdas.applicant_applications_handler,
+        )
+        staff_policy = self._role_policy(
+            lambda_template,
+            api_lambda_stack,
+            api_lambda_stack.applications_lambdas.staff_applications_handler,
+        )
+        payment_policy = self._role_policy(
+            lambda_template,
+            api_lambda_stack,
+            api_lambda_stack.application_payment_lambdas.application_payment_handler,
+        )
+        self.assertIn('s3:GetObject', applicant_policy)
+        self.assertIn('s3:PutObject', applicant_policy)
+        self.assertIn('s3:GetObject', staff_policy)
+        self.assertNotIn('s3:PutObject', staff_policy)
+        self.assertIn('s3:GetObject', payment_policy)
+        self.assertNotIn('s3:PutObject', payment_policy)
+        self._assert_method(
+            api_template,
+            api_stack,
             resource=applications.submit_resource,
             method='POST',
             authorizer_id=authorizer_id,
@@ -164,11 +196,22 @@ class TestApplicationsApi(TestApi):
                         'TRANSACTION_HISTORY_TABLE_NAME': Match.any_value(),
                         'COMPACT_CONFIGURATION_TABLE_NAME': Match.any_value(),
                         'APPLICATION_STATE_MACHINE_ARN': Match.any_value(),
+                        'PROVIDER_USER_BUCKET_NAME': Match.any_value(),
                     }
                 },
             },
         )
         self.assertIn('secretsmanager:GetSecretValue', policies)
+
+    def _role_policy(self, template: Template, stack, handler) -> str:
+        role_id = stack.get_logical_id(handler.role.node.default_child)
+        matched = [
+            json.dumps(policy)
+            for policy in template.find_resources('AWS::IAM::Policy').values()
+            if role_id in json.dumps(policy['Properties'].get('Roles', []))
+        ]
+        self.assertTrue(matched)
+        return ''.join(matched)
 
     def _assert_route(self, template: Template, api_stack, parent, path_part: str) -> None:
         template.has_resource_properties(

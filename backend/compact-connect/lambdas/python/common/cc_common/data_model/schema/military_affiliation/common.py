@@ -1,4 +1,7 @@
 from cc_common.data_model.schema.common import CCEnum
+from cc_common.document_upload import ALLOWED_DOCUMENT_EXTENSIONS
+
+SUPPORTED_MILITARY_AFFILIATION_FILE_EXTENSIONS = ALLOWED_DOCUMENT_EXTENSIONS
 
 
 class MilitaryAffiliationStatus(CCEnum):
@@ -19,7 +22,6 @@ class MilitaryAuditStatus(CCEnum):
     DECLINED = 'declined'
 
 
-SUPPORTED_MILITARY_AFFILIATION_FILE_EXTENSIONS = ('pdf', 'jpg', 'jpeg', 'png', 'docx')
 MILITARY_AFFILIATIONS_DOCUMENT_TYPE_KEY_NAME = 'military-affiliations'
 
 MILITARY_AFFILIATION_RECORD_TYPE = 'militaryAffiliation'

@@ -88,6 +88,7 @@ All routes are under `/v1/compacts/psypact/provider-users/applications`. A pract
 | POST | `/v1/compacts/psypact/provider-users/applications` | create | 200 application, or 202 |
 | GET | `.../applications/{applicationId}` | — | 200 application |
 | PATCH | `.../applications/{applicationId}` | sections | 200 application |
+| POST | `.../applications/{applicationId}/documents` | `{ "section", "fileNames" }` | 200 upload targets |
 | POST | `.../applications/{applicationId}/payment` | payment | 200 or 202 |
 | POST | `.../applications/{applicationId}/submit` | `{ "requestId"?: string }` | 400 |
 | POST | `.../applications/{applicationId}/resubmit` | `{ "requestId"?: string }` | 200 or 202 |
@@ -114,7 +115,11 @@ An omitted section is left unchanged. An included empty object replaces that sec
 
 Education, conduct history, home state, acknowledgements, and payment include an `attestations` array. Each object is `{ "attestationId", "text", "version", "value" }`. `version` is an integer. `value` is `null` until the practitioner answers, then `true` or `false`. Send `attestationId` and `value` to save an answer. The stored text and version stay the ones copied when the application was created. Omitting the array leaves the answers unchanged. Sending only that array does not clear the other fields in the section.
 
-Files are written as `{ "filename", "s3Key", "sizeBytes" }`. A later GET returns `{ "filename", "sizeBytes", "downloadUri" }`. `downloadUri` is created at read time.
+Request uploads with `POST .../documents`. The body is `{ "section", "fileNames" }`. `section` is `conductHistory`, `education`, or `homeState`. The response lists `{ "filename", "s3Key", "upload" }`. POST the file to `upload.url` with `upload.fields`, then save the key on the section.
+
+Files are written as `{ "filename", "s3Key", "sizeBytes" }`. A later GET returns `{ "filename", "sizeBytes", "downloadUri" }`. `downloadUri` is a new presigned URL on each read, for the practitioner and for staff, and it expires after 2 hours.
+
+`conductHistory.documents` sits next to `notes`. `education` uses `transcripts`. `homeState` uses `applicationTypes[].militaryDocuments`. Each section holds at most 10 files. Home state counts military documents across application types. Allowed types are `pdf`, `jpg`, `jpeg`, `png`, and `docx`. Each file is from 1 byte through 10 MB. One request accepts at most 10 names.
 
 ### Practitioner response
 

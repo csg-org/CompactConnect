@@ -11,11 +11,13 @@ from common_constructs import cc_api
 from stacks.api_stack.v1_api.schema_gateway import (
     ACCEPTED,
     APPLICATION_CONFIGURATION,
+    APPLICATION_DOCUMENTS,
     APPLICATION_PAYMENT,
     ASSIGN_REVIEWERS,
     CREATE_APPLICATION,
     PATCH_APPLICATION,
     PATCH_APPLICATION_REVIEWS,
+    POST_APPLICATION_DOCUMENTS,
     PROVIDER_APPLICATION,
     REOPEN,
     SECTION_MODEL_SCHEMAS,
@@ -2473,6 +2475,26 @@ class ApiModel:
             'V1PostApplicationRequestModel',
             'Create a practitioner application',
             CREATE_APPLICATION,
+        )
+
+    @property
+    def post_application_documents_request_model(self) -> Model:
+        """POST presigned uploads for one application section."""
+        return self._application_model(
+            '_v1_post_application_documents_request_model',
+            'V1PostApplicationDocumentsRequestModel',
+            'Request presigned uploads for application documents',
+            POST_APPLICATION_DOCUMENTS,
+        )
+
+    @property
+    def application_documents_response_model(self) -> Model:
+        """Presigned POST targets for application documents."""
+        return self._application_model(
+            '_v1_application_documents_response_model',
+            'V1ApplicationDocumentsResponseModel',
+            'Presigned uploads for application documents',
+            APPLICATION_DOCUMENTS,
         )
 
     @property
