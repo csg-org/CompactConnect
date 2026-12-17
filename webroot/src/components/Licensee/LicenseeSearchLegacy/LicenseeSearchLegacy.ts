@@ -242,7 +242,7 @@ class LicenseeSearch extends mixins(MixinForm) {
             ];
 
             // Per compact search props
-            if (this.$isAppGroupModeMultiState) {
+            if (this.$isAppGroupModeMultiState && !this.$isAppModePsyPact) {
                 allowedSearchProps.push('licenseNumber');
             }
             if (this.$isAppModeSocialWork) {
@@ -307,7 +307,7 @@ class LicenseeSearch extends mixins(MixinForm) {
         this.formData.lastName.value = 'User';
         this.formData.state.value = 'co';
 
-        if (this.$isAppGroupModeMultiState) {
+        if (this.$isAppGroupModeMultiState && !this.$isAppModePsyPact) {
             this.formData.licenseNumber.value = 'ABC123';
         }
         if (this.$isAppModeSocialWork) {

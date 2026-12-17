@@ -7,6 +7,7 @@
 
 <template>
     <div class="payment-summary-container">
+        <PageLoadingMask v-if="isFormLoading" />
         <form class="payment-summary-form" novalidate @submit.prevent="handleFormSubmit">
             <div class="payment-summary-content">
                 <router-link v-if="hasChecklistRoute" class="back-link" :to="checklistRoute">

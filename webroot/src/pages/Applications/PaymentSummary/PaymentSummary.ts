@@ -17,6 +17,7 @@ import InputCheckbox from '@components/Forms/InputCheckbox/InputCheckbox.vue';
 import InputSubmit from '@components/Forms/InputSubmit/InputSubmit.vue';
 import MockPopulate from '@components/Forms/MockPopulate/MockPopulate.vue';
 import PrivilegePurchaseAcceptUI, { AcceptUiResponse } from '@components/PrivilegePurchaseAcceptUI/PrivilegePurchaseAcceptUI.vue';
+import PageLoadingMask from '@components/Page/PageLoadingMask/PageLoadingMask.vue';
 import {
     Application,
     ApplicationAttestation,
@@ -53,6 +54,7 @@ interface ApplicationTypeConfig {
         InputSubmit,
         MockPopulate,
         PrivilegePurchaseAcceptUI,
+        PageLoadingMask,
     }
 })
 class PaymentSummary extends mixins(MixinForm) {

@@ -235,25 +235,15 @@ export class ApplicationsDataApi implements DataApiInterface {
 
     /**
      * GET Application configuration for a compact.
-     * Temporary stub: the backend does not yet expose a browser-readable payment config route,
-     * so return the same fee / Accept.js shape the mock API uses until that endpoint exists.
      * @param  {string}                     compact A compact type.
      * @return {Promise<ApplicationConfig>}         An ApplicationConfig model instance.
      */
     public async getApplicationConfig(compact: string) {
-        const serverResponse = {
+        const serverResponse: any = await this.api.get(`${licenseeApplicationsPath}/configuration`);
+        const response = ApplicationConfigSerializer.fromServer({
             compact,
-            applicationFees: [
-                { applicationType: 'apit', amount: 100 },
-                { applicationType: 'tap', amount: 50 },
-            ],
-            isSandbox: true,
-            paymentProcessorPublicFields: {
-                apiLoginId: process.env.VUE_APP_MOCK_API_PAYMENT_LOGIN_ID,
-                publicClientKey: process.env.VUE_APP_MOCK_API_PAYMENT_CLIENT_KEY,
-            },
-        };
-        const response = ApplicationConfigSerializer.fromServer(serverResponse);
+            ...(serverResponse || {}),
+        });
 
         return response;
     }

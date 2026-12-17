@@ -11,6 +11,7 @@ import sinon from 'sinon';
 import { mountFull, mountShallow } from '@tests/helpers/setup';
 import PaymentSummary from '@pages/Applications/PaymentSummary/PaymentSummary.vue';
 import PrivilegePurchaseAcceptUI from '@components/PrivilegePurchaseAcceptUI/PrivilegePurchaseAcceptUI.vue';
+import PageLoadingMask from '@components/Page/PageLoadingMask/PageLoadingMask.vue';
 import { CompactSerializer, CompactType } from '@models/Compact/Compact.model';
 import { Application, ApplicationStatus } from '@models/Application/Application.model';
 import { dataApi as mockDataApi } from '@network/mocks/mock.data.api';
@@ -67,6 +68,17 @@ describe('PaymentSummary page', async () => {
         expect(dispatchSpy.calledWith('user/getApplicationRequestLicensee', { applicationId: '7' })).to.equal(true);
         expect(dispatchSpy.calledWith('user/getApplicationConfigRequest', { compact: CompactType.PSYPACT }))
             .to.equal(true);
+    });
+    it('should show the page loading mask while the form is submitting', async () => {
+        const wrapper = await mountPage('7');
+        const component = wrapper.vm;
+
+        expect(wrapper.findComponent(PageLoadingMask).exists()).to.equal(false);
+
+        component.isFormLoading = true;
+        await nextTick();
+
+        expect(wrapper.findComponent(PageLoadingMask).exists()).to.equal(true);
     });
     it('should display the payment summary with compensated types at no cost', async () => {
         const wrapper = await mountPage('7');

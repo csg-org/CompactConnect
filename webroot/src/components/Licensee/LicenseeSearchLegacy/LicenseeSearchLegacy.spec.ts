@@ -237,6 +237,31 @@ describe('LicenseeSearch component', async () => {
             cuid: 'SWC-9999-9',
         });
     });
+    it('should successfully omit licenseNumber from searchParams for psypact public search', async () => {
+        await store.dispatch('setAppMode', AppModes.PSYPACT);
+        await store.dispatch('user/setCurrentCompact', new Compact({ type: CompactType.PSYPACT }));
+
+        let emittedSearchParams;
+        const wrapper = await mountShallow(LicenseeSearch, {
+            props: {
+                isPublicSearch: true,
+                onSearchParams: (searchParams) => {
+                    emittedSearchParams = searchParams;
+                },
+            },
+        });
+        const { formData } = wrapper.vm;
+
+        populateSearchFields(formData);
+        await wrapper.vm.handleSubmit();
+
+        expect(emittedSearchParams).to.matchPattern({
+            compact: undefined,
+            firstName: 'Test',
+            lastName: 'User',
+            state: 'co',
+        });
+    });
     it('should successfully emit searchParams for social work public search', async () => {
         await store.dispatch('setAppMode', AppModes.SOCIAL_WORK);
         await store.dispatch('user/setCurrentCompact', new Compact({ type: CompactType.SOCIAL_WORK }));
