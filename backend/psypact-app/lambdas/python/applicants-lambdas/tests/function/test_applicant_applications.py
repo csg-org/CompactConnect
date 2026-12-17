@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import applicant_applications
 import boto3
-from cc_common.applicants.application_state import StateName
+from cc_common.applicants.application_state import SectionName, StateName
 from cc_common.applicants.application_transition_service import ApplicationTransitionService
 from cc_common.applicants.application_workflow_client import ApplicationWorkflowClient
 from cc_common.applicants.attestation_seed import seed_application_attestations
@@ -19,6 +19,7 @@ PROVIDER_ID = 'provider-1'
 STATE_MACHINE_ARN = 'arn:aws:states:us-east-1:000000000000:stateMachine:ApplicationWorkflow'
 _APPLICATIONS = '/v1/compacts/{compact}/provider-users/applications'
 _APPLICATION = _APPLICATIONS + '/{applicationId}'
+_DOCUMENTS = _APPLICATION + '/documents'
 _SUBMIT = _APPLICATION + '/submit'
 _RESUBMIT = _APPLICATION + '/resubmit'
 _HIDDEN = ('taskToken', 'taskTokenHash', 'executionArn', 'pendingAction', 'reopenLock', 'stateName')
@@ -58,6 +59,7 @@ class TestApplicantApplications(TstLambdas):
                 'APPLICATION_SCHEDULE_GROUP_NAME': 'application-schedules',
                 'APPLICATION_EXPIRY_FUNCTION_ARN': 'arn:aws:lambda:us-east-1:000000000000:function:expiry',
                 'APPLICATION_SCHEDULER_ROLE_ARN': 'arn:aws:iam::000000000000:role/scheduler',
+                'PROVIDER_USER_BUCKET_NAME': 'provider-users-bucket',
             }
         )
         install()
@@ -263,6 +265,135 @@ class TestApplicantApplications(TstLambdas):
         unknown = self._call('PATCH', _APPLICATION, path, {'notASection': {'firstName': 'Ada'}})
         self.assertEqual(400, unknown['statusCode'])
 
+    def test_document_upload_checks_the_section_and_reads_return_download_uris(self):
+        created = self._create()
+        application_id = created['id']
+        path = {'compact': COMPACT, 'applicationId': application_id}
+
+        rejected = self._call('POST', _DOCUMENTS, path, {'section': 'conductHistory', 'fileNames': ['notes.guff']})
+        self.assertEqual(400, rejected['statusCode'])
+
+        other = self._call(
+            'POST',
+            _DOCUMENTS,
+            path,
+            {'section': 'conductHistory', 'fileNames': ['notes.pdf']},
+            provider_id='someone-else',
+        )
+        self.assertEqual(403, other['statusCode'])
+
+        self._enter(StateName.STAFF_REVIEW, application_id)
+        locked = self._call('POST', _DOCUMENTS, path, {'section': 'education', 'fileNames': ['transcript.pdf']})
+        self.assertEqual(400, locked['statusCode'])
+        self._enter(StateName.STARTED, application_id)
+
+        presigned = self._call(
+            'POST',
+            _DOCUMENTS,
+            path,
+            {'section': 'conductHistory', 'fileNames': ['explanation.pdf']},
+        )
+        self.assertEqual(200, presigned['statusCode'], presigned['body'])
+        uploaded = json.loads(presigned['body'])['documents'][0]
+        self.assertEqual('explanation.pdf', uploaded['filename'])
+        self.assertIn('/conductHistory/', uploaded['s3Key'])
+        self.assertTrue(uploaded['upload']['url'])
+        self.assertTrue(uploaded['upload']['fields'])
+        stored = self.config.application_client.get_snapshot(COMPACT, application_id)
+        conduct_data = stored.sections[SectionName.CONDUCT_HISTORY].get('data') or {}
+        self.assertNotIn('documents', conduct_data)
+
+        education_key = self._key(application_id, 'education', 'transcript.pdf')
+        home_keys = [self._key(application_id, 'homeState', f'orders-{index}.png') for index in range(10)]
+        saved = self._call(
+            'PATCH',
+            _APPLICATION,
+            path,
+            {
+                'conductHistory': {
+                    'notes': 'No conduct history to report',
+                    'documents': [{'filename': 'explanation.pdf', 's3Key': uploaded['s3Key'], 'sizeBytes': 12}],
+                },
+                'education': {
+                    'transcripts': [{'filename': 'transcript.pdf', 's3Key': education_key, 'sizeBytes': 8}],
+                },
+                'homeState': {'applicationTypes': self._home_state_types(home_keys)},
+            },
+        )
+        self.assertEqual(200, saved['statusCode'], saved['body'])
+        body = json.loads(saved['body'])
+        self.assertEqual('No conduct history to report', body['conductHistory']['notes'])
+        self.assertNotIn('s3Key', json.dumps(body))
+        self.assertIn('downloadUri', body['conductHistory']['documents'][0])
+        self.assertIn('downloadUri', body['education']['transcripts'][0])
+        military = body['homeState']['applicationTypes']
+        self.assertEqual(6, len(military[0]['militaryDocuments']))
+        self.assertEqual(4, len(military[1]['militaryDocuments']))
+
+        extra = self._call('POST', _DOCUMENTS, path, {'section': 'homeState', 'fileNames': ['another.png']})
+        self.assertEqual(400, extra['statusCode'])
+        self.assertIn('already has 10', json.loads(extra['body'])['message'])
+
+        foreign = self._call(
+            'PATCH',
+            _APPLICATION,
+            path,
+            {
+                'education': {
+                    'transcripts': [
+                        {
+                            'filename': 'transcript.pdf',
+                            's3Key': self._key(application_id, 'conductHistory', 'explanation.pdf'),
+                            'sizeBytes': 8,
+                        }
+                    ]
+                }
+            },
+        )
+        self.assertEqual(400, foreign['statusCode'])
+
+        import staff_applications
+
+        staff_event = _event('GET', '/v1/compacts/{compact}/staff-users/applications/{applicationId}', path)
+        staff_event['requestContext']['authorizer']['claims'] = {'sub': 'staff-sub', 'scope': 'psypact/admin'}
+        staff = staff_applications.staff_applications(staff_event, self.mock_context)
+        self.assertEqual(200, staff['statusCode'], staff['body'])
+        staff_body = json.loads(staff['body'])
+        self.assertNotIn('s3Key', json.dumps(staff_body))
+        self.assertIn('downloadUri', staff_body['conductHistory']['documents'][0])
+        self.assertEqual('No conduct history to report', staff_body['conductHistory']['notes'])
+
+        nine = [
+            {
+                'filename': f'{index}.pdf',
+                's3Key': self._key(application_id, 'conductHistory', f'{index}.pdf'),
+                'sizeBytes': 1,
+            }
+            for index in range(9)
+        ]
+        filled = self._call('PATCH', _APPLICATION, path, {'conductHistory': {'documents': nine}})
+        self.assertEqual(200, filled['statusCode'], filled['body'])
+        over = self._call(
+            'POST',
+            _DOCUMENTS,
+            path,
+            {'section': 'conductHistory', 'fileNames': ['a.pdf', 'b.pdf']},
+        )
+        self.assertEqual(400, over['statusCode'])
+        self.assertIn('already has 9', json.loads(over['body'])['message'])
+
+        eleven = [
+            {
+                'filename': f'{index}.pdf',
+                's3Key': self._key(application_id, 'conductHistory', f'{index}.pdf'),
+                'sizeBytes': 1,
+            }
+            for index in range(11)
+        ]
+        too_many = self._call('PATCH', _APPLICATION, path, {'conductHistory': {'documents': eleven}})
+        self.assertEqual(400, too_many['statusCode'])
+        self.assertIn('at most 10', json.loads(too_many['body'])['message'])
+
     def test_submit_is_rejected(self):
         created = self._create()
 
@@ -337,6 +468,23 @@ class TestApplicantApplications(TstLambdas):
 
         self.assertEqual(400, invalid['statusCode'])
         self.assertEqual(403, mismatch['statusCode'])
+
+    def _key(self, application_id: str, section: str, name: str) -> str:
+        return (
+            f'compact/{COMPACT}/provider/{PROVIDER_ID}/document-type/application-documents/'
+            f'{application_id}/{section}/{name}'
+        )
+
+    def _home_state_types(self, keys: list[str]) -> list[dict]:
+        def documents(selected: list[str]) -> list[dict]:
+            return [
+                {'filename': f'orders-{index}.png', 's3Key': key, 'sizeBytes': 3} for index, key in enumerate(selected)
+            ]
+
+        return [
+            {'applicationType': 'apit', 'militaryDocuments': documents(keys[:6])},
+            {'militaryDocuments': documents(keys[6:])},
+        ]
 
     def _create(self) -> dict:
         response = self._call('POST', _APPLICATIONS, {'compact': COMPACT}, {'types': ['apit'], 'isRenewal': False})

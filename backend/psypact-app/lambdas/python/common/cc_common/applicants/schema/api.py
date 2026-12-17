@@ -7,7 +7,7 @@ a stored ``s3Key`` with a presigned ``downloadUri``.
 """
 
 from common_lambdas.data_model.schema.base_record import ForgivingSchema
-from common_lambdas.data_model.schema.common import CCRequestSchema
+from common_lambdas.data_model.schema.common import CCRequestSchema, S3PresignedPostSchema
 from marshmallow import EXCLUDE, RAISE, pre_dump
 from marshmallow.fields import Boolean, Integer, List, Nested, String
 from marshmallow.validate import Length, OneOf
@@ -148,6 +148,34 @@ class ApplicationConfigurationResponseSchema(StrictRequestSchema):
     )
     isSandbox = Boolean(required=True, allow_none=False)
     paymentProcessorPublicFields = Nested(PaymentProcessorPublicFieldsSchema, required=True, allow_none=False)
+
+
+class PostApplicationDocumentsRequestSchema(StrictRequestSchema):
+    """Ask for presigned uploads into one application section."""
+
+    section = String(
+        required=True,
+        allow_none=False,
+        validate=OneOf(['conductHistory', 'education', 'homeState']),
+    )
+    fileNames = List(
+        String(required=True, allow_none=False),
+        required=True,
+        allow_none=False,
+        validate=Length(min=1, max=10),
+    )
+
+
+class ApplicationDocumentUploadSchema(ApplicationValueSchema):
+    """One presigned upload. The client stores ``s3Key`` on the section with PATCH."""
+
+    filename = _str(required=True, allow_none=False)
+    s3Key = _str(required=True, allow_none=False)
+    upload = Nested(S3PresignedPostSchema, required=True, allow_none=False)
+
+
+class PostApplicationDocumentsResponseSchema(ApplicationValueSchema):
+    documents = List(Nested(ApplicationDocumentUploadSchema), required=True, allow_none=False)
 
 
 class PatchApplicationRequestSchema(StrictRequestSchema):

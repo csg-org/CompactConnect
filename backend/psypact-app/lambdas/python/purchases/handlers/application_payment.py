@@ -5,7 +5,8 @@ import logging
 from uuid import uuid4
 
 from cc_common.applicants.application_state import Caller, StateName, WorkflowAction
-from cc_common.applicants.schema.api import ApplicationPaymentRequestSchema, assemble_application_response
+from cc_common.applicants.documents import response_from_snapshot
+from cc_common.applicants.schema.api import ApplicationPaymentRequestSchema
 from cc_common.psypact_api_handler import api_handler_psypact
 from cc_common.utils import get_provider_user_attributes_from_authorizer_claims
 from common_lambdas import config as config_module
@@ -79,12 +80,7 @@ def _require_owner(compact: str, application_id: str, provider_id: str) -> dict:
 
 def _public(compact: str, application_id: str) -> dict:
     snapshot = _config().application_client.get_snapshot(compact, application_id)
-    section_items = [item for item in snapshot.sections.values() if item]
-    return assemble_application_response(
-        snapshot.application,
-        section_items,
-        attestations=snapshot.attestations,
-    )
+    return response_from_snapshot(snapshot)
 
 
 def _outcome(compact: str, application_id: str, result) -> dict:

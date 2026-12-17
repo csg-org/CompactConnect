@@ -16,6 +16,7 @@ from cc_common.applicants.application_state import (
     StateName,
     WorkflowAction,
 )
+from cc_common.applicants.documents import response_from_snapshot
 from cc_common.applicants.schema.api import (
     AssignReviewersRequestSchema,
     PatchApplicationReviewsRequestSchema,
@@ -23,7 +24,6 @@ from cc_common.applicants.schema.api import (
     SetApplicationStatusRequestSchema,
     StaffApplicationResponseSchema,
     TransitionRequestSchema,
-    assemble_application_response,
 )
 from cc_common.psypact_api_handler import api_handler_psypact
 from common_lambdas import config as config_module
@@ -96,13 +96,7 @@ def _require_application(compact: str, application_id: str) -> dict:
 
 
 def _from_snapshot(snapshot) -> dict:
-    section_items = [item for item in snapshot.sections.values() if item]
-    return assemble_application_response(
-        snapshot.application,
-        section_items,
-        response_schema=StaffApplicationResponseSchema,
-        attestations=snapshot.attestations,
-    )
+    return response_from_snapshot(snapshot, response_schema=StaffApplicationResponseSchema)
 
 
 def _read(compact: str, application_id: str) -> dict:

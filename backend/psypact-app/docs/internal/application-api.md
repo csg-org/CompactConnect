@@ -42,6 +42,7 @@ All practitioner application routes are under `/v1/compacts/psypact/provider-use
 | POST | `/v1/compacts/psypact/provider-users/applications` | Start an application | 200 or 202 |
 | GET | `.../applications/{applicationId}` | Read one application, and poll after a 202 | 200 application |
 | PATCH | `.../applications/{applicationId}` | Save changed sections | 200 application |
+| POST | `.../applications/{applicationId}/documents` | Request presigned uploads for one section | 200 upload targets |
 | POST | `.../applications/{applicationId}/payment` | Charge the fee and leave `started` | 200 or 202 |
 | POST | `.../applications/{applicationId}/submit` | Do not call this | 400 |
 | POST | `.../applications/{applicationId}/resubmit` | Send the application back after staff requested changes | 200 or 202 |
@@ -64,7 +65,25 @@ An omitted section is left unchanged. An included empty object replaces that sec
 
 `payment` on this request is the fee acknowledgement, not the card charge. It holds an `attestations` array. Education, conduct history, home state, acknowledgements, and payment use the same array shape: `{ "attestationId", "text", "version", "value" }`. `version` is an integer. `value` is `null` until the practitioner answers, then `true` or `false`. Send `attestationId` and `value` to save an answer. The stored text and version stay the ones copied when the application was created.
 
-Files are written as `{ "filename", "s3Key", "sizeBytes" }`. A later GET returns `{ "filename", "sizeBytes", "downloadUri" }`. `downloadUri` is created at read time.
+Files are written as `{ "filename", "s3Key", "sizeBytes" }`. A later GET returns `{ "filename", "sizeBytes", "downloadUri" }`. `downloadUri` is a new presigned URL created on each read, for the practitioner and for staff. It expires after 2 hours. DynamoDB stores the S3 key.
+
+### Upload a file
+
+`POST .../applications/{applicationId}/documents` while the application can be edited (`Started` or an `AwaitingApplicantFrom*` node). The body names the section and the file names:
+
+```json
+{ "section": "conductHistory", "fileNames": ["explanation.pdf"] }
+```
+
+`section` is `conductHistory`, `education`, or `homeState`. Each name must use `pdf`, `jpg`, `jpeg`, `png`, or `docx`, must be 150 characters or fewer, and must not contain a slash. One call accepts at most 10 names. Each file must be from 1 byte through 10 MB. The presigned POST expires after 10 minutes.
+
+The response is `{ "documents": [ { "filename", "s3Key", "upload": { "url", "fields" } } ] }`. POST each file to `upload.url` as multipart form data, with `upload.fields` and the file. Then PATCH the section:
+
+- `conductHistory.documents`, next to `notes`
+- `education.transcripts`
+- `homeState.applicationTypes[].militaryDocuments`
+
+Each of those lists holds at most 10 files already stored on the section. Home state counts military documents across every application type. A key has to start with the prefix returned for that application and section. The upload call does not write the section. PATCH does.
 
 Do not send `authorizationPayment`, `status`, or `stateName` on `PATCH`.
 
