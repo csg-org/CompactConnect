@@ -1,6 +1,6 @@
 # PSYPACT application UI
 
-Instructions for the practitioner and compact-admin application screens, plus practitioner registration. Field-level schemas are in [`api-specification/latest-oas30.json`](api-specification/latest-oas30.json) (spec version `2026-12-15T11:01:15Z`). Open that file from [`api-specification/swagger.html`](api-specification/swagger.html).
+Instructions for the practitioner and compact-admin application screens, plus practitioner registration. Field-level schemas are in [`api-specification/latest-oas30.json`](api-specification/latest-oas30.json) (spec version `2026-12-16T23:16:01Z`). Open that file from [`api-specification/swagger.html`](api-specification/swagger.html).
 
 [Application API for frontend integration](application-api.md) walks through every application call and the routes that differ from Compact Connect and Cosmetology.
 
@@ -83,6 +83,7 @@ All routes are under `/v1/compacts/psypact/provider-users/applications`. A pract
 
 | Method | Path | Body | Success |
 | --- | --- | --- | --- |
+| GET | `/v1/compacts/psypact/provider-users/applications/configuration` | — | 200 fees and Accept.js fields |
 | GET | `/v1/compacts/psypact/provider-users/applications` | — | 200 list |
 | POST | `/v1/compacts/psypact/provider-users/applications` | create | 200 application, or 202 |
 | GET | `.../applications/{applicationId}` | — | 200 application |

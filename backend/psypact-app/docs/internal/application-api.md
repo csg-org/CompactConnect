@@ -1,6 +1,6 @@
 # Application API for frontend integration
 
-Use this guide to call the practitioner and staff application routes on the deployed PsyPACT API. Field-level schemas are in [`api-specification/latest-oas30.json`](api-specification/latest-oas30.json), spec version `2026-12-15T11:01:15Z`. Screen-level notes are in [`application-ui.md`](application-ui.md). Which shared features were copied, and from where, is in [`preserved-features.md`](../preserved-features.md).
+Use this guide to call the practitioner and staff application routes on the deployed PsyPACT API. Field-level schemas are in [`api-specification/latest-oas30.json`](api-specification/latest-oas30.json), spec version `2026-12-16T23:16:01Z`. Screen-level notes are in [`application-ui.md`](application-ui.md). Which shared features were copied, and from where, is in [`preserved-features.md`](../preserved-features.md).
 
 Call the internal test API at `https://api.test.psypact.jcc.iaapi.io`. The OpenAPI `servers` entry is `https://api.test.compact.psypactportal.org`. `compact` is `psypact` on every application route.
 
@@ -70,7 +70,7 @@ Do not send `authorizationPayment`, `status`, or `stateName` on `PATCH`.
 
 ### Load fees and Accept.js fields
 
-`GET /v1/compacts/{compact}/provider-users/applications/configuration` is how the payment form learns the fee and the Accept.js fields. The provider token must belong to that compact. The exported OpenAPI file from `2026-12-15T11:01:15Z` does not include this route yet. Use this response:
+`GET /v1/compacts/{compact}/provider-users/applications/configuration` is how the payment form learns the fee and the Accept.js fields. The provider token must belong to that compact. The response is:
 
 ```json
 {

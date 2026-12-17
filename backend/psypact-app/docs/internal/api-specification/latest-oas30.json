@@ -2,7 +2,7 @@
   "openapi": "3.0.1",
   "info": {
     "title": "LicenseApi",
-    "version": "2026-12-15T11:01:15Z"
+    "version": "2026-12-16T23:16:01Z"
   },
   "servers": [
     {
@@ -452,6 +452,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TestALicen7QmIlFlZ87kM"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "TestBackendPsypactTestAPIStackLicenseApiProviderUsersPoolAuthorizer5D103B7C": []
+          }
+        ]
+      }
+    },
+    "/v1/compacts/{compact}/provider-users/applications/configuration": {
+      "get": {
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "compact",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestALicen1d9M7TYaiYHt"
                 }
               }
             }
@@ -5151,6 +5190,59 @@
             ]
           }
         }
+      },
+      "TestALicen1d9M7TYaiYHt": {
+        "required": [
+          "applicationFees",
+          "isSandbox",
+          "paymentProcessorPublicFields"
+        ],
+        "type": "object",
+        "properties": {
+          "paymentProcessorPublicFields": {
+            "required": [
+              "apiLoginId",
+              "publicClientKey"
+            ],
+            "type": "object",
+            "properties": {
+              "publicClientKey": {
+                "type": "string"
+              },
+              "apiLoginId": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "isSandbox": {
+            "type": "boolean"
+          },
+          "applicationFees": {
+            "type": "array",
+            "items": {
+              "required": [
+                "amount",
+                "applicationType"
+              ],
+              "type": "object",
+              "properties": {
+                "applicationType": {
+                  "type": "string",
+                  "enum": [
+                    "apit",
+                    "tap"
+                  ]
+                },
+                "amount": {
+                  "type": "integer"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "TestALicenC9M7buY0TX8p": {
         "type": "object",
