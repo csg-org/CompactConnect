@@ -29,6 +29,7 @@ export interface DataApiInterface {
 export const pendingPollConfig = {
     intervalMs: 2000,
     maxAttempts: 15,
+    deadlineMs: 60000,
 };
 
 export class ApplicationPendingTimeoutError extends Error {
@@ -112,29 +113,52 @@ export class ApplicationsDataApi implements DataApiInterface {
 
     /**
      * Poll an application until it reaches the expected status.
+     * A failed status GET is retried. The poll stops at maxAttempts or deadlineMs,
+     * including time spent waiting and requesting status, and throws ApplicationPendingTimeoutError.
      * @param  {string}               applicationId  The application ID.
      * @param  {string}               expectedStatus The status the server expects the application to reach.
      * @param  {number}               [attempt=1]    The current poll attempt.
+     * @param  {number}               [startedAt]    The timestamp when polling began.
      * @return {Promise<Application>}                An Application model instance.
      */
     public async pollApplicationStatus(
         applicationId: string,
         expectedStatus: string,
-        attempt = 1
+        attempt = 1,
+        startedAt = Date.now()
     ): Promise<Application> {
+        const isPastDeadline = () => (Date.now() - startedAt) >= pendingPollConfig.deadlineMs;
+        const pendingTimeout = () => new ApplicationPendingTimeoutError(applicationId, expectedStatus);
+
+        if (isPastDeadline()) {
+            throw pendingTimeout();
+        }
+
         await new Promise((resolve) => { setTimeout(resolve, pendingPollConfig.intervalMs); });
 
-        const application = await this.getAuthenticatedLicenseeApplication(applicationId);
-
-        if (application.status === expectedStatus) {
-            return application;
+        if (isPastDeadline()) {
+            throw pendingTimeout();
         }
 
-        if (attempt >= pendingPollConfig.maxAttempts) {
-            throw new ApplicationPendingTimeoutError(applicationId, expectedStatus);
+        try {
+            const application = await this.getAuthenticatedLicenseeApplication(applicationId);
+
+            if (application.status === expectedStatus) {
+                return application;
+            }
+        } catch {
+            if (attempt >= pendingPollConfig.maxAttempts || isPastDeadline()) {
+                throw pendingTimeout();
+            }
+
+            return this.pollApplicationStatus(applicationId, expectedStatus, attempt + 1, startedAt);
         }
 
-        return this.pollApplicationStatus(applicationId, expectedStatus, attempt + 1);
+        if (attempt >= pendingPollConfig.maxAttempts || isPastDeadline()) {
+            throw pendingTimeout();
+        }
+
+        return this.pollApplicationStatus(applicationId, expectedStatus, attempt + 1, startedAt);
     }
 
     /**

@@ -74,11 +74,14 @@ describe('PaymentSummary page', async () => {
         const component = wrapper.vm;
 
         expect(wrapper.findComponent(PageLoadingMask).exists()).to.equal(false);
+        expect(wrapper.find('[role="status"]').text()).to.equal('');
 
         component.isFormLoading = true;
         await nextTick();
 
         expect(wrapper.findComponent(PageLoadingMask).exists()).to.equal(true);
+        expect(wrapper.find('[role="status"]').attributes('aria-live')).to.equal('polite');
+        expect(wrapper.find('[role="status"]').text()).to.equal('Submitting application...');
     });
     it('should display the payment summary with compensated types at no cost', async () => {
         const wrapper = await mountPage('7');

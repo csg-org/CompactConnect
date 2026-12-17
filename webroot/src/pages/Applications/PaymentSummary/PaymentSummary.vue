@@ -7,6 +7,9 @@
 
 <template>
     <div class="payment-summary-container">
+        <div class="visually-hidden" role="status" aria-live="polite">
+            <span v-if="isFormLoading">{{ $t('application.submittingApplication') }}</span>
+        </div>
         <PageLoadingMask v-if="isFormLoading" />
         <form class="payment-summary-form" novalidate @submit.prevent="handleFormSubmit">
             <div class="payment-summary-content">
