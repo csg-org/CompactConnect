@@ -569,6 +569,19 @@ class TestResponseAndCalculatedStatus(TestCase):
         self.assertEqual('incomplete', calculate_applicant_status({}, 'started', [], None))
         self.assertEqual('incomplete', calculate_applicant_status({'firstName': '   '}, 'started', [], False))
         self.assertEqual('incomplete', calculate_applicant_status({'languages': []}, 'started', [], True))
+        self.assertEqual(
+            'incomplete',
+            calculate_applicant_status({'applicationTypes': [{'applicationType': 'apit'}]}, 'started', [], False),
+        )
+        self.assertEqual(
+            'complete',
+            calculate_applicant_status(
+                {'applicationTypes': [{'applicationType': 'apit', 'state': 'co'}]},
+                'started',
+                [],
+                False,
+            ),
+        )
         self.assertEqual('complete', calculate_applicant_status({'firstName': 'Ada'}, 'started', [], False))
         self.assertEqual('complete', calculate_applicant_status({'isCompleted': False}, 'first-review', [], True))
         self.assertEqual(

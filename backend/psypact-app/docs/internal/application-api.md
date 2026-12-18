@@ -70,7 +70,7 @@ An omitted section is left unchanged. An included empty object replaces that sec
 
 Call this while `stateName` is `Started` or an `AwaitingApplicantFrom*` node. The call stores the S3 key on the section and returns the upload form. The browser then posts the bytes to S3. `GET` of `downloadUri` succeeds after that post.
 
-`POST .../applications/{applicationId}/documents` with `{ "section", "fileNames" }`. `section` is `conductHistory`, `education`, or `homeState`. Home state also requires `applicationType` of `apit` or `tap`, and that application type must already be saved. Send 1–10 names. Each name is at most 150 characters, contains no `/` or `\`, and ends in `pdf`, `jpg`, `jpeg`, `png`, or `docx`.
+`POST .../applications/{applicationId}/documents` with `{ "section", "fileNames" }`. `section` is `conductHistory`, `education`, or `homeState`. Home state also requires `applicationType` of `apit` or `tap`. Create writes an entry for each type on the application, so those types can be used immediately. A type that was not created with the application has to be saved first. Send 1–10 names. Each name is at most 150 characters, contains no `/` or `\`, and ends in `pdf`, `jpg`, `jpeg`, `png`, or `docx`.
 
 ```json
 { "section": "conductHistory", "fileNames": ["explanation.pdf"] }
