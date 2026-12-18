@@ -121,8 +121,9 @@ export class ApplicationsDataApi implements DataApiInterface {
 
     /**
      * Poll an application until it reaches the expected status.
-     * A failed status GET is retried. The poll stops at maxAttempts or deadlineMs,
-     * including time spent waiting and requesting status, and throws ApplicationPendingTimeoutError.
+     * A failed status GET is retried. No new poll attempt is started after maxAttempts or deadlineMs
+     * (measured from when polling began; an already in-flight GET may still complete up to the Axios timeout),
+     * after which ApplicationPendingTimeoutError is thrown.
      * @param  {string}               applicationId  The application ID.
      * @param  {string}               expectedStatus The status the server expects the application to reach.
      * @param  {number}               [attempt=1]    The current poll attempt.

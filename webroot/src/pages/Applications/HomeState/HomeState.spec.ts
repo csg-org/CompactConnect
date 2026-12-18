@@ -323,4 +323,40 @@ describe('HomeState page', async () => {
 
         expect(component.isFormLoading).to.equal(false);
     });
+    it('should report an incomplete save and clear uploaded military files when post-upload refresh fails', async () => {
+        const wrapper = await mountPage('1');
+        const component = wrapper.vm;
+
+        await component.handleMockPopulate();
+        await nextTick();
+        expect(wrapper.find('.military-documents .selected-file .file-name').text())
+            .to.equal('mock-apit-military-orders.pdf');
+
+        const refreshStub = sinon.stub(mockDataApi, 'getAuthenticatedLicenseeApplication')
+            .rejects(new Error('Refresh failed'));
+        const uploadSpy = sinon.spy(mockDataApi, 'postUploadApplicationDocumentIntent');
+
+        await component.handleSubmit();
+        await nextTick();
+        refreshStub.restore();
+
+        expect(uploadSpy.callCount).to.equal(1);
+        expect(component.isFormSuccessful).to.equal(false);
+        expect(component.isFormError).to.equal(true);
+        expect(component.formData.submit.errorMessage).to.equal(
+            component.$t('application.sectionRefreshError')
+        );
+        expect(component.formData.apitMilitaryDocuments.value).to.matchPattern([]);
+        expect(component.formData.apitMilitaryDocuments.isValid).to.equal(true);
+        expect(wrapper.find('.military-documents .selected-file').exists()).to.equal(false);
+        expect(component.existingDocuments.apit.map((file) => file.filename))
+            .to.matchPattern(['mock-apit-military-orders.pdf']);
+
+        // Retrying Save should not re-upload the already-uploaded military document
+        await component.handleSubmit();
+        uploadSpy.restore();
+
+        expect(uploadSpy.callCount).to.equal(1);
+        expect(component.isFormSuccessful).to.equal(true);
+    });
 });

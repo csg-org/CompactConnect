@@ -425,10 +425,36 @@ class MixinApplicationSection extends mixins(MixinForm) {
         });
     }
 
-    async refreshSavedApplication(): Promise<Application | null> {
-        return this.$store.dispatch('user/getApplicationRequestLicensee', {
+    async refreshSavedApplication(): Promise<Application> {
+        const application = await this.$store.dispatch('user/getApplicationRequestLicensee', {
             applicationId: this.saveApplicationId || this.applicationId,
         });
+
+        if (!application) {
+            throw new Error(this.$t('application.sectionRefreshError'));
+        }
+
+        return application;
+    }
+
+    clearFileInput(formInput?: FormInput): void {
+        if (formInput) {
+            const fileInput = (this.$el?.querySelector?.(`input#${formInput.id}`)
+                || document.getElementById(formInput.id)) as HTMLInputElement | null;
+
+            formInput.value = [] as any;
+
+            if (fileInput) {
+                /* istanbul ignore if */
+                if (typeof DataTransfer === 'function') {
+                    fileInput.files = new DataTransfer().files;
+                } else {
+                    Object.defineProperty(fileInput, 'files', { value: [], configurable: true });
+                }
+
+                fileInput.dispatchEvent(new Event('change'));
+            }
+        }
     }
 
     async syncSectionDocuments(): Promise<Application | null> { // Override in sections with uploaded files.
@@ -602,7 +628,7 @@ class MixinApplicationSection extends mixins(MixinForm) {
                     },
                 });
 
-                if (application) {
+                if (application && this.isPageActive && applicationId === this.applicationId) {
                     const syncedApplication = await this.syncSectionDocuments();
 
                     if (syncedApplication) {

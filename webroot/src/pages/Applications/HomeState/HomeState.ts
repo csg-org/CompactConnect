@@ -299,11 +299,19 @@ class HomeState extends mixins(MixinApplicationSection) {
             await uploads.reduce<Promise<any>>(
                 async (previous, { type, files }) => {
                     await previous;
-
-                    return this.uploadFiles(files, {
+                    const uploadedFiles = await this.uploadFiles(files, {
                         section: ApplicationSection.HOME_STATE,
                         applicationType: type,
                     });
+
+                    this.existingDocuments = {
+                        ...this.existingDocuments,
+                        [type]: [...(this.existingDocuments[type] || []), ...uploadedFiles],
+                    };
+                    this.updateMilitaryDocumentsValidation(type);
+                    this.clearFileInput(this.formInputFor(type, 'MilitaryDocuments'));
+
+                    return uploadedFiles;
                 },
                 Promise.resolve()
             );

@@ -362,7 +362,10 @@ class ConductHistory extends mixins(MixinApplicationSection) {
         );
 
         if (newFiles.length) {
-            await this.uploadFiles(newFiles, { section: ApplicationSection.CONDUCT_HISTORY });
+            const uploadedFiles = await this.uploadFiles(newFiles, { section: ApplicationSection.CONDUCT_HISTORY });
+
+            this.existingDocuments = [...this.existingDocuments, ...uploadedFiles];
+            this.clearFileInput(this.formData.documents);
             updatedApplication = await this.refreshSavedApplication();
         }
 

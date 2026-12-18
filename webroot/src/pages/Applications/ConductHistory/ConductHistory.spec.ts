@@ -284,4 +284,75 @@ describe('ConductHistory page', async () => {
             params: { compact: CompactType.PSYPACT, applicationId: '2' },
         });
     });
+    it('should report an incomplete save and clear uploaded files when post-upload refresh fails', async () => {
+        const wrapper = await mountPage('2');
+        const component = wrapper.vm;
+        const newFile = new File(['file contents'], 'refresh-fail.pdf', { type: 'application/pdf' });
+
+        await component.remountFormInputs();
+        component.populateMockFileInput(component.formData.documents, newFile);
+        await nextTick();
+        expect(wrapper.find('.documents-card .selected-file .file-name').text()).to.equal('refresh-fail.pdf');
+
+        const refreshStub = sinon.stub(mockDataApi, 'getAuthenticatedLicenseeApplication')
+            .rejects(new Error('Refresh failed'));
+        const uploadSpy = sinon.spy(mockDataApi, 'postUploadApplicationDocumentIntent');
+
+        await component.handleSubmit();
+        await nextTick();
+        refreshStub.restore();
+
+        expect(uploadSpy.callCount).to.equal(1);
+        expect(component.isFormSuccessful).to.equal(false);
+        expect(component.isFormError).to.equal(true);
+        expect(component.formData.submit.errorMessage).to.equal(
+            component.$t('application.sectionRefreshError')
+        );
+        expect(component.formData.documents.value).to.matchPattern([]);
+        expect(wrapper.find('.documents-card .selected-file').exists()).to.equal(false);
+        expect(component.existingDocuments.map((file) => file.filename)).to.include('refresh-fail.pdf');
+
+        // Retrying Save should not re-upload the already-uploaded file
+        await component.handleSubmit();
+        uploadSpy.restore();
+
+        expect(uploadSpy.callCount).to.equal(1);
+        expect(component.isFormSuccessful).to.equal(true);
+    });
+    it('should skip document sync if the route switches to another application during PATCH', async () => {
+        const wrapper = await mountPage('2');
+        const component = wrapper.vm;
+        const originalDispatch = store.dispatch.bind(store);
+        let resolvePatch: ((value: any) => void) | null = null;
+        const pendingPatch = new Promise((resolve) => {
+            resolvePatch = resolve;
+        });
+        const dispatchStub = sinon.stub(store, 'dispatch').callsFake((type: any, payload?: any) => {
+            if (type === 'user/updateApplicationRequestLicensee') {
+                return pendingPatch;
+            }
+
+            return originalDispatch(type, payload);
+        });
+
+        component.removeExistingDocument(component.existingDocuments[0]);
+
+        const submitPromise = component.handleSubmit();
+
+        await nextTick();
+
+        // Navigate to a different application while PATCH is in flight
+        await component.$router.push({
+            name: 'ApplicationConductHistory',
+            params: { compact: CompactType.PSYPACT, applicationId: '1' },
+        });
+        await nextTick();
+
+        resolvePatch?.(component.application);
+        await submitPromise;
+        dispatchStub.restore();
+
+        expect(dispatchStub.calledWith('user/deleteApplicationDocumentRequest')).to.equal(false);
+        expect(dispatchStub.calledWith('user/uploadApplicationDocumentsRequest')).to.equal(false);
+    });
 });

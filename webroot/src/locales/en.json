@@ -1268,6 +1268,7 @@
         "continueToSubmission": "Continue to submission",
         "backToChecklist": "Back to checklist",
         "sectionLoadError": "We couldn't load this application section. Please try again later.",
+        "sectionRefreshError": "Your documents were uploaded, but we couldn't refresh this section. Please reload the page to confirm your saved changes.",
         "sectionNotEditable": "This application can't be edited right now.",
         "sectionSaved": "Saved",
         "fileTypesHint": "PDF, PNG, JPEG, or DOCX files only",

@@ -1252,6 +1252,7 @@
         "continueToSubmission": "Continuar al envío",
         "backToChecklist": "Volver a la lista de verificación",
         "sectionLoadError": "No pudimos cargar esta sección de la solicitud. Inténtelo de nuevo más tarde.",
+        "sectionRefreshError": "Sus documentos se cargaron, pero no pudimos actualizar esta sección. Vuelva a cargar la página para confirmar los cambios guardados.",
         "sectionNotEditable": "Esta solicitud no se puede editar en este momento.",
         "sectionSaved": "Guardado",
         "fileTypesHint": "Solo archivos PDF, PNG, JPEG o DOCX",
