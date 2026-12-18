@@ -16,18 +16,18 @@ aws-cdk-cloud-assembly-schema==55.7.0
     # via aws-cdk-lib
 aws-cdk-lib==2.277.0
     # via
-    #   -r control-tower/requirements.in
+    #   -r requirements.in
     #   cdk-nag
 cattrs==25.3.0
     # via jsii
-cdk-nag==2.38.2
-    # via -r control-tower/requirements.in
+cdk-nag==3.1.0
+    # via -r requirements.in
 constructs==10.8.1
     # via
-    #   -r control-tower/requirements.in
+    #   -r requirements.in
     #   aws-cdk-lib
     #   cdk-nag
-jsii==1.142.0
+jsii==1.143.0
     # via
     #   aws-cdk-asset-awscli-v1
     #   aws-cdk-asset-node-proxy-agent-v6
@@ -49,9 +49,7 @@ python-dateutil==2.9.0.post0
 six==1.17.0
     # via python-dateutil
 typeguard==2.13.3
-    # via
-    #   cdk-nag
-    #   jsii
+    # via jsii
 typing-extensions==4.16.0
     # via
     #   cattrs
