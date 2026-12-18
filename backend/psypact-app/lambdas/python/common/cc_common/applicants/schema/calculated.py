@@ -26,8 +26,7 @@ def _is_populated(value) -> bool:
     if isinstance(value, str):
         return bool(value.strip())
     if isinstance(value, dict):
-        # applicationType is written at create. It does not mean the practitioner filled the section.
-        return any(_is_populated(item) for key, item in value.items() if key != 'applicationType')
+        return any(_is_populated(item) for item in value.values())
     if isinstance(value, list | tuple):
         return any(_is_populated(item) for item in value)
     return True
@@ -44,8 +43,7 @@ def calculate_applicant_status(section_data, application_status, current_section
 
     NEEDS_ATTENTION wins when the application is awaiting the applicant and a
     current-assignment review of this section is rejected. Otherwise an empty
-    section is INCOMPLETE and any populated field makes it COMPLETE. A home-state
-    entry that only has ``applicationType`` stays incomplete.
+    section is INCOMPLETE and any populated field makes it COMPLETE.
     """
     _ = is_renewal
     status = _value(application_status)
