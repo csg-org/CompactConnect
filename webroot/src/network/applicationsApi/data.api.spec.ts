@@ -5,9 +5,15 @@
 //  Created by InspiringApps on 12/17/2026.
 //
 
+import axios from 'axios';
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { Application, ApplicationStatus, ApplicationType } from '@models/Application/Application.model';
+import {
+    Application,
+    ApplicationSection,
+    ApplicationStatus,
+    ApplicationType
+} from '@models/Application/Application.model';
 import { CompactType } from '@models/Compact/Compact.model';
 import {
     applicationsDataApi,
@@ -310,14 +316,78 @@ describe('Applications API requests', () => {
         expect(application.status).to.equal(ApplicationStatus.FIRST_REVIEW);
     });
     it('should post an application document upload intent', async () => {
-        const uploadIntent = { documentUploadFields: [{ key: 'file-key' }] };
+        const uploadIntent = {
+            documents: [{
+                documentId: 'doc-1',
+                filename: 'orders.pdf',
+                s3Key: 'applications/app-1/doc-1/orders.pdf',
+                upload: {
+                    url: 'https://s3.example.com/bucket',
+                    fields: { key: 'applications/app-1/doc-1/orders.pdf', policy: 'encoded-policy' },
+                },
+            }],
+        };
         const postStub = sinon.stub(applicationsDataApi.api, 'post').resolves(uploadIntent);
-        const request = { applicationId: 'app-1', fileNames: ['transcript.pdf'] };
+        const request = {
+            section: ApplicationSection.HOME_STATE,
+            applicationType: ApplicationType.APIT,
+            fileNames: ['orders.pdf'],
+        };
 
-        const response = await applicationsDataApi.postUploadApplicationDocumentIntent(request);
+        const response = await applicationsDataApi.postUploadApplicationDocumentIntent('app-1', request);
 
-        expect(postStub.calledOnceWith('/v1/provider-users/me/applications/documents', request)).to.equal(true);
+        expect(postStub.calledOnceWith(`${applicationsPath}/app-1/documents`, request)).to.equal(true);
         expect(response).to.equal(uploadIntent);
+    });
+    it('should post application document bytes to S3 with all returned upload fields and the file last', async () => {
+        const axiosPostStub = sinon.stub(axios, 'post').resolves({ status: 204 } as any);
+        const file = new File(['pdf-bytes'], 'orders.pdf', { type: 'application/pdf' });
+        const uploadFields: any = {
+            key: 'applications/app-1/doc-1/orders.pdf',
+            'Content-Type': 'application/pdf',
+            policy: 'encoded-policy',
+            ignoredNull: null,
+            ignoredUndefined: undefined,
+        };
+
+        const response = await applicationsDataApi.postUploadApplicationDocument(
+            'https://s3.example.com/bucket',
+            uploadFields,
+            file
+        );
+
+        expect(response.status).to.equal(204);
+        expect(axiosPostStub.calledOnce).to.equal(true);
+        expect(axiosPostStub.firstCall.args[0]).to.equal('https://s3.example.com/bucket');
+        const formData = axiosPostStub.firstCall.args[1] as FormData;
+        const entries = Array.from(formData.entries());
+
+        expect(entries.map(([key]) => key)).to.deep.equal(['key', 'Content-Type', 'policy', 'file']);
+        expect(entries[0][1]).to.equal('applications/app-1/doc-1/orders.pdf');
+        expect(entries[3][1]).to.equal(file);
+        expect(axiosPostStub.firstCall.args[2]).to.deep.equal({ headers: { Accept: '*/*' }});
+    });
+    it('should allow empty upload fields when posting an application document', async () => {
+        const axiosPostStub = sinon.stub(axios, 'post').resolves({ status: 204 } as any);
+        const file = new File(['x'], 'doc.pdf', { type: 'application/pdf' });
+
+        await applicationsDataApi.postUploadApplicationDocument('https://s3.example.com/bucket', null as any, file);
+
+        const formData = axiosPostStub.firstCall.args[1] as FormData;
+
+        expect(Array.from(formData.entries()).map(([key]) => key)).to.deep.equal(['file']);
+    });
+    it('should delete an application document and serialize the updated application', async () => {
+        const deleteStub = sinon.stub(applicationsDataApi.api, 'delete').resolves({
+            id: 'app-1',
+            status: ApplicationStatus.STARTED,
+        });
+
+        const application = await applicationsDataApi.deleteApplicationDocument('app-1', 'doc-1');
+
+        expect(deleteStub.calledOnceWith(`${applicationsPath}/app-1/documents/doc-1`)).to.equal(true);
+        expect(application).to.be.an.instanceof(Application);
+        expect(application.id).to.equal('app-1');
     });
     it('should get application configuration from the server and from an empty response', async () => {
         const getStub = sinon.stub(applicationsDataApi.api, 'get');

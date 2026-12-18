@@ -54,9 +54,17 @@ describe('HomeState page', async () => {
         const scrollStub = sinon.stub(component, 'scrollToElement');
 
         await component.handleMockPopulate();
+        await nextTick();
 
         expect(component.isFormValid).to.equal(true);
         expect(scrollStub.calledOnceWith(component.formData.submit.id)).to.equal(true);
+        expect(component.formData.apitIsActiveMilitary.value).to.equal(true);
+        expect((component.formData.apitMilitaryDocuments.value as any).length).to.equal(1);
+        expect((component.formData.apitMilitaryDocuments.value as any)[0].name)
+            .to.equal('mock-apit-military-orders.pdf');
+        expect((component.formData.apitMilitaryDocuments.value as any)[0].type).to.equal('application/pdf');
+        expect(wrapper.find('.military-documents .selected-file .file-name').text())
+            .to.equal('mock-apit-military-orders.pdf');
 
         await component.handleClearForm();
 
@@ -111,7 +119,7 @@ describe('HomeState page', async () => {
         expect(component.formData.tapState.value).to.equal('');
         expect(component.formData.apitIsActiveMilitary.value).to.equal(false);
 
-        const requestData: any = await component.prepSectionRequestData();
+        const requestData: any = component.prepSectionRequestData();
 
         expect(requestData.applicationTypes).to.matchPattern([
             {
@@ -119,14 +127,12 @@ describe('HomeState page', async () => {
                 state: '',
                 startDate: '',
                 isActiveMilitary: false,
-                militaryDocuments: [],
             },
             {
                 applicationType: 'tap',
                 state: '',
                 startDate: '',
                 isActiveMilitary: false,
-                militaryDocuments: [],
             },
         ]);
     });
@@ -156,7 +162,7 @@ describe('HomeState page', async () => {
         const wrapper = await mountPage('2', mountShallow);
         const component = wrapper.vm;
 
-        component.existingDocuments.apit = [{ filename: 'orders.pdf', sizeBytes: 100 }];
+        component.existingDocuments.apit = [{ documentId: 'doc-1', filename: 'orders.pdf', sizeBytes: 100 }];
         component.formData.apitIsActiveMilitary.value = true;
         component.onActiveMilitaryChange('apit');
 
@@ -166,6 +172,7 @@ describe('HomeState page', async () => {
         component.formData.apitMilitaryDocuments.isTouched = true;
         component.formData.apitMilitaryDocuments.validate();
 
+        expect(component.removedDocumentIds).to.matchPattern(['doc-1']);
         expect(component.formData.apitMilitaryDocuments.isValid).to.equal(false);
     });
     it('should require the home state acknowledgement', async () => {
@@ -177,18 +184,21 @@ describe('HomeState page', async () => {
         expect(component.formData[homeStateAttestationKey].errorMessage).to.equal('Required');
         expect(component.formData.apitState.errorMessage).to.equal('Required field');
     });
-    it('should upload military documents and prep the section request data', async () => {
-        const wrapper = await mountPage('2', mountShallow);
+    it('should save applicationTypes first, then upload military documents per active type', async () => {
+        const wrapper = await mountPage('2');
         const component = wrapper.vm;
         const { formData } = component;
         const newFile = new File(['orders'], 'orders.pdf', { type: 'application/pdf' });
+        const dispatchSpy = sinon.spy(store, 'dispatch');
 
         formData.apitIsActiveMilitary.value = true;
+        component.onActiveMilitaryChange('apit');
         formData.apitMilitaryDocuments.value = [newFile];
+        formData.apitMilitaryDocuments.isValid = true;
         formData.tapState.value = 'ne';
         formData.tapMilitaryDocuments.value = [newFile];
 
-        const requestData: any = await component.prepSectionRequestData();
+        const requestData: any = component.prepSectionRequestData();
 
         expect(requestData).to.matchPattern({
             applicationTypes: [
@@ -197,18 +207,12 @@ describe('HomeState page', async () => {
                     state: 'co',
                     startDate: component.sectionData.applicationTypes[0].startDate,
                     isActiveMilitary: true,
-                    militaryDocuments: [{
-                        filename: 'orders.pdf',
-                        s3Key: _.isString,
-                        sizeBytes: newFile.size,
-                    }],
                 },
                 {
                     applicationType: 'tap',
                     state: 'ne',
                     startDate: component.sectionData.applicationTypes[1].startDate,
                     isActiveMilitary: false,
-                    militaryDocuments: [],
                 },
             ],
             attestations: [{
@@ -216,6 +220,61 @@ describe('HomeState page', async () => {
                 value: true,
             }],
         });
+
+        await component.handleSubmit();
+        dispatchSpy.restore();
+
+        const actionsCalled = dispatchSpy.getCalls().map((call) => call.args[0]);
+
+        expect(actionsCalled.indexOf('user/updateApplicationRequestLicensee')).to.equal(0);
+        expect(actionsCalled.indexOf('user/uploadApplicationDocumentsRequest')).to.be.greaterThan(0);
+        expect(actionsCalled.indexOf('user/getApplicationRequestLicensee'))
+            .to.be.greaterThan(actionsCalled.indexOf('user/uploadApplicationDocumentsRequest'));
+        expect(dispatchSpy.calledWith('user/uploadApplicationDocumentsRequest', {
+            applicationId: '2',
+            section: ApplicationSection.HOME_STATE,
+            applicationType: 'apit',
+            files: [newFile],
+        })).to.equal(true);
+        expect(component.application.homeState.applicationTypes[0].militaryDocuments).to.matchPattern([{
+            documentId: _.isString,
+            filename: 'orders.pdf',
+            sizeBytes: undefined,
+            s3Key: undefined,
+            downloadUri: '/examples/military-document.pdf',
+        }]);
+        expect(component.application.homeState.applicationTypes[1].militaryDocuments).to.matchPattern([]);
+    });
+    it('should delete stored military documents on save when active military is unchecked', async () => {
+        const wrapper = await mountPage('2');
+        const component = wrapper.vm;
+        const newFile = new File(['orders'], 'orders.pdf', { type: 'application/pdf' });
+
+        // First save a military document on apit
+        component.formData.apitIsActiveMilitary.value = true;
+        component.onActiveMilitaryChange('apit');
+        component.formData.apitMilitaryDocuments.value = [newFile];
+        component.formData.apitMilitaryDocuments.isValid = true;
+        await component.handleSubmit();
+
+        const savedDocId = component.application.homeState.applicationTypes[0].militaryDocuments[0].documentId;
+
+        expect(savedDocId).to.be.a('string');
+
+        // Uncheck active military and save again
+        const dispatchSpy = sinon.spy(store, 'dispatch');
+
+        component.formData.apitIsActiveMilitary.value = false;
+        component.onActiveMilitaryChange('apit');
+        component.updateFormSubmitSuccess('');
+        await component.handleSubmit();
+        dispatchSpy.restore();
+
+        expect(dispatchSpy.calledWith('user/deleteApplicationDocumentRequest', {
+            applicationId: '2',
+            documentId: savedDocId,
+        })).to.equal(true);
+        expect(component.application.homeState.applicationTypes[0].militaryDocuments).to.matchPattern([]);
     });
     it('should save the section and route to acknowledgements next', async () => {
         const wrapper = await mountPage('2');

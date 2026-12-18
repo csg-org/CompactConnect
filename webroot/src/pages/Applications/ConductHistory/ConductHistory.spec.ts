@@ -59,6 +59,22 @@ describe('ConductHistory page', async () => {
         expect(scrollStub.calledOnceWith(component.formData.submit.id)).to.equal(true);
 
         expect(component.formData[convictionKey].value).to.equal(false);
+        expect((component.formData.documents.value as any).length).to.equal(1);
+        expect((component.formData.documents.value as any)[0].name).to.equal('mock-conduct-document.pdf');
+        expect((component.formData.documents.value as any)[0].type).to.equal('application/pdf');
+        expect((component.formData.documents.value as any)[0].size).to.be.greaterThan(0);
+
+        const pdfText = await new Promise<string>((resolve, reject) => {
+            const reader = new window.FileReader();
+
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = reject;
+            reader.readAsText((component.formData.documents.value as any)[0]);
+        });
+
+        expect(pdfText.startsWith('%PDF-1.4\n')).to.equal(true);
+        expect(pdfText).to.include('(Test file)');
+        expect(pdfText.trim().endsWith('%%EOF')).to.equal(true);
 
         component.formData[convictionKey].value = true;
         await nextTick();
@@ -176,11 +192,10 @@ describe('ConductHistory page', async () => {
         expect(wrapper.findAll('.existing-files .file-name').map((file) => file.text()))
             .to.matchPattern(['document_1.pdf']);
     });
-    it('should upload new documents and prep the section request data', async () => {
+    it('should prep the section request data without file lists', async () => {
         const wrapper = await mountPage('2', mountShallow);
         const component = wrapper.vm;
         const { formData } = component;
-        const newFile = new File(['file contents'], 'new.pdf', { type: 'application/pdf' });
 
         formData[convictionKey].value = true;
         await nextTick();
@@ -190,9 +205,8 @@ describe('ConductHistory page', async () => {
         formData.convictionDate0.value = '2001-02-03';
         formData.convictionType0.value = 'Misdemeanor';
         formData.notes.value = 'Explanation';
-        formData.documents.value = [newFile];
 
-        const requestData: any = await component.prepSectionRequestData();
+        const requestData: any = component.prepSectionRequestData();
 
         expect(requestData.attestations.length).to.equal(22);
         expect(requestData.attestations.find((attestation) =>
@@ -207,21 +221,48 @@ describe('ConductHistory page', async () => {
             type: 'Misdemeanor',
         }]);
         expect(requestData.notes).to.equal('Explanation');
-        expect(requestData.documents).to.matchPattern([
-            { filename: 'document_1.pdf', sizeBytes: 2500000 },
-            { filename: 'new.pdf', s3Key: _.isString, sizeBytes: newFile.size },
-        ]);
+        expect(requestData.documents).to.equal(undefined);
     });
-    it('should remove existing documents from the request data', async () => {
-        const wrapper = await mountPage('2', mountShallow);
+    it('should stage document removals and sync deletes and uploads after PATCH on save', async () => {
+        const wrapper = await mountPage('2');
         const component = wrapper.vm;
+        const newFile = new File(['file contents'], 'new.pdf', { type: 'application/pdf' });
+        const dispatchSpy = sinon.spy(store, 'dispatch');
 
         component.removeExistingDocument(component.existingDocuments[0]);
+        expect(component.existingDocuments).to.matchPattern([]);
+        expect(component.removedDocumentIds).to.matchPattern(['doc-conduct-1']);
 
-        const requestData: any = await component.prepSectionRequestData();
+        component.formData.documents.value = [newFile];
+        await component.handleSubmit();
+        dispatchSpy.restore();
 
-        expect(requestData.documents).to.matchPattern([]);
-        expect(requestData.convictions).to.matchPattern([]);
+        const actionsCalled = dispatchSpy.getCalls().map((call) => call.args[0]);
+
+        expect(actionsCalled.indexOf('user/updateApplicationRequestLicensee')).to.equal(0);
+        expect(actionsCalled.indexOf('user/deleteApplicationDocumentRequest')).to.be.greaterThan(0);
+        expect(actionsCalled.indexOf('user/uploadApplicationDocumentsRequest'))
+            .to.be.greaterThan(actionsCalled.indexOf('user/deleteApplicationDocumentRequest'));
+        expect(actionsCalled.indexOf('user/getApplicationRequestLicensee'))
+            .to.be.greaterThan(actionsCalled.indexOf('user/uploadApplicationDocumentsRequest'));
+        expect(dispatchSpy.calledWith('user/deleteApplicationDocumentRequest', {
+            applicationId: '2',
+            documentId: 'doc-conduct-1',
+        })).to.equal(true);
+        expect(dispatchSpy.calledWith('user/uploadApplicationDocumentsRequest', {
+            applicationId: '2',
+            section: ApplicationSection.CONDUCT_HISTORY,
+            applicationType: undefined,
+            files: [newFile],
+        })).to.equal(true);
+        expect(component.application.conductHistory.documents).to.matchPattern([{
+            documentId: _.isString,
+            filename: 'new.pdf',
+            sizeBytes: undefined,
+            s3Key: undefined,
+            downloadUri: '/examples/military-document.pdf',
+        }]);
+        expect(component.removedDocumentIds).to.matchPattern([]);
     });
     it('should save the section and route to the home state declaration next', async () => {
         const wrapper = await mountPage('2');
@@ -234,8 +275,10 @@ describe('ConductHistory page', async () => {
 
         expect(dispatchSpy.calledWith('user/updateApplicationRequestLicensee')).to.equal(true);
         expect(dispatchSpy.calledWith('user/uploadApplicationDocumentsRequest')).to.equal(false);
+        expect(dispatchSpy.calledWith('user/deleteApplicationDocumentRequest')).to.equal(false);
         expect(component.isFormSuccessful).to.equal(true);
         expect(component.application.conductHistory.notes).to.equal('Updated notes');
+        expect(component.application.conductHistory.documents.length).to.equal(1);
         expect(component.nextRoute).to.matchPattern({
             name: 'ApplicationHomeState',
             params: { compact: CompactType.PSYPACT, applicationId: '2' },

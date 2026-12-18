@@ -898,9 +898,28 @@ export class DataApi {
             const updatedApplication = JSON.parse(JSON.stringify(serverApplication));
 
             Object.keys(sectionUpdates).forEach((sectionKey) => {
+                const previousSection = updatedApplication[sectionKey] || {};
+                const nextSection = { ...sectionUpdates[sectionKey] };
+
+                // PATCH preserves stored file lists on the server
+                if (sectionKey === 'homeState' && Array.isArray(nextSection.applicationTypes)) {
+                    const previousTypes = previousSection.applicationTypes || [];
+
+                    nextSection.applicationTypes = nextSection.applicationTypes.map((homeStateType) => {
+                        const existingType = previousTypes.find(
+                            (existing) => existing.applicationType === homeStateType.applicationType
+                        );
+
+                        return {
+                            ...homeStateType,
+                            militaryDocuments: homeStateType.militaryDocuments ?? existingType?.militaryDocuments ?? [],
+                        };
+                    });
+                }
+
                 updatedApplication[sectionKey] = {
-                    ...updatedApplication[sectionKey],
-                    ...sectionUpdates[sectionKey],
+                    ...previousSection,
+                    ...nextSection,
                     calculatedSectionStatusForApplicant: 'complete', // The server determines section completeness
                 };
             });
@@ -969,18 +988,67 @@ export class DataApi {
     }
 
     // Post Upload Application Document Intent
-    public postUploadApplicationDocumentIntent(data: any = {}) {
-        const { fileNames = [] } = data;
+    public postUploadApplicationDocumentIntent(applicationId: string, data: any = {}) {
+        const { section, fileNames = [], applicationType } = data;
 
-        return wait(500).then(() => ({
-            ...data,
-            documentUploadFields: fileNames.map((fileName) => ({
-                url: 'url.com',
-                fields: {
-                    key: `applications/${data.applicationId}/${uuidv4()}/${fileName}`,
-                },
-            })),
-        }));
+        return wait(500).then(() => {
+            const serverApplication = getMockApplications().find((application) => application.id === applicationId);
+
+            if (!serverApplication) {
+                throw new Error('Application not found');
+            }
+
+            const updatedApplication = JSON.parse(JSON.stringify(serverApplication));
+            const documents = fileNames.map((fileName) => {
+                const documentId = uuidv4();
+                const s3Key = `applications/${applicationId}/${documentId}/${fileName}`;
+
+                return {
+                    documentId,
+                    filename: fileName,
+                    s3Key,
+                    upload: {
+                        url: 'url.com',
+                        fields: {
+                            key: s3Key,
+                        },
+                    },
+                };
+            });
+            const storedDocuments = documents.map(({ documentId, filename }) => ({
+                documentId,
+                filename,
+                downloadUri: '/examples/military-document.pdf',
+            }));
+
+            if (section === 'conductHistory') {
+                updatedApplication.conductHistory.documents = [
+                    ...(updatedApplication.conductHistory?.documents || []),
+                    ...storedDocuments,
+                ];
+            } else if (section === 'education') {
+                updatedApplication.education.transcripts = [
+                    ...(updatedApplication.education?.transcripts || []),
+                    ...storedDocuments,
+                ];
+            } else if (section === 'homeState') {
+                const targetHomeState = (updatedApplication.homeState?.applicationTypes || [])
+                    .find((entry) => entry.applicationType === applicationType);
+
+                if (!targetHomeState) {
+                    throw new Error('Home state application type must be saved before uploading documents');
+                }
+
+                targetHomeState.militaryDocuments = [
+                    ...(targetHomeState.militaryDocuments || []),
+                    ...storedDocuments,
+                ];
+            }
+
+            updatedApplications[applicationId] = updatedApplication;
+
+            return { documents };
+        });
     }
 
     // Post Upload Application Document
@@ -991,6 +1059,42 @@ export class DataApi {
             documentUploadData,
             file
         }));
+    }
+
+    // Delete Application Document
+    public deleteApplicationDocument(applicationId: string, documentId: string) {
+        return wait(500).then(() => {
+            const serverApplication = getMockApplications().find((application) => application.id === applicationId);
+
+            if (!serverApplication) {
+                throw new Error('Application not found');
+            }
+
+            const updatedApplication = JSON.parse(JSON.stringify(serverApplication));
+
+            if (Array.isArray(updatedApplication.conductHistory?.documents)) {
+                updatedApplication.conductHistory.documents = updatedApplication.conductHistory.documents
+                    .filter((document) => document.documentId !== documentId);
+            }
+
+            if (Array.isArray(updatedApplication.education?.transcripts)) {
+                updatedApplication.education.transcripts = updatedApplication.education.transcripts
+                    .filter((document) => document.documentId !== documentId);
+            }
+
+            if (Array.isArray(updatedApplication.homeState?.applicationTypes)) {
+                updatedApplication.homeState.applicationTypes = updatedApplication.homeState.applicationTypes
+                    .map((homeStateType) => ({
+                        ...homeStateType,
+                        militaryDocuments: (homeStateType.militaryDocuments || [])
+                            .filter((document) => document.documentId !== documentId),
+                    }));
+            }
+
+            updatedApplications[applicationId] = updatedApplication;
+
+            return ApplicationSerializer.fromServer(JSON.parse(JSON.stringify(updatedApplication)));
+        });
     }
 
     // Create Authenticated Licensee User application

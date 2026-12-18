@@ -99,6 +99,7 @@ export interface ApplicationLicense {
 }
 
 export interface ApplicationFile {
+    documentId?: string | null;
     filename?: string | null;
     sizeBytes?: number | null;
     s3Key?: string | null;
@@ -631,6 +632,7 @@ export class ApplicationFilesSerializer {
         if (Array.isArray(serverFiles)) {
             serverFiles.forEach((json) => {
                 const file: ApplicationFile = {
+                    documentId: json.documentId,
                     filename: json.filename,
                     sizeBytes: json.sizeBytes,
                     s3Key: json.s3Key,
@@ -646,6 +648,7 @@ export class ApplicationFilesSerializer {
 
     static toServer(files?: Array<ApplicationFile>): Array<any> {
         return (files || []).map((file) => deleteUndefinedProperties({
+            documentId: file.documentId || undefined,
             filename: file.filename,
             s3Key: file.s3Key || undefined,
             sizeBytes: file.sizeBytes,

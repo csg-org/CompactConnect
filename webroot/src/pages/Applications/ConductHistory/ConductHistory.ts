@@ -9,7 +9,7 @@ import {
     Component, mixins, toNative, Watch
 } from 'vue-facing-decorator';
 import { reactive, computed } from 'vue';
-import MixinApplicationSection from '@pages/Applications/_mixins/applicationSection.mixin';
+import MixinApplicationSection, { createMockPdfFile } from '@pages/Applications/_mixins/applicationSection.mixin';
 import ApplicationSectionLayout from '@components/ApplicationSectionLayout/ApplicationSectionLayout.vue';
 import ApplicationQuestionRow from '@components/ApplicationQuestionRow/ApplicationQuestionRow.vue';
 import ApplicationFileList from '@components/ApplicationFileList/ApplicationFileList.vue';
@@ -20,6 +20,7 @@ import InputCheckbox from '@components/Forms/InputCheckbox/InputCheckbox.vue';
 import InputFile from '@components/Forms/InputFile/InputFile.vue';
 import InputButton from '@components/Forms/InputButton/InputButton.vue';
 import {
+    Application,
     ApplicationAttestation,
     ApplicationConductConviction,
     ApplicationFile,
@@ -113,6 +114,7 @@ class ConductHistory extends mixins(MixinApplicationSection) {
     convictionEntries: Array<ConvictionEntry> = [];
     convictionCount = 0;
     existingDocuments: Array<ApplicationFile> = [];
+    removedDocumentIds: Array<string> = [];
     convictionAttestationId = convictionAttestationId;
 
     //
@@ -197,6 +199,7 @@ class ConductHistory extends mixins(MixinApplicationSection) {
 
         this.formData = reactive(formData);
         this.existingDocuments = [...(sectionData.documents || [])];
+        this.removedDocumentIds = [];
         this.initConvictionEntries(sectionData.convictions || []);
         this.updateNotesValidation();
         this.watchFormInputs();
@@ -286,6 +289,11 @@ class ConductHistory extends mixins(MixinApplicationSection) {
 
     removeExistingDocument(file: ApplicationFile): void {
         this.existingDocuments = this.existingDocuments.filter((document) => document !== file);
+
+        if (file.documentId && !this.removedDocumentIds.includes(file.documentId)) {
+            this.removedDocumentIds = [...this.removedDocumentIds, file.documentId];
+        }
+
         this.updateFormSubmitSuccess('');
     }
 
@@ -303,13 +311,20 @@ class ConductHistory extends mixins(MixinApplicationSection) {
         formData.notes.value = 'Mock explanation of conduct history.';
     }
 
+    mockPopulateFiles(): void {
+        this.populateMockFileInput(
+            this.formData.documents,
+            createMockPdfFile('mock-conduct-document.pdf')
+        );
+    }
+
     afterClearForm(): void {
         this.toggleFormInputs(this.convictionFormInputs, false);
         this.convictionEntries = [];
         this.convictionCount = 0;
     }
 
-    async prepSectionRequestData(): Promise<object> {
+    prepSectionRequestData(): object {
         const { formValues, isConvicted } = this;
         const attestations = this.prepAttestations([...this.attestations]);
         const convictionEntries = [...this.convictionEntries];
@@ -322,14 +337,36 @@ class ConductHistory extends mixins(MixinApplicationSection) {
             }))
             : [];
         const notes = this.valueOrEmpty(formValues.notes);
-        const documents = await this.prepFiles(this.existingDocuments, formValues.documents);
 
+        // PATCH leaves stored file lists untouched; document deletes & uploads run in syncSectionDocuments()
         return {
             attestations,
             convictions,
             notes,
-            documents,
         };
+    }
+
+    async syncSectionDocuments(): Promise<Application | null> {
+        const removedIds = [...this.removedDocumentIds];
+        const newFiles: Array<File> = this.formValues.documents || [];
+        let updatedApplication: Application | null = await removedIds.reduce<Promise<Application | null>>(
+            async (previous, documentId) => {
+                await previous;
+                const application = await this.deleteDocument(documentId);
+
+                this.removedDocumentIds = this.removedDocumentIds.filter((id) => id !== documentId);
+
+                return application;
+            },
+            Promise.resolve(null)
+        );
+
+        if (newFiles.length) {
+            await this.uploadFiles(newFiles, { section: ApplicationSection.CONDUCT_HISTORY });
+            updatedApplication = await this.refreshSavedApplication();
+        }
+
+        return updatedApplication;
     }
 
     //

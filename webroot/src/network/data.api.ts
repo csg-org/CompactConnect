@@ -772,11 +772,12 @@ export class DataApi {
 
     /**
      * POST Authenticated Licensee User application document upload intent.
-     * @param  {object}          data The upload intent request data (application ID + file names).
-     * @return {Promise<object>}      Intent response object containing presigned S3 urls & params per file.
+     * @param  {string}          applicationId The application ID.
+     * @param  {object}          data          Section, fileNames, and optional applicationType.
+     * @return {Promise<object>}               Intent response object containing documents[] with upload url & fields.
      */
-    public postUploadApplicationDocumentIntent(data: object) {
-        return applicationsDataApi.postUploadApplicationDocumentIntent(data);
+    public postUploadApplicationDocumentIntent(applicationId: string, data: any) {
+        return applicationsDataApi.postUploadApplicationDocumentIntent(applicationId, data);
     }
 
     /**
@@ -787,7 +788,17 @@ export class DataApi {
      * @return {Promise<object>}                    Document upload response object.
      */
     public postUploadApplicationDocument(postUrl: string, documentUploadData: any, file: File) {
-        return userDataApi.postUploadMilitaryAffiliationDocument(postUrl, documentUploadData, file);
+        return applicationsDataApi.postUploadApplicationDocument(postUrl, documentUploadData, file);
+    }
+
+    /**
+     * DELETE Authenticated Licensee User application document.
+     * @param  {string}               applicationId The application ID.
+     * @param  {string}               documentId    The document ID.
+     * @return {Promise<Application>}               The updated Application model instance.
+     */
+    public deleteApplicationDocument(applicationId: string, documentId: string) {
+        return applicationsDataApi.deleteApplicationDocument(applicationId, documentId);
     }
 
     /**

@@ -3238,6 +3238,7 @@ export const applicantApplications = [
             notes: 'Adding some files just in case.',
             documents: [
                 {
+                    documentId: 'doc-conduct-1',
                     filename: 'document_1.pdf',
                     sizeBytes: 2500000,
                     downloadUri: '/examples/military-document.pdf',
@@ -3387,6 +3388,7 @@ export const applicantApplications = [
             notes: 'Added a doc explaining the conviction',
             documents: [
                 {
+                    documentId: 'doc-conduct-2',
                     filename: 'document_1.pdf',
                     sizeBytes: 2500000,
                     downloadUri: '/examples/military-document.pdf',
@@ -3406,6 +3408,7 @@ export const applicantApplications = [
                     isActiveMilitary: true,
                     militaryDocuments: [
                         {
+                            documentId: 'doc-military-1',
                             filename: 'military_1.pdf',
                             sizeBytes: 1400000,
                             downloadUri: '/examples/military-document.pdf',
@@ -3696,11 +3699,13 @@ export const applicantApplications = [
             hasResidence: true,
             transcripts: [
                 {
+                    documentId: 'doc-transcript-1',
                     filename: 'transcript_1.pdf',
                     sizeBytes: 2500000,
                     downloadUri: '/examples/military-document.pdf',
                 },
                 {
+                    documentId: 'doc-transcript-2',
                     filename: 'transcript_2.pdf',
                     sizeBytes: 1700000,
                     downloadUri: '/examples/military-document.pdf',

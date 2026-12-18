@@ -2036,32 +2036,60 @@ describe('User Store Actions', async () => {
 
         const uploaded = await actions.uploadApplicationDocumentsRequest(
             { commit, dispatch },
-            { applicationId: '2', files }
+            { applicationId: '2', section: 'conductHistory', files }
         );
+
+        mockDataApi.resetCreatedApplications();
 
         expect(commit.calledOnce).to.equal(true);
         expect(commit.firstCall.args).to.matchPattern([MutationTypes.UPLOAD_APPLICATION_DOCUMENTS_REQUEST]);
         expect(dispatch.calledOnce).to.equal(true);
         expect(dispatch.firstCall.args[0]).to.equal('uploadApplicationDocumentsSuccess');
         expect(uploaded).to.matchPattern([
-            { filename: 'one.pdf', s3Key: _.isString, sizeBytes: 3 },
-            { filename: 'two.png', s3Key: _.isString, sizeBytes: 4 },
+            {
+                documentId: _.isString,
+                filename: 'one.pdf',
+                s3Key: _.isString,
+                sizeBytes: 3,
+            },
+            {
+                documentId: _.isString,
+                filename: 'two.png',
+                s3Key: _.isString,
+                sizeBytes: 4,
+            },
         ]);
     });
-    it('should successfully start upload application documents request (failed upload)', async () => {
+    it('should send applicationType for homeState uploads and clean up on S3 failure', async () => {
         const commit = sinon.spy();
         const dispatch = sinon.spy();
+        const intentSpy = sinon.spy(mockDataApi, 'postUploadApplicationDocumentIntent');
         const uploadStub = sinon.stub(mockDataApi, 'postUploadApplicationDocument').resolves({ status: 500 });
+        const deleteSpy = sinon.spy(mockDataApi, 'deleteApplicationDocument');
         let thrownError;
 
         await actions.uploadApplicationDocumentsRequest(
             { commit, dispatch },
-            { applicationId: '2', files: [new File(['one'], 'one.pdf', { type: 'application/pdf' })] }
+            {
+                applicationId: '2',
+                section: 'homeState',
+                applicationType: ApplicationType.APIT,
+                files: [new File(['one'], 'one.pdf', { type: 'application/pdf' })],
+            }
         ).catch((err) => {
             thrownError = err;
         });
+        intentSpy.restore();
         uploadStub.restore();
+        deleteSpy.restore();
+        mockDataApi.resetCreatedApplications();
 
+        expect(intentSpy.calledOnceWith('2', {
+            section: 'homeState',
+            applicationType: ApplicationType.APIT,
+            fileNames: ['one.pdf'],
+        })).to.equal(true);
+        expect(deleteSpy.calledOnce).to.equal(true);
         expect(dispatch.calledOnce).to.equal(true);
         expect(dispatch.firstCall.args[0]).to.equal('uploadApplicationDocumentsFailure');
         expect(thrownError).to.be.an('error').with.property('message', 'Document Upload Failed');
@@ -2074,7 +2102,11 @@ describe('User Store Actions', async () => {
 
         await actions.uploadApplicationDocumentsRequest(
             { commit, dispatch },
-            { applicationId: '2', files: [new File(['one'], 'one.pdf', { type: 'application/pdf' })] }
+            {
+                applicationId: '2',
+                section: 'conductHistory',
+                files: [new File(['one'], 'one.pdf', { type: 'application/pdf' })],
+            }
         ).catch((err) => {
             thrownError = err;
         });
@@ -2082,6 +2114,69 @@ describe('User Store Actions', async () => {
 
         expect(dispatch.firstCall.args[0]).to.equal('uploadApplicationDocumentsFailure');
         expect(thrownError).to.be.an('error').with.property('message', 'Missing fields for Document upload');
+    });
+    it('should successfully delete an application document', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id' }) };
+
+        const application = await actions.deleteApplicationDocumentRequest(
+            { commit, dispatch, state },
+            { applicationId: '2', documentId: 'doc-conduct-1' }
+        );
+
+        mockDataApi.resetCreatedApplications();
+
+        expect(commit.calledOnce).to.equal(true);
+        expect(commit.firstCall.args).to.matchPattern([MutationTypes.UPDATE_APPLICATION_REQUEST]);
+        expect(dispatch.calledOnce).to.equal(true);
+        expect(dispatch.firstCall.args).to.matchPattern(['updateApplicationSuccessLicensee', application]);
+        expect(application).to.be.an.instanceof(Application);
+        expect(application.conductHistory.documents).to.matchPattern([]);
+    });
+    it('should handle delete application document errors and user changes', async () => {
+        const commit = sinon.spy();
+        const dispatch = sinon.spy();
+        const state = { model: new LicenseeUser({ id: 'test-user-id-1' }) };
+        let thrownError;
+
+        await actions.deleteApplicationDocumentRequest(
+            { commit, dispatch, state },
+            { applicationId: 'missing-app', documentId: 'doc-1' }
+        ).catch((err) => {
+            thrownError = err;
+        });
+
+        expect(dispatch.firstCall.args[0]).to.equal('updateApplicationFailureLicensee');
+        expect(thrownError).to.be.an('error');
+
+        const staleDispatch = sinon.spy();
+        const staleRequest = actions.deleteApplicationDocumentRequest(
+            { commit, dispatch: staleDispatch, state },
+            { applicationId: '2', documentId: 'doc-conduct-1' }
+        );
+
+        state.model = new LicenseeUser({ id: 'test-user-id-2' });
+
+        const staleResult = await staleRequest;
+
+        mockDataApi.resetCreatedApplications();
+
+        expect(staleDispatch.notCalled).to.equal(true);
+        expect(staleResult).to.equal(null);
+
+        const staleErrorDispatch = sinon.spy();
+        const staleErrorRequest = actions.deleteApplicationDocumentRequest(
+            { commit, dispatch: staleErrorDispatch, state },
+            { applicationId: 'missing-app', documentId: 'doc-1' }
+        );
+
+        state.model = new LicenseeUser({ id: 'test-user-id-3' });
+
+        const staleErrorResult = await staleErrorRequest;
+
+        expect(staleErrorDispatch.notCalled).to.equal(true);
+        expect(staleErrorResult).to.equal(null);
     });
     it('should successfully start upload application documents success', () => {
         const commit = sinon.spy();

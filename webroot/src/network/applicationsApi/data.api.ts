@@ -16,14 +16,22 @@ import { config as envConfig } from '@plugins/EnvConfig/envConfig.plugin';
 import { CompactType } from '@models/Compact/Compact.model';
 import {
     Application,
+    ApplicationSection,
     ApplicationSerializer,
     ApplicationSubmitRequest,
-    ApplicationSubmitSerializer
+    ApplicationSubmitSerializer,
+    ApplicationType
 } from '@models/Application/Application.model';
 import { ApplicationConfigSerializer } from '@models/ApplicationConfig/ApplicationConfig.model';
 
 export interface DataApiInterface {
     api: AxiosInstance;
+}
+
+export interface ApplicationDocumentUploadIntentRequest {
+    section: ApplicationSection;
+    fileNames: Array<string>;
+    applicationType?: ApplicationType;
 }
 
 export const pendingPollConfig = {
@@ -248,13 +256,62 @@ export class ApplicationsDataApi implements DataApiInterface {
 
     /**
      * POST Authenticated Licensee User application document upload intent.
-     * @param  {object}          data The upload intent request data (application ID + file names).
-     * @return {Promise<object>}      The upload intent response, including S3 documentUploadFields per file.
+     * Stores the S3 key on the section and returns presigned S3 upload details per file.
+     * @param  {string}                                   applicationId The application ID.
+     * @param  {ApplicationDocumentUploadIntentRequest}   data          Section, fileNames, and optional applicationType.
+     * @return {Promise<object>}                                        The upload intent response with documents[].
      */
-    public async postUploadApplicationDocumentIntent(data: object) {
-        const serverResponse: any = await this.api.post(`/v1/provider-users/me/applications/documents`, data);
+    public async postUploadApplicationDocumentIntent(
+        applicationId: string,
+        data: ApplicationDocumentUploadIntentRequest
+    ) {
+        const serverResponse: any = await this.api.post(`${licenseeApplicationsPath}/${applicationId}/documents`, data);
 
         return serverResponse;
+    }
+
+    /**
+     * POST Upload Authenticated Licensee User application document bytes directly to S3.
+     * Copies all returned upload.fields onto multipart FormData and appends the file last.
+     * @param  {string}                 postUrl      The presigned S3 upload URL.
+     * @param  {Record<string, string>} uploadFields Presigned S3 policy fields returned by POST .../documents.
+     * @param  {File}                   file         The file to upload.
+     * @return {Promise<object>}                     The raw Axios response (HTTP 204 on success).
+     */
+    public async postUploadApplicationDocument(
+        postUrl: string,
+        uploadFields: Record<string, string>,
+        file: File
+    ) {
+        const formData = new FormData();
+
+        Object.entries(uploadFields || {}).forEach(([field, value]) => {
+            if (value !== undefined && value !== null) {
+                formData.append(field, value);
+            }
+        });
+        formData.append('file', file);
+
+        return axios.post(postUrl, formData, {
+            headers: {
+                Accept: '*/*',
+            },
+        });
+    }
+
+    /**
+     * DELETE Authenticated Licensee User application document.
+     * @param  {string}               applicationId The application ID.
+     * @param  {string}               documentId    The document ID.
+     * @return {Promise<Application>}               The updated Application model instance.
+     */
+    public async deleteApplicationDocument(applicationId: string, documentId: string) {
+        const serverResponse: any = await this.api.delete(
+            `${licenseeApplicationsPath}/${applicationId}/documents/${documentId}`
+        );
+        const response = ApplicationSerializer.fromServer(serverResponse);
+
+        return response;
     }
 
     /**

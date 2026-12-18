@@ -203,6 +203,7 @@ describe('Application model', () => {
             value: true,
         };
         const file = {
+            documentId: 'test-documentId',
             filename: 'test-filename',
             sizeBytes: 1,
             s3Key: 'test-s3Key',
@@ -419,6 +420,7 @@ describe('Application model', () => {
             value: true,
         };
         const file = {
+            documentId: 'test-documentId',
             filename: 'test-filename.pdf',
             sizeBytes: 1000,
             s3Key: 'test-s3Key/test-filename.pdf',
@@ -909,6 +911,12 @@ describe('Application model', () => {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
                 attestations: [getAttestation('conduct', false)],
                 notes: 'test-notes',
+                documents: [{
+                    documentId: 'doc-1',
+                    filename: 'conduct.pdf',
+                    s3Key: 'documents/conduct.pdf',
+                    sizeBytes: 1234,
+                }],
             },
             homeState: {
                 applicantStatus: ApplicantSectionStatus.COMPLETE,
@@ -917,6 +925,9 @@ describe('Application model', () => {
                     state: 'co',
                     startDate: '2020-01-15',
                     isActiveMilitary: false,
+                    militaryDocuments: [{
+                        filename: 'orders.pdf',
+                    }],
                 }],
                 attestations: [getAttestation('homeState', null)],
             },
@@ -962,7 +973,12 @@ describe('Application model', () => {
             attestations: [getTransmitAttestation('conduct', false)],
             convictions: [],
             notes: 'test-notes',
-            documents: [],
+            documents: [{
+                documentId: 'doc-1',
+                filename: 'conduct.pdf',
+                s3Key: 'documents/conduct.pdf',
+                sizeBytes: 1234,
+            }],
         });
         expect(transmit.homeState).to.matchPattern({
             applicationTypes: [{
@@ -970,7 +986,9 @@ describe('Application model', () => {
                 state: 'co',
                 startDate: '2020-01-15',
                 isActiveMilitary: false,
-                militaryDocuments: [],
+                militaryDocuments: [{
+                    filename: 'orders.pdf',
+                }],
             }],
             attestations: [getTransmitAttestation('homeState', null)],
         });

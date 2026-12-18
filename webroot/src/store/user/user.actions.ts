@@ -303,30 +303,63 @@ export default {
         });
     },
     // UPLOAD LICENSEE APPLICATION DOCUMENTS
-    uploadApplicationDocumentsRequest: async ({ commit, dispatch }, { applicationId, files = [] }) => {
+    uploadApplicationDocumentsRequest: async (
+        { commit, dispatch },
+        {
+            applicationId,
+            section,
+            applicationType,
+            files = [],
+        }
+    ) => {
         commit(MutationTypes.UPLOAD_APPLICATION_DOCUMENTS_REQUEST);
 
         const fileNames = files.map((file: File) => file.name);
+        const intentRequest: any = {
+            section,
+            fileNames,
+        };
 
-        return dataApi.postUploadApplicationDocumentIntent({ applicationId, fileNames }).then(async (intent) => {
-            const documentUploadFields = intent?.documentUploadFields || [];
+        if (applicationType) {
+            intentRequest.applicationType = applicationType;
+        }
 
-            const uploadedFiles = await Promise.all(files.map((file: File, index: number) => {
-                const { url: postUrl, fields: uploadFields } = documentUploadFields[index] || {};
+        return dataApi.postUploadApplicationDocumentIntent(applicationId, intentRequest).then(async (intent) => {
+            const documents = intent?.documents || [];
+
+            const uploadedFiles = await Promise.all(files.map(async (file: File, index: number) => {
+                const { documentId, s3Key, upload } = documents[index] || {};
+                const { url: postUrl, fields: uploadFields } = upload || {};
 
                 if (!postUrl || !uploadFields) {
                     throw new Error('Missing fields for Document upload');
                 }
 
-                return dataApi.postUploadApplicationDocument(postUrl, { ...uploadFields }, file)
-                    .then((uploadServerResponse) => {
-                        if (uploadServerResponse?.status !== 204) {
-                            throw new Error('Document Upload Failed');
-                        }
+                try {
+                    const uploadServerResponse = await dataApi.postUploadApplicationDocument(
+                        postUrl,
+                        { ...uploadFields },
+                        file
+                    );
 
-                        // The presigned S3 POST key is the object key the server stores for the file
-                        return { filename: file.name, s3Key: uploadFields.key, sizeBytes: file.size };
-                    });
+                    if (uploadServerResponse?.status !== 204) {
+                        throw new Error('Document Upload Failed');
+                    }
+
+                    return {
+                        documentId,
+                        filename: file.name,
+                        s3Key: s3Key || uploadFields.key,
+                        sizeBytes: file.size,
+                    };
+                } catch (uploadError) {
+                    if (documentId) {
+                        // Best-effort cleanup since POST /documents already stored the S3 key on the section
+                        await dataApi.deleteApplicationDocument(applicationId, documentId).catch(() => null);
+                    }
+
+                    throw uploadError;
+                }
             }));
 
             dispatch('uploadApplicationDocumentsSuccess');
@@ -343,6 +376,29 @@ export default {
     },
     uploadApplicationDocumentsFailure: ({ commit }, error: Error) => {
         commit(MutationTypes.UPLOAD_APPLICATION_DOCUMENTS_FAILURE, error);
+    },
+    // DELETE LICENSEE APPLICATION DOCUMENT
+    deleteApplicationDocumentRequest: async ({ commit, dispatch, state }, { applicationId, documentId }) => {
+        const requestUserId = state.model?.id;
+
+        commit(MutationTypes.UPDATE_APPLICATION_REQUEST);
+        return dataApi.deleteApplicationDocument(applicationId, documentId).then((application) => {
+            const isRequestUserCurrent = state.model?.id === requestUserId;
+
+            if (isRequestUserCurrent) {
+                dispatch('updateApplicationSuccessLicensee', application);
+            }
+
+            return (isRequestUserCurrent) ? application : null;
+        }).catch((error) => {
+            if (state.model?.id === requestUserId) {
+                dispatch('updateApplicationFailureLicensee', error);
+
+                throw error;
+            }
+
+            return null;
+        });
     },
     // GET APPLICATION CONFIG
     getApplicationConfigRequest: async ({ commit, dispatch }, { compact }) => {
