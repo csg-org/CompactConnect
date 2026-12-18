@@ -39,6 +39,7 @@ class Applications:
         self.resubmit_resource = self.application_resource.add_resource('resubmit')
         # /v1/compacts/{compact}/provider-users/applications/{applicationId}/documents
         self.documents_resource = self.application_resource.add_resource('documents')
+        self.document_resource = self.documents_resource.add_resource('{documentId}')
         # /v1/compacts/{compact}/provider-users/applications/{applicationId}/payment
         self.payment_resource = self.application_resource.add_resource('payment')
 
@@ -138,6 +139,16 @@ class Applications:
                 MethodResponse(
                     status_code='200',
                     response_models={'application/json': self.api_model.application_documents_response_model},
+                ),
+            ],
+            **self._method_options(),
+        )
+        self.document_resource.add_method(
+            'DELETE',
+            method_responses=[
+                MethodResponse(
+                    status_code='200',
+                    response_models={'application/json': self.api_model.application_response_model},
                 ),
             ],
             **self._method_options(),

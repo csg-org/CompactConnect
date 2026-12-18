@@ -177,28 +177,20 @@ class ApplicationWalk:
 
     def create(self) -> str:
         self.open()
-        body = json.loads(json.dumps(SECTION_BODIES))
+        self.save(json.loads(json.dumps(SECTION_BODIES)))
         uploaded = [
             self._upload_section_file(section, field_name, content, filename)
             for section, field_name, content, filename in _SECTION_FILES
         ]
-        for section, field_name, document, _content in uploaded:
-            if section == 'homeState':
-                body['homeState']['applicationTypes'][0][field_name] = [document]
-            else:
-                body[section][field_name] = [document]
-        self.save(body)
         self._assert_uploaded_documents(uploaded)
         logger.info('Created application %s', self.application_id)
         return self.application_id
 
     def _upload_section_file(self, section: str, field_name: str, content: bytes, filename: str):
-        posted = self._call(
-            'POST',
-            f'/{self.application_id}/documents',
-            'applicant',
-            {'section': section, 'fileNames': [filename]},
-        )
+        body = {'section': section, 'fileNames': [filename]}
+        if section == 'homeState':
+            body['applicationType'] = 'apit'
+        posted = self._call('POST', f'/{self.application_id}/documents', 'applicant', body)
         document = posted['documents'][0]
         upload = document['upload']
         response = requests.post(
@@ -211,8 +203,7 @@ class ApplicationWalk:
             raise SmokeTestFailureException(
                 f'Failed to upload {filename} for {section}. Response: {response.status_code} {response.text}'
             )
-        stored = {'filename': document['filename'], 's3Key': document['s3Key'], 'sizeBytes': len(content)}
-        return section, field_name, stored, content
+        return section, field_name, document, content
 
     def _assert_uploaded_documents(self, uploaded: list) -> None:
         for role in ('applicant', 'admin'):
@@ -225,8 +216,8 @@ class ApplicationWalk:
                     listed = application['homeState']['applicationTypes'][0][field_name]
                 else:
                     listed = application[section][field_name]
-                match = next(item for item in listed if item['filename'] == document['filename'])
-                if match.get('sizeBytes') != len(content) or not match.get('downloadUri'):
+                match = next(item for item in listed if item.get('documentId') == document['documentId'])
+                if not match.get('downloadUri'):
                     raise SmokeTestFailureException(f'{role} {section} document was {match}')
                 downloaded = requests.get(match['downloadUri'], timeout=30)
                 if downloaded.status_code != 200 or downloaded.content != content:

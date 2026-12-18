@@ -1134,6 +1134,7 @@ class ApplicationClient:
         sections: Mapping,
         *,
         actor_provider_id: str,
+        retain_documents: bool = True,
     ) -> ApplicationSnapshot:
         """Merge every included section while the applicant is allowed to edit.
 
@@ -1166,6 +1167,10 @@ class ApplicationClient:
                 if current is None:
                     raise CCNotFoundException('Application section not found')
                 merged = _merge_section_data(current.get('data'), body)
+                if retain_documents:
+                    from cc_common.applicants.documents import retain_uploaded_documents
+
+                    merged = retain_uploaded_documents(section_name.value, current.get('data'), merged, body)
                 merged.pop('attestations', None)
                 section_updates.append(
                     self._section_data_update(

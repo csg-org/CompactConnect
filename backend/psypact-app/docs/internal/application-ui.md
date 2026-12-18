@@ -88,7 +88,8 @@ All routes are under `/v1/compacts/psypact/provider-users/applications`. A pract
 | POST | `/v1/compacts/psypact/provider-users/applications` | create | 200 application, or 202 |
 | GET | `.../applications/{applicationId}` | — | 200 application |
 | PATCH | `.../applications/{applicationId}` | sections | 200 application |
-| POST | `.../applications/{applicationId}/documents` | `{ "section", "fileNames" }` | 200 upload targets |
+| POST | `.../applications/{applicationId}/documents` | `{ "section", "fileNames", "applicationType"? }` | 200 upload targets |
+| DELETE | `.../applications/{applicationId}/documents/{documentId}` | — | 200 application |
 | POST | `.../applications/{applicationId}/payment` | payment | 200 or 202 |
 | POST | `.../applications/{applicationId}/submit` | `{ "requestId"?: string }` | 400 |
 | POST | `.../applications/{applicationId}/resubmit` | `{ "requestId"?: string }` | 200 or 202 |
@@ -115,11 +116,13 @@ An omitted section is left unchanged. An included empty object replaces that sec
 
 Education, conduct history, home state, acknowledgements, and payment include an `attestations` array. Each object is `{ "attestationId", "text", "version", "value" }`. `version` is an integer. `value` is `null` until the practitioner answers, then `true` or `false`. Send `attestationId` and `value` to save an answer. The stored text and version stay the ones copied when the application was created. Omitting the array leaves the answers unchanged. Sending only that array does not clear the other fields in the section.
 
-Request uploads with `POST .../documents`. The body is `{ "section", "fileNames" }`. `section` is `conductHistory`, `education`, or `homeState`. The response lists `{ "filename", "s3Key", "upload" }`. POST the file to `upload.url` with `upload.fields`, then save the key on the section.
+Upload while `stateName` is `Started` or an `AwaitingApplicantFrom*` node. `POST .../documents` stores the S3 key and returns `{ "documents": [ { "documentId", "filename", "s3Key", "upload" } ] }`. `section` is `conductHistory`, `education`, or `homeState`. Home state also sends `applicationType` of `apit` or `tap`, and that type must already be saved. Send 1–10 names of at most 150 characters, with no `/` or `\`, ending in `pdf`, `jpg`, `jpeg`, `png`, or `docx`.
 
-Files are written as `{ "filename", "s3Key", "sizeBytes" }`. A later GET returns `{ "filename", "sizeBytes", "downloadUri" }`. `downloadUri` is a new presigned URL on each read, for the practitioner and for staff, and it expires after 2 hours.
+`POST` the file to `upload.url` as `multipart/form-data` within 10 minutes. Copy `upload.fields` onto the form, then append the file as the last part, named `file`. Success is HTTP 204. The file must be 1 byte through 10 MB. `GET` of `downloadUri` succeeds after that post.
 
-`conductHistory.documents` sits next to `notes`. `education` uses `transcripts`. `homeState` uses `applicationTypes[].militaryDocuments`. Each section holds at most 10 files. Home state counts military documents across application types. Allowed types are `pdf`, `jpg`, `jpeg`, `png`, and `docx`. Each file is from 1 byte through 10 MB. One request accepts at most 10 names.
+`conductHistory` uses `documents`, next to `notes`. `education` uses `transcripts`. `homeState` uses `applicationTypes[].militaryDocuments`. Each section holds at most 10 files, including one whose bytes have not arrived. Home state counts military documents across application types. A form save leaves these lists in place. Removing a home-state application type that still has military documents returns an error. `DELETE .../documents/{documentId}` removes one file.
+
+A read returns `{ "documentId", "filename", "downloadUri" }`. `downloadUri` is new on each practitioner or staff GET of the application and expires after 2 hours. The practitioner list includes it. The staff list does not.
 
 ### Practitioner response
 
@@ -175,7 +178,7 @@ Each item is a summary, not the full application:
 
 ### Staff response
 
-The staff GET is the practitioner application, including `authorizationPayment`, plus:
+The staff GET is the practitioner application, including `authorizationPayment` and section files with `downloadUri`, plus:
 
 - `stateName`, `providerId`
 - `assignedFirstReviewerMetadata`, `assignedSecondReviewerMetadata`, `assignedFinalReviewerMetadata`

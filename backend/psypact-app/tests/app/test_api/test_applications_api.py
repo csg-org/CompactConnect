@@ -109,6 +109,14 @@ class TestApplicationsApi(TestApi):
             model_name='V1PostApplicationDocumentsRequestModel',
             required=['section', 'fileNames'],
         )
+        self._assert_method(
+            api_template,
+            api_stack,
+            resource=applications.document_resource,
+            method='DELETE',
+            authorizer_id=authorizer_id,
+            integration=integration,
+        )
         applicant_policy = self._role_policy(
             lambda_template,
             api_lambda_stack,
@@ -126,6 +134,7 @@ class TestApplicationsApi(TestApi):
         )
         self.assertIn('s3:GetObject', applicant_policy)
         self.assertIn('s3:PutObject', applicant_policy)
+        self.assertIn('s3:DeleteObject', applicant_policy)
         self.assertIn('s3:GetObject', staff_policy)
         self.assertNotIn('s3:PutObject', staff_policy)
         self.assertIn('s3:GetObject', payment_policy)
