@@ -398,7 +398,12 @@ describe('ConductHistory page', async () => {
         const refreshCallsBeforeResolve = dispatchStub.getCalls()
             .filter((call) => call.args[0] === 'user/getApplicationRequestLicensee').length;
 
-        resolveUpload?.([{ documentId: 'doc-old', filename: 'old-app.pdf' }]);
+        resolveUpload?.({
+            uploadedFiles: [{ documentId: 'doc-old', filename: 'old-app.pdf' }],
+            failedFiles: [],
+            outcomes: [],
+            error: null,
+        });
         await submitPromise;
 
         const refreshCallsAfterResolve = dispatchStub.getCalls()
@@ -410,5 +415,92 @@ describe('ConductHistory page', async () => {
         expect((component.formData.documents.value as any).map((file: File) => file.name))
             .to.matchPattern(['new-app.pdf']);
         expect(refreshCallsAfterResolve).to.equal(refreshCallsBeforeResolve);
+    });
+    it('should ignore a stale PATCH after navigating away and back to the same application', async () => {
+        const wrapper = await mountPage('2');
+        const component = wrapper.vm;
+        const originalDispatch = store.dispatch.bind(store);
+        let resolvePatch: ((value: any) => void) | null = null;
+        const pendingPatch = new Promise((resolve) => {
+            resolvePatch = resolve;
+        });
+        const dispatchStub = sinon.stub(store, 'dispatch').callsFake((type: any, payload?: any) => {
+            if (type === 'user/updateApplicationRequestLicensee') {
+                return pendingPatch;
+            }
+
+            return originalDispatch(type, payload);
+        });
+
+        component.removeExistingDocument(component.existingDocuments[0]);
+
+        const submitPromise = component.handleSubmit();
+
+        await nextTick();
+
+        // Navigate away to application '1' and back to application '2' (recreating formData for the same ID)
+        await component.$router.push({
+            name: 'ApplicationConductHistory',
+            params: { compact: CompactType.PSYPACT, applicationId: '1' },
+        });
+        await component.$router.push({
+            name: 'ApplicationConductHistory',
+            params: { compact: CompactType.PSYPACT, applicationId: '2' },
+        });
+        await component.fetchApplication();
+        await nextTick();
+
+        resolvePatch?.(component.application);
+        await submitPromise;
+        dispatchStub.restore();
+
+        expect(dispatchStub.calledWith('user/deleteApplicationDocumentRequest')).to.equal(false);
+        expect(component.isFormSuccessful).to.equal(false);
+    });
+    it('should retain succeeded files and keep only failed files selected on partial upload failure', async () => {
+        const wrapper = await mountPage('2');
+        const component = wrapper.vm;
+        const goodFile = new File(['good'], 'good.pdf', { type: 'application/pdf' });
+        const badFile = new File(['bad'], 'bad.pdf', { type: 'application/pdf' });
+
+        await component.remountFormInputs();
+        component.setFileInputFiles(component.formData.documents, [goodFile, badFile]);
+        await nextTick();
+
+        const uploadStub = sinon.stub(mockDataApi, 'postUploadApplicationDocument');
+        const intentSpy = sinon.spy(mockDataApi, 'postUploadApplicationDocumentIntent');
+        const refreshSpy = sinon.spy(mockDataApi, 'getAuthenticatedLicenseeApplication');
+
+        uploadStub.onFirstCall().resolves({ status: 204 });
+        uploadStub.onSecondCall().resolves({ status: 500 });
+        uploadStub.onThirdCall().resolves({ status: 204 });
+
+        await component.handleSubmit();
+        await nextTick();
+
+        expect(component.isFormSuccessful).to.equal(false);
+        expect(component.isFormError).to.equal(true);
+        expect(component.formData.submit.errorMessage).to.equal('Document Upload Failed');
+        expect(refreshSpy.callCount).to.equal(0);
+        expect(component.existingDocuments.map((file) => file.filename)).to.include('good.pdf');
+        expect(component.existingDocuments.map((file) => file.filename)).to.not.include('bad.pdf');
+        expect((component.formData.documents.value as any).map((file: File) => file.name))
+            .to.matchPattern(['bad.pdf']);
+        expect(wrapper.findAll('.documents-card .selected-file .file-name').map((node) => node.text()))
+            .to.matchPattern(['bad.pdf']);
+
+        // Retry Save: only bad.pdf should be uploaded, and refresh runs once all succeed
+        await component.handleSubmit();
+        uploadStub.restore();
+        intentSpy.restore();
+        refreshSpy.restore();
+
+        expect(intentSpy.callCount).to.equal(2);
+        expect(intentSpy.secondCall.args[1].fileNames).to.matchPattern(['bad.pdf']);
+        expect(refreshSpy.callCount).to.equal(1);
+        expect(component.isFormSuccessful).to.equal(true);
+        expect(component.application.conductHistory.documents.map((file) => file.filename))
+            .to.include('good.pdf')
+            .and.include('bad.pdf');
     });
 });

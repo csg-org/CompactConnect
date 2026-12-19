@@ -300,29 +300,51 @@ class HomeState extends mixins(MixinApplicationSection) {
         );
 
         if (uploads.length && this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+            const uploadErrors: Array<Error> = [];
+
             await uploads.reduce<Promise<any>>(
                 async (previous, { type, files }) => {
                     await previous;
-                    const uploadedFiles = await this.uploadFiles(files, {
+
+                    if (!this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                        return null;
+                    }
+
+                    const {
+                        uploadedFiles,
+                        failedFiles,
+                        error,
+                    } = await this.uploadFiles(files, {
                         section: ApplicationSection.HOME_STATE,
                         applicationType: type,
                     });
 
                     if (this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
-                        this.existingDocuments = {
-                            ...this.existingDocuments,
-                            [type]: [...(this.existingDocuments[type] || []), ...uploadedFiles],
-                        };
+                        if (uploadedFiles.length) {
+                            this.existingDocuments = {
+                                ...this.existingDocuments,
+                                [type]: [...(this.existingDocuments[type] || []), ...uploadedFiles],
+                            };
+                        }
+
                         this.updateMilitaryDocumentsValidation(type);
-                        this.clearFileInput(this.formInputFor(type, 'MilitaryDocuments'));
+                        this.setFileInputFiles(this.formInputFor(type, 'MilitaryDocuments'), failedFiles);
                     }
 
-                    return uploadedFiles;
+                    if (error) {
+                        uploadErrors.push(error);
+                    }
+
+                    return null;
                 },
                 Promise.resolve()
             );
 
             if (this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                if (uploadErrors.length) {
+                    throw uploadErrors[0];
+                }
+
                 updatedApplication = await this.refreshSavedApplication();
             }
         }

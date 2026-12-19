@@ -13,7 +13,6 @@ import {
     Application,
     ApplicationAttestation,
     ApplicationAttestationsSerializer,
-    ApplicationFile,
     ApplicationReview,
     ApplicationSection,
     ApplicationType,
@@ -22,6 +21,7 @@ import {
 } from '@models/Application/Application.model';
 import { FormInput } from '@models/FormInput/FormInput.model';
 import { State } from '@models/State/State.model';
+import { ApplicationDocumentUploadBatchResult } from '@store/user/user.actions';
 import Joi from 'joi';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import moment from 'moment';
@@ -105,6 +105,7 @@ class MixinApplicationSection extends mixins(MixinForm) {
     isFormReady = false;
     isPageActive = true;
     saveApplicationId = '';
+    activeSaveFormData: Record<string, FormInput> | null = null;
     formRenderKey = 0;
     watchedFormKeys: Array<string> = [];
 
@@ -403,11 +404,16 @@ class MixinApplicationSection extends mixins(MixinForm) {
     async uploadFiles(
         files: Array<File> = [],
         config: { section?: ApplicationSection, applicationType?: ApplicationType } = {}
-    ): Promise<Array<ApplicationFile>> {
-        let uploadedFiles: Array<ApplicationFile> = [];
+    ): Promise<ApplicationDocumentUploadBatchResult> {
+        let result: ApplicationDocumentUploadBatchResult = {
+            uploadedFiles: [],
+            failedFiles: [],
+            outcomes: [],
+            error: null,
+        };
 
         if (files.length) {
-            uploadedFiles = await this.$store.dispatch('user/uploadApplicationDocumentsRequest', {
+            result = await this.$store.dispatch('user/uploadApplicationDocumentsRequest', {
                 applicationId: this.saveApplicationId || this.applicationId,
                 section: config.section || this.sectionKey,
                 applicationType: config.applicationType,
@@ -415,7 +421,7 @@ class MixinApplicationSection extends mixins(MixinForm) {
             });
         }
 
-        return uploadedFiles;
+        return result;
     }
 
     async deleteDocument(documentId: string): Promise<Application | null> {
@@ -437,22 +443,26 @@ class MixinApplicationSection extends mixins(MixinForm) {
         return application;
     }
 
-    clearFileInput(formInput?: FormInput): void {
+    setFileInputFiles(formInput?: FormInput, files: Array<File> = []): void {
         if (formInput) {
             const fileInput = (this.$el?.querySelector?.(`input#${formInput.id}`)
                 || document.getElementById(formInput.id)) as HTMLInputElement | null;
 
-            formInput.value = [] as any;
-
             if (fileInput) {
                 /* istanbul ignore if */
                 if (typeof DataTransfer === 'function') {
-                    fileInput.files = new DataTransfer().files;
+                    const container = new DataTransfer();
+
+                    files.forEach((file) => container.items.add(file));
+                    fileInput.files = container.files;
                 } else {
-                    Object.defineProperty(fileInput, 'files', { value: [], configurable: true });
+                    Object.defineProperty(fileInput, 'files', { value: [...files], configurable: true });
                 }
 
                 fileInput.dispatchEvent(new Event('change'));
+            } else {
+                formInput.value = [...files] as any;
+                formInput.validate();
             }
         }
     }
@@ -505,25 +515,7 @@ class MixinApplicationSection extends mixins(MixinForm) {
     }
 
     populateMockFileInput(formInput: FormInput, file: File): void {
-        const fileInput = (this.$el?.querySelector?.(`input#${formInput.id}`)
-            || document.getElementById(formInput.id)) as HTMLInputElement | null;
-
-        if (fileInput) {
-            /* istanbul ignore if */
-            if (typeof DataTransfer === 'function') {
-                const container = new DataTransfer();
-
-                container.items.add(file);
-                fileInput.files = container.files;
-            } else {
-                Object.defineProperty(fileInput, 'files', { value: [file], configurable: true });
-            }
-
-            fileInput.dispatchEvent(new Event('change'));
-        } else {
-            formInput.value = [file] as any;
-            formInput.validate();
-        }
+        this.setFileInputFiles(formInput, [file]);
     }
 
     clearableFormInputs(): Array<FormInput> { // Section pages override this to include hidden conditional inputs.
@@ -618,9 +610,10 @@ class MixinApplicationSection extends mixins(MixinForm) {
         this.validateAll({ asTouched: true });
 
         if (this.isFormValid && this.isSaveEnabled) {
-            const { applicationId } = this;
+            const { applicationId, formData: targetFormData } = this;
 
             this.saveApplicationId = applicationId;
+            this.activeSaveFormData = targetFormData;
             this.startFormLoading();
 
             try {
@@ -632,7 +625,7 @@ class MixinApplicationSection extends mixins(MixinForm) {
                     },
                 });
 
-                if (application && this.isPageActive && applicationId === this.applicationId) {
+                if (application && this.isCurrentSaveForm(applicationId, targetFormData)) {
                     const syncedApplication = await this.syncSectionDocuments();
 
                     if (syncedApplication) {
@@ -640,7 +633,7 @@ class MixinApplicationSection extends mixins(MixinForm) {
                     }
                 }
 
-                if (application && this.isPageActive && applicationId === this.applicationId) {
+                if (application && this.isCurrentSaveForm(applicationId, targetFormData)) {
                     this.fetchedApplication = application;
                     this.initFormInputs();
                     this.formRenderKey += 1;
@@ -651,12 +644,15 @@ class MixinApplicationSection extends mixins(MixinForm) {
                     (this.$el.querySelector('#section-continue-button') as HTMLElement)?.focus();
                 }
             } catch (err: any) {
-                if (this.isPageActive && applicationId === this.applicationId) {
+                if (this.isCurrentSaveForm(applicationId, targetFormData)) {
                     this.setError(err?.message || this.$t('serverErrors.networkError'));
                 }
             } finally {
-                this.saveApplicationId = '';
-                this.endFormLoading();
+                if (this.activeSaveFormData === targetFormData) {
+                    this.saveApplicationId = '';
+                    this.activeSaveFormData = null;
+                    this.endFormLoading();
+                }
             }
         }
     }
