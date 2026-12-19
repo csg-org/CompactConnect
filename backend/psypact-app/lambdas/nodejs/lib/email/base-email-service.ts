@@ -210,7 +210,7 @@ export abstract class BaseEmailService {
                 'props': {
                     'width': null,
                     'height': 100,
-                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/compact-connect-logo-final.png`,
+                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/psypact-logo.png`,
                     'alt': '',
                     'linkHref': null,
                     'contentAlignment': 'middle'
@@ -313,7 +313,7 @@ export abstract class BaseEmailService {
                 'props': {
                     'width': null,
                     'height': 100,
-                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/compact-connect-logo-final.png`,
+                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/psypact-logo.png`,
                     'alt': '',
                     'linkHref': null,
                     'contentAlignment': 'middle'
@@ -373,7 +373,7 @@ export abstract class BaseEmailService {
                 'props': {
                     'width': null,
                     'height': 100,
-                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/compact-connect-logo-final.png`,
+                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/psypact-logo.png`,
                     'alt': '',
                     'linkHref': null,
                     'contentAlignment': 'middle'

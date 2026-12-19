@@ -228,7 +228,7 @@ describe('EmailNotificationService', () => {
                             Body: {
                                 Html: {
                                     Charset: 'UTF-8',
-                                    Data: expect.stringContaining('src=\"https://app.test.compactconnect.org/img/email/compact-connect-logo-final.png\"')
+                                    Data: expect.stringContaining('src=\"https://app.test.compactconnect.org/img/email/psypact-logo.png\"')
                                 }
                             },
                             Subject: {
