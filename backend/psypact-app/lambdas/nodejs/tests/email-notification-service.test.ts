@@ -170,7 +170,7 @@ describe('EmailNotificationServiceLambda', () => {
                     }
                 }
             },
-            FromEmailAddress: 'CompactConnect <noreply@example.org>'
+            FromEmailAddress: 'Psypact <noreply@example.org>'
         });
     });
 
@@ -504,7 +504,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             }
             );
         });
@@ -547,7 +547,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
 
             });
         });
@@ -617,7 +617,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -784,7 +784,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -835,7 +835,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -891,7 +891,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -963,7 +963,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -1055,7 +1055,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -1128,7 +1128,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -1195,7 +1195,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -1266,7 +1266,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -1335,7 +1335,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -1407,7 +1407,7 @@ describe('EmailNotificationServiceLambda', () => {
                             Data: 'Privilege Encumbrance Lifted Notification - John Doe'
                         }
                     }},
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -1471,7 +1471,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
 
             // Get the actual HTML content for detailed validation
@@ -1545,7 +1545,7 @@ describe('EmailNotificationServiceLambda', () => {
                             Data: 'Email Address Changed - CompactConnect'
                         }
                     }},
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
 
             // Get the actual HTML content for detailed validation
@@ -1617,7 +1617,7 @@ describe('EmailNotificationServiceLambda', () => {
                             Data: 'Confirm Account Recovery - CompactConnect'
                         }
                     }},
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
 
             // Get the actual HTML content for detailed validation
@@ -1707,7 +1707,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
 
             // Get the actual HTML content for detailed validation
@@ -1768,7 +1768,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
 
             // Get the actual HTML content for detailed validation
@@ -1856,7 +1856,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -1948,7 +1948,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -2038,7 +2038,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 
@@ -2130,7 +2130,7 @@ describe('EmailNotificationServiceLambda', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
         });
 

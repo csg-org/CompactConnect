@@ -22,6 +22,7 @@ from common_constructs.stack import AppStack
 from constructs import Construct
 
 from stacks.backup_infrastructure_stack import BackupInfrastructureStack
+from stacks.email_display_name import psypact_email_display_name
 from stacks.persistent_stack.application_table import ApplicationTable
 from stacks.persistent_stack.bulk_uploads_bucket import BulkUploadsBucket
 from stacks.persistent_stack.compact_configuration_table import CompactConfigurationTable
@@ -167,6 +168,7 @@ class PersistentStack(AppStack):
             notification_from_email = f'no-reply@{self.hosted_zone.zone_name}'
             user_pool_email_settings = UserPoolEmail.with_ses(
                 from_email=notification_from_email,
+                from_name=psypact_email_display_name(environment_name),
                 ses_verified_domain=self.hosted_zone.zone_name,
                 configuration_set_name=self.user_email_notifications.config_set.configuration_set_name,
             )
@@ -398,6 +400,7 @@ class PersistentStack(AppStack):
             memory_size=1024,
             environment={
                 'FROM_ADDRESS': from_address,
+                'FROM_DISPLAY_NAME': psypact_email_display_name(self.environment_name),
                 'COMPACT_CONFIGURATION_TABLE_NAME': self.compact_configuration_table.table_name,
                 'TRANSACTION_REPORTS_BUCKET_NAME': self.transaction_reports_bucket.bucket_name,
                 'UI_BASE_PATH_URL': self.get_ui_base_path_url(),
@@ -469,9 +472,10 @@ class PersistentStack(AppStack):
                 ),
             )
 
-        # Two statements so either display name is allowed during migration from "Compact Connect" to "CompactConnect".
-        # TODO: Remove the "Compact Connect" display name once all Lambda code exclusively uses "CompactConnect".  # noqa: FIX002, E501
-        for display_name in ('Compact Connect', 'CompactConnect'):
+        # Keep the previous display names for this deploy so a function still running the old code is not denied.
+        # TODO: Remove "Compact Connect" and "CompactConnect" once this code is the only sender.  # noqa: FIX002, E501
+        display_names = ('Compact Connect', 'CompactConnect', psypact_email_display_name(self.environment_name))
+        for display_name in display_names:
             lambda_function.role.add_to_principal_policy(
                 PolicyStatement(
                     actions=['ses:SendEmail', 'ses:SendRawEmail'],
