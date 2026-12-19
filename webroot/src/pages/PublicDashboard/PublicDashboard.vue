@@ -287,7 +287,7 @@
                 </template>
             </div>
             <div class="dashboard-footer">
-                <router-link :to="{ name: 'MfaResetStartLicensee' }" class="footer-link">
+                <router-link v-if="!$isAppModePsyPact" :to="{ name: 'MfaResetStartLicensee' }" class="footer-link">
                     {{ $t('account.lockedOut') }}
                 </router-link>
                 <router-link :to="{ name: 'PrivacyPolicy' }" class="footer-link">

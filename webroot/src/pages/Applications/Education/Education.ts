@@ -18,7 +18,11 @@ import InputDate from '@components/Forms/InputDate/InputDate.vue';
 import InputPhone from '@components/Forms/InputPhone/InputPhone.vue';
 import InputCheckbox from '@components/Forms/InputCheckbox/InputCheckbox.vue';
 import InfoCircleIcon from '@components/Icons/InfoCircle/InfoCircle.vue';
-import { ApplicationAccreditingContact, ApplicationSection } from '@models/Application/Application.model';
+import {
+    ApplicationAccreditingContact,
+    ApplicationAttestation,
+    ApplicationSection
+} from '@models/Application/Application.model';
 import { FormInput } from '@models/FormInput/FormInput.model';
 import Joi from 'joi';
 
@@ -67,9 +71,12 @@ class Education extends mixins(MixinApplicationSection) {
         return this.formData.isAccreditedByAuthority?.value === false;
     }
 
+    get contactAttestations(): Array<ApplicationAttestation> {
+        return this.sectionData.attestations || [];
+    }
+
     get contactAttestationKeys(): Array<string> {
-        return (this.accreditingContact.attestations || [])
-            .map((attestation) => this.getAttestationKey(attestation, 'contact'));
+        return this.contactAttestations.map((attestation) => this.getAttestationKey(attestation, 'contact'));
     }
 
     get contactAttestationInputs(): Array<FormInput> {
@@ -183,7 +190,6 @@ class Education extends mixins(MixinApplicationSection) {
                 name: 'is-program-equivalent',
                 label: computed(() => this.$t('application.isProgramEquivalentLabel')),
                 value: sectionData.isProgramEquivalent,
-                isRequired: false,
             }),
             hasResidence: this.createYesNoInput({
                 name: 'has-residence',
@@ -258,7 +264,7 @@ class Education extends mixins(MixinApplicationSection) {
             }),
         };
 
-        (contact.attestations || []).forEach((attestation) => {
+        this.contactAttestations.forEach((attestation) => {
             verificationInputs[this.getAttestationKey(attestation, 'contact')] = this.createAttestationCheckboxInput(
                 attestation,
                 'contact'
@@ -306,12 +312,11 @@ class Education extends mixins(MixinApplicationSection) {
         ];
     }
 
-    async prepSectionRequestData(): Promise<object> {
-        const { formValues, sectionData, accreditingContact } = this;
+    prepSectionRequestData(): object {
+        const { formValues } = this;
         const isVerificationRequired = formValues.isAccreditedByAuthority === false;
-        const transcripts = await this.prepFiles(sectionData.transcripts || []);
-
-        return {
+        const contactValue = (value: string): string => ((isVerificationRequired) ? value : '');
+        const requestData: Record<string, any> = {
             nameAtTime: formValues.nameAtTime,
             institution: formValues.institution,
             city: formValues.city,
@@ -324,22 +329,24 @@ class Education extends mixins(MixinApplicationSection) {
             accreditingBody: formValues.accreditingBody,
             accreditingYear: formValues.accreditingYear,
             isAccreditedByAuthority: formValues.isAccreditedByAuthority,
-            isProgramEquivalent: formValues.isProgramEquivalent ?? null,
+            isProgramEquivalent: formValues.isProgramEquivalent,
             hasResidence: formValues.hasResidence,
             accreditingContact: {
-                name: (isVerificationRequired) ? formValues.contactName : null,
-                email: (isVerificationRequired) ? formValues.contactEmail : null,
-                city: (isVerificationRequired) ? formValues.contactCity : null,
-                state: (isVerificationRequired) ? formValues.contactState : null,
-                zip: (isVerificationRequired) ? formValues.contactZip : null,
-                phone: (isVerificationRequired) ? formValues.contactPhone : null,
-                attestations: this.prepAttestations(accreditingContact.attestations, {
-                    prefix: 'contact',
-                    shouldReset: !isVerificationRequired,
-                }),
+                name: contactValue(formValues.contactName),
+                email: contactValue(formValues.contactEmail),
+                city: contactValue(formValues.contactCity),
+                state: contactValue(formValues.contactState),
+                zip: contactValue(formValues.contactZip),
+                phone: contactValue(formValues.contactPhone),
             },
-            transcripts,
         };
+
+        // The verification attestations are only answered (and sent) when the program isn't accredited
+        if (isVerificationRequired && this.contactAttestations.length) {
+            requestData.attestations = this.prepAttestations(this.contactAttestations, { prefix: 'contact' });
+        }
+
+        return requestData;
     }
 
     //

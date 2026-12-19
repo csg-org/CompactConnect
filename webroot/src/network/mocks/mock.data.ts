@@ -2904,7 +2904,6 @@ export const getBlankAccreditingContact = () => ({
     state: null,
     zip: null,
     phone: null,
-    attestations: getUnansweredAttestationResponses(attestationResponsesEducation),
 });
 
 export const getBlankHomeStateApplicationType = (applicationType: string) => ({
@@ -2913,7 +2912,6 @@ export const getBlankHomeStateApplicationType = (applicationType: string) => ({
     startDate: null,
     isActiveMilitary: false,
     militaryDocuments: [],
-    attestations: getUnansweredAttestationResponses(attestationResponsesHomeState),
 });
 
 export const applicantApplications = [
@@ -2929,10 +2927,13 @@ export const applicantApplications = [
         isRenewal: false,
         status: 'started',
         reviews: [],
-        attestations: getUnansweredAttestationResponses(attestationResponsesSubmit),
+        payment: {
+            reviews: [],
+            attestations: getUnansweredAttestationResponses(attestationResponsesSubmit),
+        },
         paymentCompensated: [],
         personalInformation: {
-            applicantStatus: 'incomplete',
+            calculatedSectionStatusForApplicant: 'incomplete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             firstName: null,
@@ -2956,7 +2957,7 @@ export const applicantApplications = [
             mailingZip: null,
         },
         licenseHistory: {
-            applicantStatus: 'incomplete',
+            calculatedSectionStatusForApplicant: 'incomplete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             ePassport: {
@@ -2970,7 +2971,7 @@ export const applicantApplications = [
             licenses: [],
         },
         education: {
-            applicantStatus: 'incomplete',
+            calculatedSectionStatusForApplicant: 'incomplete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             nameAtTime: null,
@@ -2987,11 +2988,12 @@ export const applicantApplications = [
             isAccreditedByAuthority: null,
             isProgramEquivalent: null,
             accreditingContact: getBlankAccreditingContact(),
+            attestations: getUnansweredAttestationResponses(attestationResponsesEducation),
             hasResidence: null,
             transcripts: [],
         },
         conductHistory: {
-            applicantStatus: 'incomplete',
+            calculatedSectionStatusForApplicant: 'incomplete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             attestations: getUnansweredAttestationResponses(attestationResponsesConduct),
@@ -3000,13 +3002,14 @@ export const applicantApplications = [
             documents: [],
         },
         homeState: {
-            applicantStatus: 'incomplete',
+            calculatedSectionStatusForApplicant: 'incomplete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
+            attestations: getUnansweredAttestationResponses(attestationResponsesHomeState),
             applicationTypes: [getBlankHomeStateApplicationType('apit')],
         },
         acknowledgements: {
-            applicantStatus: 'incomplete',
+            calculatedSectionStatusForApplicant: 'incomplete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             attestations: getUnansweredAttestationResponses(attestationResponsesAcknowledgements),
@@ -3025,10 +3028,13 @@ export const applicantApplications = [
         isRenewal: false,
         status: 'started',
         reviews: [],
-        attestations: getUnansweredAttestationResponses(attestationResponsesSubmit),
+        payment: {
+            reviews: [],
+            attestations: getUnansweredAttestationResponses(attestationResponsesSubmit),
+        },
         paymentCompensated: ['tap'],
         personalInformation: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             firstName: 'Test',
@@ -3052,7 +3058,7 @@ export const applicantApplications = [
             mailingZip: '11111',
         },
         licenseHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             ePassport: {
@@ -3073,7 +3079,7 @@ export const applicantApplications = [
             ],
         },
         education: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             nameAtTime: 'Test Applicant',
@@ -3090,11 +3096,12 @@ export const applicantApplications = [
             isAccreditedByAuthority: true,
             isProgramEquivalent: true,
             accreditingContact: getBlankAccreditingContact(),
+            attestations: getUnansweredAttestationResponses(attestationResponsesEducation),
             hasResidence: true,
             transcripts: [],
         },
         conductHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             attestations: attestationResponsesConduct.map((response) => ({ ...response })),
@@ -3103,9 +3110,10 @@ export const applicantApplications = [
             documents: [],
         },
         homeState: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
+            attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
             applicationTypes: [
                 {
                     applicationType: 'apit',
@@ -3113,7 +3121,6 @@ export const applicantApplications = [
                     startDate: moment().subtract(6, 'months').format(serverDateFormat),
                     isActiveMilitary: false,
                     militaryDocuments: [],
-                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
                 },
                 {
                     applicationType: 'tap',
@@ -3121,12 +3128,11 @@ export const applicantApplications = [
                     startDate: moment().subtract(6, 'months').format(serverDateFormat),
                     isActiveMilitary: false,
                     militaryDocuments: [],
-                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
                 },
             ],
         },
         acknowledgements: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             attestations: attestationResponsesAcknowledgements.map((response) => ({ ...response })),
@@ -3145,10 +3151,13 @@ export const applicantApplications = [
         isRenewal: false,
         status: 'started',
         reviews: [],
-        attestations: getUnansweredAttestationResponses(attestationResponsesSubmit),
+        payment: {
+            reviews: [],
+            attestations: getUnansweredAttestationResponses(attestationResponsesSubmit),
+        },
         paymentCompensated: ['apit', 'tap'],
         personalInformation: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             firstName: 'Test',
@@ -3172,7 +3181,7 @@ export const applicantApplications = [
             mailingZip: '11111',
         },
         licenseHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             ePassport: {
@@ -3199,7 +3208,7 @@ export const applicantApplications = [
             ],
         },
         education: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             nameAtTime: 'Test Applicant',
@@ -3216,11 +3225,12 @@ export const applicantApplications = [
             isAccreditedByAuthority: true,
             isProgramEquivalent: true,
             accreditingContact: getBlankAccreditingContact(),
+            attestations: getUnansweredAttestationResponses(attestationResponsesEducation),
             hasResidence: true,
             transcripts: [],
         },
         conductHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             attestations: attestationResponsesConduct.map((response) => ({ ...response })),
@@ -3228,6 +3238,7 @@ export const applicantApplications = [
             notes: 'Adding some files just in case.',
             documents: [
                 {
+                    documentId: 'doc-conduct-1',
                     filename: 'document_1.pdf',
                     sizeBytes: 2500000,
                     downloadUri: '/examples/military-document.pdf',
@@ -3235,9 +3246,10 @@ export const applicantApplications = [
             ],
         },
         homeState: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
+            attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
             applicationTypes: [
                 {
                     applicationType: 'apit',
@@ -3245,7 +3257,6 @@ export const applicantApplications = [
                     startDate: moment().subtract(6, 'months').format(serverDateFormat),
                     isActiveMilitary: false,
                     militaryDocuments: [],
-                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
                 },
                 {
                     applicationType: 'tap',
@@ -3253,12 +3264,11 @@ export const applicantApplications = [
                     startDate: moment().subtract(6, 'months').format(serverDateFormat),
                     isActiveMilitary: false,
                     militaryDocuments: [],
-                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
                 },
             ],
         },
         acknowledgements: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'awaiting-applicant',
             reviews: [],
             attestations: attestationResponsesAcknowledgements.map((response) => ({ ...response })),
@@ -3277,10 +3287,13 @@ export const applicantApplications = [
         isRenewal: false,
         status: 'staff-review',
         reviews: [],
-        attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        payment: {
+            reviews: [],
+            attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        },
         paymentCompensated: [],
         personalInformation: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'pending',
             reviews: [],
             firstName: 'Test',
@@ -3304,7 +3317,7 @@ export const applicantApplications = [
             mailingZip: '11111',
         },
         licenseHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'pending',
             reviews: [],
             ePassport: {
@@ -3331,7 +3344,7 @@ export const applicantApplications = [
             ],
         },
         education: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'pending',
             reviews: [],
             nameAtTime: 'Test Applicant',
@@ -3354,13 +3367,13 @@ export const applicantApplications = [
                 state: 'co',
                 zip: '11111',
                 phone: '+13035550100',
-                attestations: attestationResponsesEducation.map((response) => ({ ...response })),
             },
+            attestations: attestationResponsesEducation.map((response) => ({ ...response })),
             hasResidence: true,
             transcripts: [],
         },
         conductHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'pending',
             reviews: [],
             attestations: attestationResponsesConductWithConviction.map((response) => ({ ...response })),
@@ -3375,6 +3388,7 @@ export const applicantApplications = [
             notes: 'Added a doc explaining the conviction',
             documents: [
                 {
+                    documentId: 'doc-conduct-2',
                     filename: 'document_1.pdf',
                     sizeBytes: 2500000,
                     downloadUri: '/examples/military-document.pdf',
@@ -3382,9 +3396,10 @@ export const applicantApplications = [
             ],
         },
         homeState: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'pending',
             reviews: [],
+            attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
             applicationTypes: [
                 {
                     applicationType: 'apit',
@@ -3393,12 +3408,12 @@ export const applicantApplications = [
                     isActiveMilitary: true,
                     militaryDocuments: [
                         {
+                            documentId: 'doc-military-1',
                             filename: 'military_1.pdf',
                             sizeBytes: 1400000,
                             downloadUri: '/examples/military-document.pdf',
                         },
                     ],
-                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
                 },
                 {
                     applicationType: 'tap',
@@ -3406,12 +3421,11 @@ export const applicantApplications = [
                     startDate: moment().subtract(6, 'months').format(serverDateFormat),
                     isActiveMilitary: false,
                     militaryDocuments: [],
-                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
                 },
             ],
         },
         acknowledgements: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'pending',
             reviews: [],
             attestations: attestationResponsesAcknowledgements.map((response) => ({ ...response })),
@@ -3430,15 +3444,18 @@ export const applicantApplications = [
         isRenewal: false,
         status: 'awaiting-applicant',
         reviews: [],
-        attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        payment: {
+            reviews: [],
+            attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        },
         paymentCompensated: [],
         personalInformation: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
@@ -3463,12 +3480,12 @@ export const applicantApplications = [
             mailingZip: '11111',
         },
         licenseHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
@@ -3496,12 +3513,12 @@ export const applicantApplications = [
             ],
         },
         education: {
-            applicantStatus: 'needs-attention',
+            calculatedSectionStatusForApplicant: 'needs-attention',
             reviewStatus: 'awaiting-applicant',
             reviews: [
                 {
                     reviewerStatus: 'awaiting-applicant',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: 'Could not confirm your accredidation. Please provide an accrediting contact.',
                 },
             ],
@@ -3519,16 +3536,17 @@ export const applicantApplications = [
             isAccreditedByAuthority: true,
             isProgramEquivalent: true,
             accreditingContact: getBlankAccreditingContact(),
+            attestations: getUnansweredAttestationResponses(attestationResponsesEducation),
             hasResidence: true,
             transcripts: [],
         },
         conductHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
@@ -3538,15 +3556,16 @@ export const applicantApplications = [
             documents: [],
         },
         homeState: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
+            attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
             applicationTypes: [
                 {
                     applicationType: 'apit',
@@ -3554,7 +3573,6 @@ export const applicantApplications = [
                     startDate: moment().subtract(6, 'months').format(serverDateFormat),
                     isActiveMilitary: false,
                     militaryDocuments: [],
-                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
                 },
                 {
                     applicationType: 'tap',
@@ -3562,12 +3580,11 @@ export const applicantApplications = [
                     startDate: moment().subtract(6, 'months').format(serverDateFormat),
                     isActiveMilitary: false,
                     militaryDocuments: [],
-                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
                 },
             ],
         },
         acknowledgements: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'pending',
             reviews: [],
             attestations: attestationResponsesAcknowledgements.map((response) => ({ ...response })),
@@ -3588,19 +3605,22 @@ export const applicantApplications = [
         reviews: [
             {
                 reviewerStatus: 'approved',
-                reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                 notesForApplicant: null,
             },
         ],
-        attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        payment: {
+            reviews: [],
+            attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        },
         paymentCompensated: [],
         personalInformation: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
@@ -3625,12 +3645,12 @@ export const applicantApplications = [
             mailingZip: '11111',
         },
         licenseHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
@@ -3652,12 +3672,12 @@ export const applicantApplications = [
             ],
         },
         education: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
@@ -3675,14 +3695,17 @@ export const applicantApplications = [
             isAccreditedByAuthority: true,
             isProgramEquivalent: true,
             accreditingContact: getBlankAccreditingContact(),
+            attestations: getUnansweredAttestationResponses(attestationResponsesEducation),
             hasResidence: true,
             transcripts: [
                 {
+                    documentId: 'doc-transcript-1',
                     filename: 'transcript_1.pdf',
                     sizeBytes: 2500000,
                     downloadUri: '/examples/military-document.pdf',
                 },
                 {
+                    documentId: 'doc-transcript-2',
                     filename: 'transcript_2.pdf',
                     sizeBytes: 1700000,
                     downloadUri: '/examples/military-document.pdf',
@@ -3690,12 +3713,12 @@ export const applicantApplications = [
             ],
         },
         conductHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
@@ -3705,15 +3728,16 @@ export const applicantApplications = [
             documents: [],
         },
         homeState: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
+            attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
             applicationTypes: [
                 {
                     applicationType: 'apit',
@@ -3721,17 +3745,16 @@ export const applicantApplications = [
                     startDate: moment().subtract(6, 'months').format(serverDateFormat),
                     isActiveMilitary: false,
                     militaryDocuments: [],
-                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
                 },
             ],
         },
         acknowledgements: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
@@ -3753,19 +3776,22 @@ export const applicantApplications = [
         reviews: [
             {
                 reviewerStatus: 'rejected',
-                reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                 notesForApplicant: 'Unable to verify education and license information.',
             },
         ],
-        attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        payment: {
+            reviews: [],
+            attestations: attestationResponsesSubmit.map((response) => ({ ...response })),
+        },
         paymentCompensated: [],
         personalInformation: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
@@ -3790,12 +3816,12 @@ export const applicantApplications = [
             mailingZip: '11111',
         },
         licenseHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'rejected',
             reviews: [
                 {
                     reviewerStatus: 'rejected',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: 'Unable to verify license history.',
                 },
             ],
@@ -3817,12 +3843,12 @@ export const applicantApplications = [
             ],
         },
         education: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'rejected',
             reviews: [
                 {
                     reviewerStatus: 'rejected',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: 'Unable to verify transcripts.',
                 },
             ],
@@ -3840,16 +3866,17 @@ export const applicantApplications = [
             isAccreditedByAuthority: true,
             isProgramEquivalent: true,
             accreditingContact: getBlankAccreditingContact(),
+            attestations: getUnansweredAttestationResponses(attestationResponsesEducation),
             hasResidence: true,
             transcripts: [],
         },
         conductHistory: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
@@ -3859,15 +3886,16 @@ export const applicantApplications = [
             documents: [],
         },
         homeState: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'approved',
             reviews: [
                 {
                     reviewerStatus: 'approved',
-                    reviewDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
+                    reviewCompletionDate: moment().subtract(1, 'day').format(serverDatetimeFormat),
                     notesForApplicant: null,
                 },
             ],
+            attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
             applicationTypes: [
                 {
                     applicationType: 'tap',
@@ -3875,12 +3903,11 @@ export const applicantApplications = [
                     startDate: moment().subtract(6, 'months').format(serverDateFormat),
                     isActiveMilitary: false,
                     militaryDocuments: [],
-                    attestations: attestationResponsesHomeState.map((response) => ({ ...response })),
                 },
             ],
         },
         acknowledgements: {
-            applicantStatus: 'complete',
+            calculatedSectionStatusForApplicant: 'complete',
             reviewStatus: 'pending',
             reviews: [],
             attestations: attestationResponsesAcknowledgements.map((response) => ({ ...response })),
@@ -3892,20 +3919,14 @@ export const applicantApplications = [
 export const applicantAuthorizations: Array<any> = [
     // Uncomment to test the renewal workflow or active-authorization dashboard / start-page restrictions.
     // {
-    //     id: '1',
-    //     type: 'apit',
-    //     status: 'active',
-    //     issueDate: moment().subtract(11, 'months').format(serverDatetimeFormat),
-    //     renewalDate: null,
-    //     expireDate: moment().add(1, 'month').format(serverDatetimeFormat),
+    //     authorizationType: 'APIT',
+    //     isActive: true,
+    //     dateOfExpiration: moment().add(1, 'month').format(serverDateFormat),
     // },
     // {
-    //     id: '2',
-    //     type: 'tap',
-    //     status: 'active',
-    //     issueDate: moment().subtract(11, 'months').format(serverDatetimeFormat),
-    //     renewalDate: null,
-    //     expireDate: moment().add(1, 'month').format(serverDatetimeFormat),
+    //     authorizationType: 'TAP',
+    //     isActive: true,
+    //     dateOfExpiration: moment().add(1, 'month').format(serverDateFormat),
     // },
     // If other authorization states are needed to test other workflows or to align with specific approved applications, add them below & comment out others as needed.
 ];

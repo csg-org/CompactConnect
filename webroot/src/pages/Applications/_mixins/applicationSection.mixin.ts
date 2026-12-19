@@ -13,15 +13,15 @@ import {
     Application,
     ApplicationAttestation,
     ApplicationAttestationsSerializer,
-    ApplicationFile,
-    ApplicationFilesSerializer,
     ApplicationReview,
     ApplicationSection,
+    ApplicationType,
     ApplicantSectionStatus,
     InterfaceApplicationCreate
 } from '@models/Application/Application.model';
 import { FormInput } from '@models/FormInput/FormInput.model';
 import { State } from '@models/State/State.model';
+import { ApplicationDocumentUploadBatchResult } from '@store/user/user.actions';
 import Joi from 'joi';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import moment from 'moment';
@@ -39,6 +39,7 @@ export const applicationSectionRoutes: Record<ApplicationSection, string> = {
     [ApplicationSection.CONDUCT_HISTORY]: 'ApplicationConductHistory',
     [ApplicationSection.HOME_STATE]: 'ApplicationHomeState',
     [ApplicationSection.ACKNOWLEDGEMENTS]: 'ApplicationAcknowledgements',
+    [ApplicationSection.PAYMENT]: 'ApplicationPaymentSummary',
 };
 
 export const applicationSectionOrder: Array<ApplicationSection> = [
@@ -51,8 +52,45 @@ export const applicationSectionOrder: Array<ApplicationSection> = [
 ];
 
 export const applicationTextMaxLength = 80;
-export const applicationDocumentTypes = ['application/pdf', 'image/png', 'image/jpeg'];
-export const applicationDocumentMaxSizeMb = 9;
+export const applicationDocumentTypes = [
+    'application/pdf',
+    'image/png',
+    'image/jpeg',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+];
+export const applicationDocumentExtensions = ['pdf', 'jpg', 'jpeg', 'png', 'docx'];
+export const applicationDocumentMaxSizeMb = 10;
+export const applicationDocumentMinSizeBytes = 1;
+
+export const createMockPdfFile = (filename: string, text = 'Test file'): File => {
+    const escapedText = text.replace(/[\\()]/g, '\\$&');
+    const contentStream = `BT /F1 18 Tf 72 720 Td (${escapedText}) Tj ET\n`;
+    const objects = [
+        '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+        '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+        '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]'
+            + ' /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n',
+        '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+        `5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`,
+    ];
+    let pdf = '%PDF-1.4\n';
+    const offsets: Array<number> = [];
+
+    objects.forEach((object) => {
+        offsets.push(pdf.length);
+        pdf += object;
+    });
+
+    const xrefOffset = pdf.length;
+    const xrefEntries = offsets
+        .map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`)
+        .join('');
+
+    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${xrefEntries}`;
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+
+    return new File([pdf], filename, { type: 'application/pdf' });
+};
 
 @Component({
     name: 'MixinApplicationSection',
@@ -67,6 +105,7 @@ class MixinApplicationSection extends mixins(MixinForm) {
     isFormReady = false;
     isPageActive = true;
     saveApplicationId = '';
+    activeSaveFormData: Record<string, FormInput> | null = null;
     formRenderKey = 0;
     watchedFormKeys: Array<string> = [];
 
@@ -195,7 +234,9 @@ class MixinApplicationSection extends mixins(MixinForm) {
     get applicationFileConfig(): any {
         return {
             accepts: applicationDocumentTypes,
+            acceptExtensions: applicationDocumentExtensions,
             allowMultiple: true,
+            minSizeBytes: applicationDocumentMinSizeBytes,
             maxSizeMbPer: applicationDocumentMaxSizeMb,
             maxSizeMbAll: applicationDocumentMaxSizeMb * 5,
             hint: computed(() => this.$t('application.fileTypesHint')),
@@ -233,8 +274,8 @@ class MixinApplicationSection extends mixins(MixinForm) {
         return options;
     }
 
-    valueOrNull(value: any): any {
-        return (value === '' || value === undefined) ? null : value;
+    valueOrEmpty(value: any): any {
+        return value ?? '';
     }
 
     textValidation(config: { isRequired?: boolean, max?: number } = {}): Joi.StringSchema {
@@ -338,21 +379,12 @@ class MixinApplicationSection extends mixins(MixinForm) {
         });
     }
 
-    prepAttestations(
-        attestations: Array<ApplicationAttestation> = [],
-        config: { prefix?: string, shouldReset?: boolean } = {}
-    ): Array<any> {
-        const { prefix, shouldReset = false } = config;
+    prepAttestations(attestations: Array<ApplicationAttestation> = [], config: { prefix?: string } = {}): Array<any> {
+        const { prefix } = config;
 
         return ApplicationAttestationsSerializer.toServer(attestations.map((attestation) => {
             const formInput = this.formData[this.getAttestationKey(attestation, prefix)];
-            let { value } = attestation;
-
-            if (shouldReset) {
-                value = null;
-            } else if (formInput) {
-                ({ value } = formInput);
-            }
+            const value = (formInput) ? formInput.value : attestation.value;
 
             return { ...attestation, value };
         }));
@@ -369,23 +401,78 @@ class MixinApplicationSection extends mixins(MixinForm) {
         });
     }
 
-    async uploadFiles(files: Array<File> = []): Promise<Array<ApplicationFile>> {
-        let uploadedFiles: Array<ApplicationFile> = [];
+    async uploadFiles(
+        files: Array<File> = [],
+        config: { section?: ApplicationSection, applicationType?: ApplicationType } = {}
+    ): Promise<ApplicationDocumentUploadBatchResult> {
+        let result: ApplicationDocumentUploadBatchResult = {
+            uploadedFiles: [],
+            failedFiles: [],
+            outcomes: [],
+            error: null,
+        };
 
         if (files.length) {
-            uploadedFiles = await this.$store.dispatch('user/uploadApplicationDocumentsRequest', {
+            result = await this.$store.dispatch('user/uploadApplicationDocumentsRequest', {
                 applicationId: this.saveApplicationId || this.applicationId,
+                section: config.section || this.sectionKey,
+                applicationType: config.applicationType,
                 files,
             });
         }
 
-        return uploadedFiles;
+        return result;
     }
 
-    async prepFiles(existingFiles: Array<ApplicationFile> = [], newFiles: Array<File> = []): Promise<Array<any>> {
-        const uploadedFiles = await this.uploadFiles(newFiles);
+    async deleteDocument(documentId: string): Promise<Application | null> {
+        return this.$store.dispatch('user/deleteApplicationDocumentRequest', {
+            applicationId: this.saveApplicationId || this.applicationId,
+            documentId,
+        });
+    }
 
-        return ApplicationFilesSerializer.toServer([...existingFiles, ...uploadedFiles]);
+    async refreshSavedApplication(): Promise<Application> {
+        const application = await this.$store.dispatch('user/getApplicationRequestLicensee', {
+            applicationId: this.saveApplicationId || this.applicationId,
+        });
+
+        if (!application) {
+            throw new Error(this.$t('application.sectionRefreshError'));
+        }
+
+        return application;
+    }
+
+    setFileInputFiles(formInput?: FormInput, files: Array<File> = []): void {
+        if (formInput) {
+            const fileInput = (this.$el?.querySelector?.(`input#${formInput.id}`)
+                || document.getElementById(formInput.id)) as HTMLInputElement | null;
+
+            if (fileInput) {
+                /* istanbul ignore if */
+                if (typeof DataTransfer === 'function') {
+                    const container = new DataTransfer();
+
+                    files.forEach((file) => container.items.add(file));
+                    fileInput.files = container.files;
+                } else {
+                    Object.defineProperty(fileInput, 'files', { value: [...files], configurable: true });
+                }
+
+                fileInput.dispatchEvent(new Event('change'));
+            } else {
+                formInput.value = [...files] as any;
+                formInput.validate();
+            }
+        }
+    }
+
+    isCurrentSaveForm(targetApplicationId: string, targetFormData: Record<string, FormInput>): boolean {
+        return this.isPageActive && targetApplicationId === this.applicationId && this.formData === targetFormData;
+    }
+
+    async syncSectionDocuments(): Promise<Application | null> { // Override in sections with uploaded files.
+        return null;
     }
 
     toggleFormInputs(formInputs: Record<string, FormInput>, isShown: boolean): void {
@@ -421,6 +508,14 @@ class MixinApplicationSection extends mixins(MixinForm) {
 
     mockPopulate(): void { // Placeholder method for implementing section pages.
         // Continue
+    }
+
+    mockPopulateFiles(): void { // Placeholder method for section pages to populate file inputs after remount.
+        // Continue
+    }
+
+    populateMockFileInput(formInput: FormInput, file: File): void {
+        this.setFileInputFiles(formInput, [file]);
     }
 
     clearableFormInputs(): Array<FormInput> { // Section pages override this to include hidden conditional inputs.
@@ -461,6 +556,8 @@ class MixinApplicationSection extends mixins(MixinForm) {
     async handleMockPopulate(): Promise<void> {
         this.mockPopulate();
         await this.remountFormInputs({ asTouched: true });
+        this.mockPopulateFiles();
+        this.checkValidForAll();
         this.scrollToElement(this.formData.submit?.id);
     }
 
@@ -513,21 +610,30 @@ class MixinApplicationSection extends mixins(MixinForm) {
         this.validateAll({ asTouched: true });
 
         if (this.isFormValid && this.isSaveEnabled) {
-            const { applicationId } = this;
+            const { applicationId, formData: targetFormData } = this;
 
             this.saveApplicationId = applicationId;
+            this.activeSaveFormData = targetFormData;
             this.startFormLoading();
 
             try {
                 const sectionData = await this.prepSectionRequestData();
-                const application = await this.$store.dispatch('user/updateApplicationRequestLicensee', {
+                let application = await this.$store.dispatch('user/updateApplicationRequestLicensee', {
                     data: {
                         id: applicationId,
                         [this.sectionKey]: sectionData,
                     },
                 });
 
-                if (application && this.isPageActive && applicationId === this.applicationId) {
+                if (application && this.isCurrentSaveForm(applicationId, targetFormData)) {
+                    const syncedApplication = await this.syncSectionDocuments();
+
+                    if (syncedApplication) {
+                        application = syncedApplication;
+                    }
+                }
+
+                if (application && this.isCurrentSaveForm(applicationId, targetFormData)) {
                     this.fetchedApplication = application;
                     this.initFormInputs();
                     this.formRenderKey += 1;
@@ -538,12 +644,15 @@ class MixinApplicationSection extends mixins(MixinForm) {
                     (this.$el.querySelector('#section-continue-button') as HTMLElement)?.focus();
                 }
             } catch (err: any) {
-                if (this.isPageActive && applicationId === this.applicationId) {
+                if (this.isCurrentSaveForm(applicationId, targetFormData)) {
                     this.setError(err?.message || this.$t('serverErrors.networkError'));
                 }
             } finally {
-                this.saveApplicationId = '';
-                this.endFormLoading();
+                if (this.activeSaveFormData === targetFormData) {
+                    this.saveApplicationId = '';
+                    this.activeSaveFormData = null;
+                    this.endFormLoading();
+                }
             }
         }
     }

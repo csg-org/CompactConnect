@@ -72,8 +72,10 @@
                     />
                     <InputFile :formInput="formInputFor(section.type, 'MilitaryDocuments')" class="file-input" />
                 </div>
+            </section>
+            <section v-if="attestationInputs.length" class="section-card home-state-attestations">
                 <div
-                    v-for="formInput in attestationInputs(section)"
+                    v-for="formInput in attestationInputs"
                     :key="formInput.id"
                     class="home-state-attestation"
                 >

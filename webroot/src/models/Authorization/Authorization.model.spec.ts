@@ -6,7 +6,7 @@
 //
 
 import { expect } from 'chai';
-import { serverDateFormat, serverDatetimeFormat, displayDateFormat } from '@/app.config';
+import { serverDateFormat, displayDateFormat } from '@/app.config';
 import {
     Authorization,
     AuthorizationStatus,
@@ -84,39 +84,40 @@ describe('Authorization model', () => {
     });
     it('should create an Authorization model with specific values through serializer', () => {
         const data = {
-            id: 'test-id',
-            type: ApplicationType.APIT,
-            status: AuthorizationStatus.ACTIVE,
-            issueDate: moment().subtract(11, 'months').format(serverDatetimeFormat),
-            renewalDate: moment().subtract(1, 'month').format(serverDatetimeFormat),
-            expireDate: moment().add(1, 'month').format(serverDatetimeFormat),
+            authorizationType: 'APIT',
+            isActive: true,
+            dateOfExpiration: moment().add(1, 'month').format(serverDateFormat),
         };
         const authorization = AuthorizationSerializer.fromServer(data);
 
         // Test field values
         expect(authorization).to.be.an.instanceof(Authorization);
-        expect(authorization.id).to.equal(data.id);
-        expect(authorization.type).to.equal(data.type);
-        expect(authorization.status).to.equal(data.status);
-        expect(authorization.issueDate).to.equal(data.issueDate);
-        expect(authorization.renewalDate).to.equal(data.renewalDate);
-        expect(authorization.expireDate).to.equal(data.expireDate);
+        expect(authorization.id).to.equal(null);
+        expect(authorization.type).to.equal(ApplicationType.APIT);
+        expect(authorization.status).to.equal(AuthorizationStatus.ACTIVE);
+        expect(authorization.issueDate).to.equal(null);
+        expect(authorization.renewalDate).to.equal(null);
+        expect(authorization.expireDate).to.equal(data.dateOfExpiration);
 
         // Test methods
-        expect(authorization.issueDateDisplay()).to.equal(
-            moment(data.issueDate, serverDatetimeFormat).format(displayDateFormat)
-        );
-        expect(authorization.renewalDateDisplay()).to.equal(
-            moment(data.renewalDate, serverDatetimeFormat).format(displayDateFormat)
-        );
+        expect(authorization.issueDateDisplay()).to.equal('');
+        expect(authorization.renewalDateDisplay()).to.equal('');
         expect(authorization.expireDateDisplay()).to.equal(
-            moment(data.expireDate, serverDatetimeFormat).format(displayDateFormat)
+            moment(data.dateOfExpiration, serverDateFormat).format(displayDateFormat)
         );
         expect(authorization.isExpired()).to.equal(false);
         expect(authorization.typeDisplay()).to.equal('APIT');
         expect(authorization.typeAbbreviation()).to.equal('APIT');
         expect(authorization.statusDisplay()).to.equal('Active');
         expect(authorization.isActive()).to.equal(true);
+    });
+    it('should create an inactive Authorization model through serializer when server values are missing', () => {
+        const authorization = AuthorizationSerializer.fromServer({});
+
+        // Test field values
+        expect(authorization.type).to.equal(null);
+        expect(authorization.status).to.equal(AuthorizationStatus.INACTIVE);
+        expect(authorization.expireDate).to.equal(null);
     });
     it('should create an Authorization model with specific values (past expiration)', () => {
         const authorization = new Authorization({

@@ -17,10 +17,25 @@ import {
 } from '@utils/auth';
 import localStorage from '@store/local.storage';
 import { Compact } from '@models/Compact/Compact.model';
+import { ApplicationFile } from '@models/Application/Application.model';
 import { PurchaseFlowStep } from '@/models/PurchaseFlowStep/PurchaseFlowStep.model';
 import moment from 'moment';
 import axios from 'axios';
 import { MutationTypes } from './user.mutations';
+
+export interface ApplicationDocumentUploadOutcome {
+    file: File;
+    status: 'fulfilled' | 'rejected';
+    document?: ApplicationFile;
+    error?: Error;
+}
+
+export interface ApplicationDocumentUploadBatchResult {
+    uploadedFiles: Array<ApplicationFile>;
+    failedFiles: Array<File>;
+    outcomes: Array<ApplicationDocumentUploadOutcome>;
+    error: Error | null;
+}
 
 export default {
     // ========================================================================
@@ -255,37 +270,168 @@ export default {
     updateApplicationFailureLicensee: ({ commit }, error: Error) => {
         commit(MutationTypes.UPDATE_APPLICATION_FAILURE, error);
     },
+    // SUBMIT LICENSEE APPLICATION (PAYMENT)
+    submitApplicationRequestLicensee: async ({ commit, dispatch, state }, { applicationId, requestId, opaqueData }) => {
+        const requestUserId = state.model?.id;
+
+        commit(MutationTypes.UPDATE_APPLICATION_REQUEST);
+        return dataApi.submitAuthenticatedLicenseeApplication(applicationId, { requestId, opaqueData })
+            .then((application) => {
+                const isRequestUserCurrent = state.model?.id === requestUserId;
+
+                if (isRequestUserCurrent) {
+                    dispatch('updateApplicationSuccessLicensee', application);
+                }
+
+                return (isRequestUserCurrent) ? application : null;
+            }).catch((error) => {
+                if (state.model?.id === requestUserId) {
+                    dispatch('updateApplicationFailureLicensee', error);
+
+                    throw error;
+                }
+
+                return null;
+            });
+    },
+    // RESUBMIT LICENSEE APPLICATION
+    resubmitApplicationRequestLicensee: async ({ commit, dispatch, state }, { applicationId, requestId }) => {
+        const requestUserId = state.model?.id;
+
+        commit(MutationTypes.UPDATE_APPLICATION_REQUEST);
+        return dataApi.resubmitAuthenticatedLicenseeApplication(applicationId, requestId).then((application) => {
+            const isRequestUserCurrent = state.model?.id === requestUserId;
+
+            if (isRequestUserCurrent) {
+                dispatch('updateApplicationSuccessLicensee', application);
+            }
+
+            return (isRequestUserCurrent) ? application : null;
+        }).catch((error) => {
+            if (state.model?.id === requestUserId) {
+                dispatch('updateApplicationFailureLicensee', error);
+
+                throw error;
+            }
+
+            return null;
+        });
+    },
     // UPLOAD LICENSEE APPLICATION DOCUMENTS
-    uploadApplicationDocumentsRequest: async ({ commit, dispatch }, { applicationId, files = [] }) => {
+    uploadApplicationDocumentsRequest: async (
+        { commit, dispatch },
+        {
+            applicationId,
+            section,
+            applicationType,
+            files = [],
+        }
+    ) => {
         commit(MutationTypes.UPLOAD_APPLICATION_DOCUMENTS_REQUEST);
 
         const fileNames = files.map((file: File) => file.name);
+        const intentRequest: any = {
+            section,
+            fileNames,
+        };
 
-        return dataApi.postUploadApplicationDocumentIntent({ applicationId, fileNames }).then(async (intent) => {
-            const documentUploadFields = intent?.documentUploadFields || [];
+        if (applicationType) {
+            intentRequest.applicationType = applicationType;
+        }
 
-            await Promise.all(files.map((file: File, index: number) => {
-                const { url: postUrl, fields: uploadFields } = documentUploadFields[index] || {};
+        return dataApi.postUploadApplicationDocumentIntent(applicationId, intentRequest).then(async (intent) => {
+            const documents = intent?.documents || [];
+            const settledResults = await Promise.allSettled(files.map(async (file: File, index: number) => {
+                const { documentId, s3Key, upload } = documents[index] || {};
+                const { url: postUrl, fields: uploadFields } = upload || {};
 
                 if (!postUrl || !uploadFields) {
                     throw new Error('Missing fields for Document upload');
                 }
 
-                return dataApi.postUploadApplicationDocument(postUrl, { ...uploadFields }, file)
-                    .then((uploadServerResponse) => {
-                        if (uploadServerResponse?.status !== 204) {
-                            throw new Error('Document Upload Failed');
-                        }
-                    });
+                try {
+                    const uploadServerResponse = await dataApi.postUploadApplicationDocument(
+                        postUrl,
+                        { ...uploadFields },
+                        file
+                    );
+
+                    if (uploadServerResponse?.status !== 204) {
+                        throw new Error('Document Upload Failed');
+                    }
+
+                    return {
+                        documentId,
+                        filename: file.name,
+                        s3Key: s3Key || uploadFields.key,
+                        sizeBytes: file.size,
+                    } as ApplicationFile;
+                } catch (uploadError) {
+                    if (documentId) {
+                        // Best-effort cleanup since POST /documents already stored the S3 key on the section
+                        await dataApi.deleteApplicationDocument(applicationId, documentId).catch(() => null);
+                    }
+
+                    throw uploadError;
+                }
             }));
+            const uploadedFiles: Array<ApplicationFile> = [];
+            const failedFiles: Array<File> = [];
+            const outcomes: Array<ApplicationDocumentUploadOutcome> = [];
+            let firstError: Error | null = null;
 
-            dispatch('uploadApplicationDocumentsSuccess');
+            settledResults.forEach((result, index) => {
+                const file = files[index];
 
-            return files.map((file: File) => ({ filename: file.name, sizeBytes: file.size }));
+                if (result.status === 'fulfilled') {
+                    uploadedFiles.push(result.value);
+                    outcomes.push({
+                        file,
+                        status: 'fulfilled',
+                        document: result.value,
+                    });
+                } else {
+                    const reason = (result.reason instanceof Error)
+                        ? result.reason
+                        : new Error(String(result.reason || 'Document Upload Failed'));
+
+                    failedFiles.push(file);
+                    if (!firstError) {
+                        firstError = reason;
+                    }
+                    outcomes.push({
+                        file,
+                        status: 'rejected',
+                        error: reason,
+                    });
+                }
+            });
+
+            if (failedFiles.length) {
+                dispatch('uploadApplicationDocumentsFailure', firstError);
+            } else {
+                dispatch('uploadApplicationDocumentsSuccess');
+            }
+
+            return {
+                uploadedFiles,
+                failedFiles,
+                outcomes,
+                error: firstError,
+            } as ApplicationDocumentUploadBatchResult;
         }).catch((error) => {
             dispatch('uploadApplicationDocumentsFailure', error);
 
-            throw error;
+            return {
+                uploadedFiles: [],
+                failedFiles: [...files],
+                outcomes: files.map((file: File) => ({
+                    file,
+                    status: 'rejected' as const,
+                    error,
+                })),
+                error,
+            } as ApplicationDocumentUploadBatchResult;
         });
     },
     uploadApplicationDocumentsSuccess: ({ commit }) => {
@@ -293,6 +439,29 @@ export default {
     },
     uploadApplicationDocumentsFailure: ({ commit }, error: Error) => {
         commit(MutationTypes.UPLOAD_APPLICATION_DOCUMENTS_FAILURE, error);
+    },
+    // DELETE LICENSEE APPLICATION DOCUMENT
+    deleteApplicationDocumentRequest: async ({ commit, dispatch, state }, { applicationId, documentId }) => {
+        const requestUserId = state.model?.id;
+
+        commit(MutationTypes.UPDATE_APPLICATION_REQUEST);
+        return dataApi.deleteApplicationDocument(applicationId, documentId).then((application) => {
+            const isRequestUserCurrent = state.model?.id === requestUserId;
+
+            if (isRequestUserCurrent) {
+                dispatch('updateApplicationSuccessLicensee', application);
+            }
+
+            return (isRequestUserCurrent) ? application : null;
+        }).catch((error) => {
+            if (state.model?.id === requestUserId) {
+                dispatch('updateApplicationFailureLicensee', error);
+
+                throw error;
+            }
+
+            return null;
+        });
     },
     // GET APPLICATION CONFIG
     getApplicationConfigRequest: async ({ commit, dispatch }, { compact }) => {

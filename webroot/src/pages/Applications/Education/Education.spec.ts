@@ -105,7 +105,7 @@ describe('Education page', async () => {
         expect(wrapper.find('.verification-panel').exists()).to.equal(false);
         expect(component.formData.contactName).to.equal(undefined);
     });
-    it('should validate the accreditation year and allow the optional equivalency question', async () => {
+    it('should validate the accreditation year and require the equivalency question', async () => {
         const wrapper = await mountPage('1', mountShallow);
         const component = wrapper.vm;
         const { formData } = component;
@@ -115,7 +115,8 @@ describe('Education page', async () => {
 
         expect(formData.accreditingYear.errorMessage).to.equal('Must be a 4 digit year');
         expect(formData.isCompleted.errorMessage).to.equal('Required field');
-        expect(formData.isProgramEquivalent.isValid).to.equal(true);
+        expect(formData.isProgramEquivalent.isValid).to.equal(false);
+        expect(formData.isProgramEquivalent.errorMessage).to.equal('Required field');
     });
     it('should reject a conferred date after today and accept today', async () => {
         const wrapper = await mountPage('1', mountShallow);
@@ -137,7 +138,7 @@ describe('Education page', async () => {
         expect(wrapper.find('.attention-note').text())
             .to.equal('Could not confirm your accredidation. Please provide an accrediting contact.');
     });
-    it('should prep a reset accrediting contact when the program was accredited', async () => {
+    it('should prep a cleared accrediting contact and omit verification attestations when the program was accredited', async () => {
         const wrapper = await mountPage('2', mountShallow);
         const component = wrapper.vm;
         const requestData = await component.prepSectionRequestData();
@@ -158,20 +159,15 @@ describe('Education page', async () => {
             isProgramEquivalent: true,
             hasResidence: true,
             accreditingContact: {
-                name: null,
-                email: null,
-                city: null,
-                state: null,
-                zip: null,
-                phone: null,
-                attestations: [{
-                    attestationId: 'education-institutional-verification',
-                    version: '1',
-                    value: null,
-                }],
+                name: '',
+                email: '',
+                city: '',
+                state: '',
+                zip: '',
+                phone: '',
             },
-            transcripts: [],
         });
+        expect(requestData.attestations).to.equal(undefined);
     });
     it('should prep the accrediting contact when institutional verification is required', async () => {
         const wrapper = await mountPage('2', mountShallow);
@@ -201,12 +197,11 @@ describe('Education page', async () => {
             state: 'co',
             zip: '80301',
             phone: '+13035551234',
-            attestations: [{
-                attestationId: 'education-institutional-verification',
-                version: '1',
-                value: true,
-            }],
         });
+        expect(requestData.attestations).to.matchPattern([{
+            attestationId: 'education-institutional-verification',
+            value: true,
+        }]);
     });
     it('should save the section and route to conduct history next', async () => {
         const wrapper = await mountPage('2');

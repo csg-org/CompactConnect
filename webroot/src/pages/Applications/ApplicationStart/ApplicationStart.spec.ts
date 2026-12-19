@@ -218,7 +218,7 @@ describe('ApplicationStart page', async () => {
         expect(component.formData.tap.errorMessage).to.equal('');
         expect(component.formData.tap.isValid).to.equal(true);
     });
-    it('should create the application with the selected types and license state', async () => {
+    it('should create the application with the selected types', async () => {
         await setPsypactCompact();
 
         const wrapper = await mountPage();
@@ -245,7 +245,7 @@ describe('ApplicationStart page', async () => {
         expect(dispatchSpy.calledWith('user/createApplicationRequestLicensee', {
             data: {
                 types: [ApplicationType.APIT, ApplicationType.TAP],
-                licenseJurisdiction: 'co',
+                isRenewal: false,
             },
         })).to.equal(true);
         expect(replaceStub.calledOnce).to.equal(true);

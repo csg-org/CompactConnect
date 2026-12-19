@@ -13,12 +13,49 @@ import {
     responseError
 } from '@network/applicationsApi/interceptors';
 import { config as envConfig } from '@plugins/EnvConfig/envConfig.plugin';
-import { ApplicationSerializer } from '@models/Application/Application.model';
+import { CompactType } from '@models/Compact/Compact.model';
+import {
+    Application,
+    ApplicationSection,
+    ApplicationSerializer,
+    ApplicationSubmitRequest,
+    ApplicationSubmitSerializer,
+    ApplicationType
+} from '@models/Application/Application.model';
 import { ApplicationConfigSerializer } from '@models/ApplicationConfig/ApplicationConfig.model';
 
 export interface DataApiInterface {
     api: AxiosInstance;
 }
+
+export interface ApplicationDocumentUploadIntentRequest {
+    section: ApplicationSection;
+    fileNames: Array<string>;
+    applicationType?: ApplicationType;
+}
+
+export const pendingPollConfig = {
+    intervalMs: 2000,
+    maxAttempts: 15,
+    deadlineMs: 60000,
+};
+
+export class ApplicationPendingTimeoutError extends Error {
+    public isPendingTimeout = true;
+    public applicationId: string;
+    public expectedStatus: string;
+
+    constructor(applicationId: string, expectedStatus: string) {
+        super(`Application ${applicationId} is still processing`);
+        this.name = 'ApplicationPendingTimeoutError';
+        this.applicationId = applicationId;
+        this.expectedStatus = expectedStatus;
+    }
+}
+
+const licenseeApplicationsPath = `/v1/compacts/${CompactType.PSYPACT}/provider-users/applications`;
+
+export const documentUploadTimeoutMs = 60000;
 
 export class ApplicationsDataApi implements DataApiInterface {
     api: AxiosInstance;
@@ -72,11 +109,77 @@ export class ApplicationsDataApi implements DataApiInterface {
     }
 
     /**
+     * Resolve an application server response, polling when the server has accepted the request asynchronously (HTTP 202).
+     * @param  {object}               serverResponse The application or pending server response.
+     * @return {Promise<Application>}                An Application model instance.
+     */
+    public async resolveApplicationResponse(serverResponse: any): Promise<Application> {
+        const { pending, id: applicationId, expectedStatus } = serverResponse || {};
+
+        return (pending)
+            ? this.pollApplicationStatus(applicationId, expectedStatus)
+            : ApplicationSerializer.fromServer(serverResponse);
+    }
+
+    /**
+     * Poll an application until it reaches the expected status.
+     * A failed status GET is retried. No new poll attempt is started after maxAttempts or deadlineMs
+     * (measured from when polling began; an already in-flight GET may still complete up to the Axios timeout),
+     * after which ApplicationPendingTimeoutError is thrown.
+     * @param  {string}               applicationId  The application ID.
+     * @param  {string}               expectedStatus The status the server expects the application to reach.
+     * @param  {number}               [attempt=1]    The current poll attempt.
+     * @param  {number}               [startedAt]    The timestamp when polling began.
+     * @return {Promise<Application>}                An Application model instance.
+     */
+    public async pollApplicationStatus(
+        applicationId: string,
+        expectedStatus: string,
+        attempt = 1,
+        startedAt = Date.now()
+    ): Promise<Application> {
+        const isPastDeadline = () => (Date.now() - startedAt) >= pendingPollConfig.deadlineMs;
+        const pendingTimeout = () => new ApplicationPendingTimeoutError(applicationId, expectedStatus);
+
+        if (isPastDeadline()) {
+            throw pendingTimeout();
+        }
+
+        await new Promise((resolve) => { setTimeout(resolve, pendingPollConfig.intervalMs); });
+
+        if (isPastDeadline()) {
+            throw pendingTimeout();
+        }
+
+        try {
+            const application = await this.getAuthenticatedLicenseeApplication(applicationId);
+
+            if (application.status === expectedStatus) {
+                return application;
+            }
+        } catch {
+            if (attempt >= pendingPollConfig.maxAttempts || isPastDeadline()) {
+                throw pendingTimeout();
+            }
+
+            return this.pollApplicationStatus(applicationId, expectedStatus, attempt + 1, startedAt);
+        }
+
+        if (attempt >= pendingPollConfig.maxAttempts || isPastDeadline()) {
+            throw pendingTimeout();
+        }
+
+        return this.pollApplicationStatus(applicationId, expectedStatus, attempt + 1, startedAt);
+    }
+
+    /**
      * GET Authenticated Licensee User applications.
      * @return {Promise<object>} Response pagination metadata + an array of Application model instances.
      */
     public async getAuthenticatedLicenseeApplications() {
-        const serverResponse: any = await this.api.get(`/v1/provider-users/me/applications`);
+        const serverResponse: any = await this.api.get(licenseeApplicationsPath, {
+            params: { pageSize: 100 },
+        });
         const { items = [], pagination = {}} = serverResponse || {};
         const { prevLastKey, lastKey } = pagination;
         const response = {
@@ -94,7 +197,7 @@ export class ApplicationsDataApi implements DataApiInterface {
      * @return {Promise<Application>}               An Application model instance.
      */
     public async getAuthenticatedLicenseeApplication(applicationId: string) {
-        const serverResponse: any = await this.api.get(`/v1/provider-users/me/applications/${applicationId}`);
+        const serverResponse: any = await this.api.get(`${licenseeApplicationsPath}/${applicationId}`);
         const response = ApplicationSerializer.fromServer(serverResponse);
 
         return response;
@@ -106,10 +209,9 @@ export class ApplicationsDataApi implements DataApiInterface {
      * @return {Promise<Application>}      An Application model instance.
      */
     public async createAuthenticatedLicenseeApplication(data: object) {
-        const serverResponse: any = await this.api.post(`/v1/provider-users/me/applications`, data);
-        const response = ApplicationSerializer.fromServer(serverResponse);
+        const serverResponse: any = await this.api.post(licenseeApplicationsPath, data);
 
-        return response;
+        return this.resolveApplicationResponse(serverResponse);
     }
 
     /**
@@ -117,22 +219,103 @@ export class ApplicationsDataApi implements DataApiInterface {
      * @param  {object}               data The application request data (application ID + updated section data).
      * @return {Promise<Application>}      An Application model instance.
      */
-    public async updateAuthenticatedLicenseeApplication(data: object) {
-        const serverResponse: any = await this.api.patch(`/v1/provider-users/me/applications`, data);
+    public async updateAuthenticatedLicenseeApplication(data: any = {}) {
+        const { id: applicationId, ...sectionData } = data;
+        const serverResponse: any = await this.api.patch(`${licenseeApplicationsPath}/${applicationId}`, sectionData);
         const response = ApplicationSerializer.fromServer(serverResponse);
 
         return response;
     }
 
     /**
-     * POST Authenticated Licensee User application document upload intent.
-     * @param  {object}          data The upload intent request data (application ID + file names).
-     * @return {Promise<object>}      The upload intent response, including S3 documentUploadFields per file.
+     * POST Submit Authenticated Licensee User application (charges the application fee when one is due).
+     * @param  {string}                   applicationId The application ID.
+     * @param  {ApplicationSubmitRequest} data          The idempotency request ID + payment data.
+     * @return {Promise<Application>}                   An Application model instance.
      */
-    public async postUploadApplicationDocumentIntent(data: object) {
-        const serverResponse: any = await this.api.post(`/v1/provider-users/me/applications/documents`, data);
+    public async submitAuthenticatedLicenseeApplication(applicationId: string, data: ApplicationSubmitRequest = {}) {
+        const serverResponse: any = await this.api.post(
+            `${licenseeApplicationsPath}/${applicationId}/payment`,
+            ApplicationSubmitSerializer.toServer(data)
+        );
+
+        return this.resolveApplicationResponse(serverResponse);
+    }
+
+    /**
+     * POST Resubmit Authenticated Licensee User application (after staff requested changes).
+     * @param  {string}               applicationId The application ID.
+     * @param  {string}               requestId     The idempotency request ID.
+     * @return {Promise<Application>}               An Application model instance.
+     */
+    public async resubmitAuthenticatedLicenseeApplication(applicationId: string, requestId: string) {
+        const serverResponse: any = await this.api.post(
+            `${licenseeApplicationsPath}/${applicationId}/resubmit`,
+            ApplicationSubmitSerializer.toServer({ requestId })
+        );
+
+        return this.resolveApplicationResponse(serverResponse);
+    }
+
+    /**
+     * POST Authenticated Licensee User application document upload intent.
+     * Stores the S3 key on the section and returns presigned S3 upload details per file.
+     * @param  {string}                                   applicationId The application ID.
+     * @param  {ApplicationDocumentUploadIntentRequest}   data          Section, fileNames, and optional applicationType.
+     * @return {Promise<object>}                                        The upload intent response with documents[].
+     */
+    public async postUploadApplicationDocumentIntent(
+        applicationId: string,
+        data: ApplicationDocumentUploadIntentRequest
+    ) {
+        const serverResponse: any = await this.api.post(`${licenseeApplicationsPath}/${applicationId}/documents`, data);
 
         return serverResponse;
+    }
+
+    /**
+     * POST Upload Authenticated Licensee User application document bytes directly to S3.
+     * Copies all returned upload.fields onto multipart FormData and appends the file last.
+     * @param  {string}                 postUrl      The presigned S3 upload URL.
+     * @param  {Record<string, string>} uploadFields Presigned S3 policy fields returned by POST .../documents.
+     * @param  {File}                   file         The file to upload.
+     * @return {Promise<object>}                     The raw Axios response (HTTP 204 on success).
+     */
+    public async postUploadApplicationDocument(
+        postUrl: string,
+        uploadFields: Record<string, string>,
+        file: File
+    ) {
+        const formData = new FormData();
+
+        Object.entries(uploadFields || {}).forEach(([field, value]) => {
+            if (value !== undefined && value !== null) {
+                formData.append(field, value);
+            }
+        });
+        formData.append('file', file);
+
+        return axios.post(postUrl, formData, {
+            timeout: documentUploadTimeoutMs,
+            headers: {
+                Accept: '*/*',
+            },
+        });
+    }
+
+    /**
+     * DELETE Authenticated Licensee User application document.
+     * @param  {string}               applicationId The application ID.
+     * @param  {string}               documentId    The document ID.
+     * @return {Promise<Application>}               The updated Application model instance.
+     */
+    public async deleteApplicationDocument(applicationId: string, documentId: string) {
+        const serverResponse: any = await this.api.delete(
+            `${licenseeApplicationsPath}/${applicationId}/documents/${documentId}`
+        );
+        const response = ApplicationSerializer.fromServer(serverResponse);
+
+        return response;
     }
 
     /**
@@ -141,8 +324,11 @@ export class ApplicationsDataApi implements DataApiInterface {
      * @return {Promise<ApplicationConfig>}         An ApplicationConfig model instance.
      */
     public async getApplicationConfig(compact: string) {
-        const serverResponse: any = await this.api.get(`/v1/compacts/${compact}/application-configuration`);
-        const response = ApplicationConfigSerializer.fromServer(serverResponse);
+        const serverResponse: any = await this.api.get(`${licenseeApplicationsPath}/configuration`);
+        const response = ApplicationConfigSerializer.fromServer({
+            compact,
+            ...(serverResponse || {}),
+        });
 
         return response;
     }

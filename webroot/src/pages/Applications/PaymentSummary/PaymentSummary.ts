@@ -17,16 +17,20 @@ import InputCheckbox from '@components/Forms/InputCheckbox/InputCheckbox.vue';
 import InputSubmit from '@components/Forms/InputSubmit/InputSubmit.vue';
 import MockPopulate from '@components/Forms/MockPopulate/MockPopulate.vue';
 import PrivilegePurchaseAcceptUI, { AcceptUiResponse } from '@components/PrivilegePurchaseAcceptUI/PrivilegePurchaseAcceptUI.vue';
+import PageLoadingMask from '@components/Page/PageLoadingMask/PageLoadingMask.vue';
 import {
     Application,
     ApplicationAttestation,
     ApplicationAttestationsSerializer,
+    ApplicationSection,
+    ApplicationStatus,
     ApplicationType
 } from '@models/Application/Application.model';
 import { ApplicationConfig } from '@models/ApplicationConfig/ApplicationConfig.model';
 import { PaymentSdkConfig } from '@models/CompactFeeConfig/CompactFeeConfig.model';
 import { FormInput } from '@models/FormInput/FormInput.model';
 import Joi from 'joi';
+import { v4 as uuidv4 } from 'uuid';
 
 export const submitAttestationId = 'submission-does-not-guarantee-approval';
 export const applicationTermsUrl = 'https://psypact.gov/page/Application_FAQs';
@@ -50,6 +54,7 @@ interface ApplicationTypeConfig {
         InputSubmit,
         MockPopulate,
         PrivilegePurchaseAcceptUI,
+        PageLoadingMask,
     }
 })
 class PaymentSummary extends mixins(MixinForm) {
@@ -61,6 +66,7 @@ class PaymentSummary extends mixins(MixinForm) {
     isPageActive = true;
     formErrorMessage = '';
     applicationTermsUrl = applicationTermsUrl;
+    submitRequestId = ''; // Retries must reuse the same ID so the server can't charge twice
 
     //
     // Lifecycle
@@ -142,11 +148,11 @@ class PaymentSummary extends mixins(MixinForm) {
     }
 
     get isFeeUnavailable(): boolean {
-        return this.hasFetched && !this.applicationConfig;
+        return this.hasFetched && this.isPaymentRequired && !this.applicationConfig;
     }
 
     get submitAttestation(): ApplicationAttestation | null {
-        const attestations: Array<ApplicationAttestation> = this.application?.attestations || [];
+        const attestations: Array<ApplicationAttestation> = this.application?.payment?.attestations || [];
 
         return attestations.find((attestation) => attestation.attestationId === submitAttestationId) || null;
     }
@@ -280,10 +286,10 @@ class PaymentSummary extends mixins(MixinForm) {
         return `$${amount.toFixed(2)}`;
     }
 
-    prepRequestData(opaqueData: object): object {
+    prepAttestationRequestData(): object {
         const application = this.application as Application;
-        const applicationAttestations: Array<ApplicationAttestation> = application.attestations || [];
-        const attestations = applicationAttestations.map((attestation) => (
+        const paymentAttestations: Array<ApplicationAttestation> = application.payment?.attestations || [];
+        const attestations = paymentAttestations.map((attestation) => (
             (attestation.attestationId === submitAttestationId)
                 ? { ...attestation, value: this.formValues.submitAttestation }
                 : attestation
@@ -291,9 +297,18 @@ class PaymentSummary extends mixins(MixinForm) {
 
         return {
             id: application.id,
-            attestations: ApplicationAttestationsSerializer.toServer(attestations),
-            opaqueData,
+            [ApplicationSection.PAYMENT]: {
+                attestations: ApplicationAttestationsSerializer.toServer(attestations),
+            },
         };
+    }
+
+    getSubmitRequestId(): string {
+        if (!this.submitRequestId) {
+            this.submitRequestId = uuidv4();
+        }
+
+        return this.submitRequestId;
     }
 
     handlePaymentButtonClick(): void {
@@ -333,15 +348,49 @@ class PaymentSummary extends mixins(MixinForm) {
             this.formErrorMessage = '';
 
             try {
-                const application = await this.$store.dispatch('user/updateApplicationRequestLicensee', {
-                    data: this.prepRequestData(opaqueData),
+                const requestId = this.getSubmitRequestId();
+                let application = await this.$store.dispatch('user/updateApplicationRequestLicensee', {
+                    data: this.prepAttestationRequestData(),
                 });
+
+                if (application && isResubmission) {
+                    application = await this.$store.dispatch('user/resubmitApplicationRequestLicensee', {
+                        applicationId,
+                        requestId,
+                    });
+                } else if (application) {
+                    application = await this.$store.dispatch('user/submitApplicationRequestLicensee', {
+                        applicationId,
+                        requestId,
+                        opaqueData,
+                    });
+                }
 
                 if (application) {
                     this.goToSuccess(applicationId, isResubmission);
                 }
             } catch (err: any) {
-                errorMessage = err?.message || this.$t('application.submitError');
+                if (err?.isPendingTimeout) {
+                    await this.$store.dispatch('user/getApplicationsRequestLicensee');
+
+                    const refreshedStatus = this.application?.status;
+                    const submittedStatuses = (isResubmission)
+                        ? [
+                            ApplicationStatus.FIRST_REVIEW,
+                            ApplicationStatus.SECOND_REVIEW,
+                            ApplicationStatus.FINAL_REVIEW,
+                        ]
+                        : [ApplicationStatus.STAFF_REVIEW];
+
+                    // The list refresh can land after the poll gives up; treat that as a completed submission
+                    if (refreshedStatus && submittedStatuses.includes(refreshedStatus)) {
+                        this.goToSuccess(applicationId, isResubmission);
+                    } else {
+                        errorMessage = this.$t('application.requestProcessing');
+                    }
+                } else {
+                    errorMessage = err?.message || this.$t('application.submitError');
+                }
             } finally {
                 this.endFormLoading();
             }
@@ -398,6 +447,7 @@ class PaymentSummary extends mixins(MixinForm) {
         this.fetchedApplication = null;
         this.hasFetched = false;
         this.formErrorMessage = '';
+        this.submitRequestId = '';
         this.formData.submitAttestation.value = false;
         await this.fetchData();
     }

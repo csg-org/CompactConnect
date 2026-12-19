@@ -180,11 +180,11 @@ describe('PersonalInformation page', async () => {
 
         expect(component.prepSectionRequestData()).to.matchPattern({
             firstName: 'Test',
-            middleName: null,
+            middleName: '',
             lastName: 'Applicant',
-            suffix: null,
+            suffix: '',
             phone: '+13035550100',
-            altPhone: null,
+            altPhone: '',
             dob: component.applicationData.personalInformation.dob,
             ssnLastFour: '1111',
             npi: '1111111111',

@@ -29,7 +29,9 @@ export interface InterfaceFormInput {
     autocomplete?: string;
     fileConfig?: {
         accepts?: Array<string>;
+        acceptExtensions?: Array<string>;
         allowMultiple?: boolean;
+        minSizeBytes?: number;
         maxSizeMbPer?: number;
         maxSizeMbAll?: number;
         hint?: string | ComputedRef<string>;
@@ -69,8 +71,10 @@ export class FormInput implements InterfaceFormInput {
     public valueOptions = [];
     public autocomplete = 'on';
     public fileConfig = {
-        accepts: [],
+        accepts: [] as Array<string>,
+        acceptExtensions: [] as Array<string>,
         allowMultiple: false,
+        minSizeBytes: 0,
         maxSizeMbPer: 0,
         maxSizeMbAll: 0,
         hint: '',

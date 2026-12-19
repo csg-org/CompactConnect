@@ -7,7 +7,7 @@
 
 import { AppModes } from '@/app.config';
 import { authStorage, tokens } from '@utils/auth';
-import { CompactType, getAppModeForCompact } from '@utils/compactConfig';
+import { getAppModeForCompact } from '@utils/compactConfig';
 import { config as envConfig } from '@plugins/EnvConfig/envConfig.plugin';
 import { getApiBaseUrl } from '@network/apiUrls';
 import {
@@ -210,9 +210,8 @@ export class LicenseDataApi implements DataApiInterface {
      * @return {Promise<any>}       The server response.
      */
     public async createAccountPsypact(data: object) {
-        const requestData = { ...data, compact: CompactType.PSYPACT };
         const apiRoot = getApiBaseUrl(AppModes.PSYPACT, 'license') || '';
-        const serverResponse = await this.api.post(`${apiRoot}/v1/provider-users/registration`, requestData);
+        const serverResponse = await this.api.post(`${apiRoot}/v1/provider-users/registration`, data);
 
         return serverResponse;
     }
