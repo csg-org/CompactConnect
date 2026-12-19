@@ -365,7 +365,10 @@ describe('Applications API requests', () => {
         expect(entries.map(([key]) => key)).to.deep.equal(['key', 'Content-Type', 'policy', 'file']);
         expect(entries[0][1]).to.equal('applications/app-1/doc-1/orders.pdf');
         expect(entries[3][1]).to.equal(file);
-        expect(axiosPostStub.firstCall.args[2]).to.deep.equal({ headers: { Accept: '*/*' }});
+        expect(axiosPostStub.firstCall.args[2]).to.deep.equal({
+            timeout: 60000,
+            headers: { Accept: '*/*' },
+        });
     });
     it('should allow empty upload fields when posting an application document', async () => {
         const axiosPostStub = sinon.stub(axios, 'post').resolves({ status: 204 } as any);

@@ -355,4 +355,60 @@ describe('ConductHistory page', async () => {
         expect(dispatchStub.calledWith('user/deleteApplicationDocumentRequest')).to.equal(false);
         expect(dispatchStub.calledWith('user/uploadApplicationDocumentsRequest')).to.equal(false);
     });
+    it('should not mutate local document state if the application changes while an upload is in flight', async () => {
+        const wrapper = await mountPage('2');
+        const component = wrapper.vm;
+        const originalDispatch = store.dispatch.bind(store);
+        const originalFile = new File(['original'], 'old-app.pdf', { type: 'application/pdf' });
+        const replacementFile = new File(['replacement'], 'new-app.pdf', { type: 'application/pdf' });
+        let resolveUpload: ((value: any) => void) | null = null;
+        let markUploadStarted: (() => void) | null = null;
+        const uploadStarted = new Promise<void>((resolve) => {
+            markUploadStarted = resolve;
+        });
+        const pendingUpload = new Promise((resolve) => {
+            resolveUpload = resolve;
+        });
+        const dispatchStub = sinon.stub(store, 'dispatch').callsFake((type: any, payload?: any) => {
+            if (type === 'user/uploadApplicationDocumentsRequest') {
+                markUploadStarted?.();
+
+                return pendingUpload;
+            }
+
+            return originalDispatch(type, payload);
+        });
+
+        await component.remountFormInputs();
+        component.populateMockFileInput(component.formData.documents, originalFile);
+
+        const submitPromise = component.handleSubmit();
+
+        await uploadStarted;
+
+        // Switch to application '1' while the upload for application '2' is still pending
+        await component.$router.push({
+            name: 'ApplicationConductHistory',
+            params: { compact: CompactType.PSYPACT, applicationId: '1' },
+        });
+        await component.fetchApplication();
+        await component.remountFormInputs();
+        component.populateMockFileInput(component.formData.documents, replacementFile);
+
+        const refreshCallsBeforeResolve = dispatchStub.getCalls()
+            .filter((call) => call.args[0] === 'user/getApplicationRequestLicensee').length;
+
+        resolveUpload?.([{ documentId: 'doc-old', filename: 'old-app.pdf' }]);
+        await submitPromise;
+
+        const refreshCallsAfterResolve = dispatchStub.getCalls()
+            .filter((call) => call.args[0] === 'user/getApplicationRequestLicensee').length;
+
+        dispatchStub.restore();
+
+        expect(component.existingDocuments.map((file) => file.filename)).to.not.include('old-app.pdf');
+        expect((component.formData.documents.value as any).map((file: File) => file.name))
+            .to.matchPattern(['new-app.pdf']);
+        expect(refreshCallsAfterResolve).to.equal(refreshCallsBeforeResolve);
+    });
 });

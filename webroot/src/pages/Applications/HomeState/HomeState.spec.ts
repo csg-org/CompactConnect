@@ -359,4 +359,62 @@ describe('HomeState page', async () => {
         expect(uploadSpy.callCount).to.equal(1);
         expect(component.isFormSuccessful).to.equal(true);
     });
+    it('should not mutate local document state if the application changes while an upload is in flight', async () => {
+        const wrapper = await mountPage('1');
+        const component = wrapper.vm;
+        const originalDispatch = store.dispatch.bind(store);
+        const replacementFile = new File(['replacement'], 'replacement-orders.pdf', { type: 'application/pdf' });
+        let resolveUpload: ((value: any) => void) | null = null;
+        let markUploadStarted: (() => void) | null = null;
+        const uploadStarted = new Promise<void>((resolve) => {
+            markUploadStarted = resolve;
+        });
+        const pendingUpload = new Promise((resolve) => {
+            resolveUpload = resolve;
+        });
+        const dispatchStub = sinon.stub(store, 'dispatch').callsFake((type: any, payload?: any) => {
+            if (type === 'user/uploadApplicationDocumentsRequest') {
+                markUploadStarted?.();
+
+                return pendingUpload;
+            }
+
+            return originalDispatch(type, payload);
+        });
+
+        await component.handleMockPopulate();
+
+        const submitPromise = component.handleSubmit();
+
+        await uploadStarted;
+
+        // Switch to application '2' while the upload for application '1' is still pending
+        await component.$router.push({
+            name: 'ApplicationHomeState',
+            params: { compact: CompactType.PSYPACT, applicationId: '2' },
+        });
+        await component.fetchApplication();
+        await component.remountFormInputs();
+        component.formData.apitIsActiveMilitary.value = true;
+        component.onActiveMilitaryChange('apit');
+        await nextTick();
+        component.populateMockFileInput(component.formData.apitMilitaryDocuments, replacementFile);
+
+        const refreshCallsBeforeResolve = dispatchStub.getCalls()
+            .filter((call) => call.args[0] === 'user/getApplicationRequestLicensee').length;
+
+        resolveUpload?.([{ documentId: 'doc-old', filename: 'mock-apit-military-orders.pdf' }]);
+        await submitPromise;
+
+        const refreshCallsAfterResolve = dispatchStub.getCalls()
+            .filter((call) => call.args[0] === 'user/getApplicationRequestLicensee').length;
+
+        dispatchStub.restore();
+
+        expect(component.existingDocuments.apit.map((file) => file.filename))
+            .to.not.include('mock-apit-military-orders.pdf');
+        expect((component.formData.apitMilitaryDocuments.value as any).map((file: File) => file.name))
+            .to.matchPattern(['replacement-orders.pdf']);
+        expect(refreshCallsAfterResolve).to.equal(refreshCallsBeforeResolve);
+    });
 });

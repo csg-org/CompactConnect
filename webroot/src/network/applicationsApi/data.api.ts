@@ -55,6 +55,8 @@ export class ApplicationPendingTimeoutError extends Error {
 
 const licenseeApplicationsPath = `/v1/compacts/${CompactType.PSYPACT}/provider-users/applications`;
 
+export const documentUploadTimeoutMs = 60000;
+
 export class ApplicationsDataApi implements DataApiInterface {
     api: AxiosInstance;
 
@@ -294,6 +296,7 @@ export class ApplicationsDataApi implements DataApiInterface {
         formData.append('file', file);
 
         return axios.post(postUrl, formData, {
+            timeout: documentUploadTimeoutMs,
             headers: {
                 Accept: '*/*',
             },

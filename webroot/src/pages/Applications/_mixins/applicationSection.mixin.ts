@@ -457,6 +457,10 @@ class MixinApplicationSection extends mixins(MixinForm) {
         }
     }
 
+    isCurrentSaveForm(targetApplicationId: string, targetFormData: Record<string, FormInput>): boolean {
+        return this.isPageActive && targetApplicationId === this.applicationId && this.formData === targetFormData;
+    }
+
     async syncSectionDocuments(): Promise<Application | null> { // Override in sections with uploaded files.
         return null;
     }
