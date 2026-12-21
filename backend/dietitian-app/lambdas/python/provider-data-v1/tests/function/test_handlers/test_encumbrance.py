@@ -938,6 +938,19 @@ class TestPatchPrivilegeEncumbranceLifting(TstFunction):
         self.assertEqual(DEFAULT_DATE_OF_UPDATE_TIMESTAMP, call_args['detail']['eventTime'])
 
     @patch('cc_common.event_bus_client.EventBusClient._publish_event')
+    def test_privilege_encumbrance_lifting_does_not_request_cdr_validation(self, mock_publish_event):
+        """Only the license's standing is validated by CDR, so lifting a privilege encumbrance never requests it."""
+        from handlers.encumbrance import encumbrance_handler
+
+        privilege_record, adverse_action = self._setup_privilege_with_adverse_action()
+        event = self._generate_lift_encumbrance_event(privilege_record, adverse_action)
+
+        self.assertEqual(200, encumbrance_handler(event, self.mock_context)['statusCode'])
+
+        mock_publish_event.assert_called_once()
+        self.assertEqual('privilege.encumbranceLifted', mock_publish_event.call_args[1]['detail_type'])
+
+    @patch('cc_common.event_bus_client.EventBusClient._publish_event')
     def test_privilege_encumbrance_lifting_handler_handles_event_publishing_failure(self, mock_publish_event):
         """Test that privilege encumbrance lifting handler fails when event publishing fails."""
         from handlers.encumbrance import encumbrance_handler
@@ -1020,6 +1033,35 @@ class TestPatchLicenseEncumbranceLifting(TstFunction):
                 },
                 'body': json.dumps(body),
             },
+        )
+
+    @patch('cc_common.event_bus_client.EventBusClient._publish_event')
+    def test_license_encumbrance_lifting_requests_cdr_validation(self, mock_publish_event):
+        """Lifting a license encumbrance requests that the license be re-validated against the CDR service."""
+        from handlers.encumbrance import encumbrance_handler
+
+        license_record, adverse_action = self._setup_license_with_adverse_action()
+        event = self._generate_lift_encumbrance_event(license_record, adverse_action)
+
+        response = encumbrance_handler(event, self.mock_context)
+        self.assertEqual(200, response['statusCode'])
+
+        # the lifting event, then the validation request
+        self.assertEqual(2, mock_publish_event.call_count)
+        self.assertEqual('license.encumbranceLifted', mock_publish_event.call_args_list[0][1]['detail_type'])
+        call_args = mock_publish_event.call_args_list[1][1]
+        self.assertEqual('org.compactconnect.provider-data', call_args['source'])
+        self.assertEqual('license.cdrValidationRequested', call_args['detail_type'])
+        self.assertEqual(
+            {
+                'compact': license_record.compact,
+                'jurisdiction': license_record.jurisdiction,
+                'providerId': str(license_record.providerId),
+                'licenseTypeAbbreviation': license_record.licenseTypeAbbreviation,
+                'eventTime': DEFAULT_DATE_OF_UPDATE_TIMESTAMP,
+                'trigger': 'encumbranceLifted',
+            },
+            call_args['detail'],
         )
 
     def test_should_raise_cc_invalid_exception_if_lift_date_in_future(self):

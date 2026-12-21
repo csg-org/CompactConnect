@@ -273,9 +273,12 @@ class TestIngest(TstFunction):
             del license_data['dateOfUpdate']
 
         self.assertEqual(expected_provider, provider_data)
-        # Assert that an event was sent for the deactivation
-        mock_event_writer.return_value.__enter__.return_value.put_event.assert_called_once()
-        call_kwargs = mock_event_writer.return_value.__enter__.return_value.put_event.call_args.kwargs
+        # The initial upload requested CDR validation (issuance). The deactivation upload changed nothing the CDR
+        # service compares against, so it must not request another, and only the deactivation event is added.
+        put_event = mock_event_writer.return_value.__enter__.return_value.put_event
+        self.assertEqual(2, put_event.call_count)
+        self.assertEqual('license.cdrValidationRequested', put_event.call_args_list[0].kwargs['Entry']['DetailType'])
+        call_kwargs = put_event.call_args.kwargs
         self.assertEqual(
             {
                 'Entry': {
@@ -1383,3 +1386,115 @@ class TestIngestSsnCorrection(TstFunction):
         new_key = f'compact/diet/provider/{self.NEW_PROVIDER_ID}/document-type/some-future-type/file.pdf'
         self.assertIsNone(self._s3_object_body(untracked_key))
         self.assertEqual(b'untracked-document-content', self._s3_object_body(new_key))
+
+
+@mock_aws
+@patch('cc_common.config._Config.current_standard_datetime', datetime.fromisoformat('2024-11-08T23:59:59+00:00'))
+class TestIngestCdrValidationTriggers(TstFunction):
+    """License uploads request CDR validation only when something the CDR service compares against could change."""
+
+    def _upload(self, **overrides) -> None:
+        from handlers.ingest import ingest_license_message
+
+        with open('../common/tests/resources/dynamo/provider-ssn.json') as f:
+            self._ssn_table.put_item(Item=json.load(f))
+        with open('../common/tests/resources/ingest/event-bridge-message.json') as f:
+            message = json.load(f)
+        message['detail'].update(overrides)
+        event = {'Records': [{'messageId': '123', 'body': json.dumps(message)}]}
+        self.assertEqual({'batchItemFailures': []}, ingest_license_message(event, self.mock_context))
+
+    @staticmethod
+    def _cdr_triggers(mock_event_writer) -> list[str]:
+        """The triggers of every CDR validation request that was put on the event bus, in order"""
+        entries = [
+            call.kwargs['Entry']
+            for call in mock_event_writer.return_value.__enter__.return_value.put_event.call_args_list
+        ]
+        return [
+            json.loads(entry['Detail'])['trigger']
+            for entry in entries
+            if entry['DetailType'] == 'license.cdrValidationRequested'
+        ]
+
+    @patch('handlers.ingest.EventBatchWriter', autospec=True)
+    def test_new_license_requests_validation_with_license_identity_only(self, mock_event_writer):
+        self._upload()
+
+        entries = [
+            call.kwargs['Entry']
+            for call in mock_event_writer.return_value.__enter__.return_value.put_event.call_args_list
+        ]
+        self.assertEqual(1, len(entries))
+        self.assertEqual('license.cdrValidationRequested', entries[0]['DetailType'])
+        self.assertEqual('org.compactconnect.provider-data', entries[0]['Source'])
+        detail = json.loads(entries[0]['Detail'])
+        self.assertEqual(
+            {
+                'compact': 'diet',
+                'jurisdiction': 'oh',
+                'eventTime': '2024-11-08T23:59:59+00:00',
+                'providerId': detail['providerId'],
+                'licenseTypeAbbreviation': 'diet',
+                'trigger': 'issuance',
+            },
+            detail,
+        )
+
+    @patch('handlers.ingest.EventBatchWriter', autospec=True)
+    def test_renewal_requests_validation(self, mock_event_writer):
+        self._upload()
+        self._upload(dateOfExpiration='2030-04-04')
+
+        self.assertEqual(['issuance', 'renewal'], self._cdr_triggers(mock_event_writer))
+
+    @patch('handlers.ingest.EventBatchWriter', autospec=True)
+    def test_name_and_birthday_changes_request_validation(self, mock_event_writer):
+        self._upload()
+        self._upload(givenName='Sigur')
+        self._upload(givenName='Sigur', familyName='Rós')
+        self._upload(givenName='Sigur', familyName='Rós', dateOfBirth='1985-06-07')
+
+        self.assertEqual(
+            ['issuance', 'licenseUpdate', 'licenseUpdate', 'licenseUpdate'], self._cdr_triggers(mock_event_writer)
+        )
+
+    @patch('handlers.ingest.EventBatchWriter', autospec=True)
+    def test_cdr_fields_changes_request_validation(self, mock_event_writer):
+        self._upload()
+        self._upload(rdCredId='RD-123')
+        self._upload(rdCredId='RD-456')
+        self._upload(rdCredId='RD-456', alternateValidationPath=True)
+        # removing the fields (by omitting them) must also re-run validation
+        self._upload()
+
+        self.assertEqual(
+            ['issuance', 'licenseUpdate', 'licenseUpdate', 'licenseUpdate', 'licenseUpdate'],
+            self._cdr_triggers(mock_event_writer),
+        )
+
+    @patch('handlers.ingest.EventBatchWriter', autospec=True)
+    def test_changes_the_cdr_service_does_not_compare_do_not_request_validation(self, mock_event_writer):
+        self._upload()
+        self._upload(homeAddressStreet1='456 B St.', middleName='Q', licenseNumber='NEW-123')
+        # an identical re-upload changes nothing at all
+        self._upload(homeAddressStreet1='456 B St.', middleName='Q', licenseNumber='NEW-123')
+
+        self.assertEqual(['issuance'], self._cdr_triggers(mock_event_writer))
+
+    def test_ssn_correction_always_requests_validation(self):
+        from handlers.ingest import _get_cdr_validation_trigger
+
+        existing = {'dateOfExpiration': date(2025, 4, 4), 'givenName': 'A', 'familyName': 'B'}
+        # even though nothing else changed
+        self.assertEqual(
+            'ssnCorrection',
+            _get_cdr_validation_trigger(existing_license=existing, new_license=dict(existing), ssn_correction=True),
+        )
+        self.assertEqual(
+            'ssnCorrection',
+            _get_cdr_validation_trigger(existing_license=None, new_license=dict(existing), ssn_correction=True),
+        )
+        self.assertIsNone(
+            _get_cdr_validation_trigger(existing_license=existing, new_license=dict(existing), ssn_correction=False)
+        )

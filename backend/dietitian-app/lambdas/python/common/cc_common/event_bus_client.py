@@ -7,6 +7,8 @@ from marshmallow import ValidationError
 from cc_common.config import config
 from cc_common.data_model.schema.common import InvestigationAgainstEnum
 from cc_common.data_model.schema.data_event.api import (
+    CdrValidationRequestedEventDetailSchema,
+    CdrValidationTrigger,
     EncumbranceEventDetailSchema,
     HomeJurisdictionChangeEventDetailSchema,
     InvestigationEventDetailSchema,
@@ -88,6 +90,87 @@ class EventBusClient:
             'Detail': json.dumps(loaded_detail, cls=ResponseEncoder),
             'EventBusName': config.event_bus_name,
         }
+
+    @staticmethod
+    def _build_cdr_validation_requested_detail(
+        *,
+        compact: str,
+        jurisdiction: str,
+        provider_id: UUID,
+        license_type_abbreviation: str,
+        trigger: CdrValidationTrigger,
+    ) -> dict:
+        schema = CdrValidationRequestedEventDetailSchema()
+        loaded_detail = schema.load(
+            {
+                'eventTime': config.current_standard_datetime.isoformat(),
+                'compact': compact,
+                'jurisdiction': jurisdiction,
+                'providerId': str(provider_id),
+                'licenseTypeAbbreviation': license_type_abbreviation,
+                'trigger': CdrValidationTrigger(trigger).value,
+            }
+        )
+        return schema.dump(loaded_detail)
+
+    def generate_cdr_validation_requested_event(
+        self,
+        source: str,
+        compact: str,
+        jurisdiction: str,
+        provider_id: UUID,
+        license_type_abbreviation: str,
+        trigger: CdrValidationTrigger,
+    ) -> dict:
+        """
+        Generate a CDR validation requested event entry for use with batch writers.
+
+        :param source: The source of the event
+        :param compact: The compact abbreviation
+        :param jurisdiction: The jurisdiction of the license to validate
+        :param provider_id: The provider's unique identifier
+        :param license_type_abbreviation: The abbreviation of the license type to validate
+        :param trigger: The update type that requires the license to be validated
+        :returns: Event entry dict that can be used with EventBatchWriter
+        """
+        detail = self._build_cdr_validation_requested_detail(
+            compact=compact,
+            jurisdiction=jurisdiction,
+            provider_id=provider_id,
+            license_type_abbreviation=license_type_abbreviation,
+            trigger=trigger,
+        )
+        return {
+            'Source': source,
+            'DetailType': EventType.CDR_VALIDATION_REQUESTED.value,
+            'Detail': json.dumps(detail, cls=ResponseEncoder),
+            'EventBusName': config.event_bus_name,
+        }
+
+    def publish_cdr_validation_requested_event(
+        self,
+        source: str,
+        compact: str,
+        jurisdiction: str,
+        provider_id: UUID,
+        license_type_abbreviation: str,
+        trigger: CdrValidationTrigger,
+        event_batch_writer: EventBatchWriter | None = None,
+    ):
+        """Publish an event requesting that a license be validated against the external CDR service."""
+        detail = self._build_cdr_validation_requested_detail(
+            compact=compact,
+            jurisdiction=jurisdiction,
+            provider_id=provider_id,
+            license_type_abbreviation=license_type_abbreviation,
+            trigger=trigger,
+        )
+        self._publish_event(
+            source=source,
+            detail_type=EventType.CDR_VALIDATION_REQUESTED.value,
+            detail=detail,
+            event_batch_writer=event_batch_writer,
+        )
 
     def publish_privilege_purchase_event(
         self,

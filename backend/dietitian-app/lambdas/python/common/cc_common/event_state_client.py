@@ -31,6 +31,7 @@ class EventType(StrEnum):
     MILITARY_AUDIT_DECLINED = 'militaryAffiliation.auditDeclined'
     HOME_JURISDICTION_CHANGE = 'provider.homeJurisdictionChange'
     LICENSE_INGEST = 'license.ingest'
+    CDR_VALIDATION_REQUESTED = 'license.cdrValidationRequested'
 
 
 class EventStateClient:

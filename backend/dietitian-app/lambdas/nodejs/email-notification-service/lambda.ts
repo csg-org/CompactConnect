@@ -8,7 +8,8 @@ import { Context } from 'aws-lambda';
 import { EnvironmentVariablesService } from '../lib/environment-variables-service';
 import { CompactConfigurationClient } from '../lib/compact-configuration-client';
 import { JurisdictionClient } from '../lib/jurisdiction-client';
-import { EmailNotificationService, EncumbranceNotificationService, InvestigationNotificationService, type PrivilegeExpirationReminderRow } from '../lib/email';
+import { CdrValidationNotificationService, EmailNotificationService, EncumbranceNotificationService, InvestigationNotificationService, type PrivilegeExpirationReminderRow } from '../lib/email';
+import type { CdrValidationFailedLicense } from '../lib/email/cdr-validation-notification-service';
 import { EmailNotificationEvent, EmailNotificationResponse } from '../lib/models/email-notification-service-event';
 
 const environmentVariables = new EnvironmentVariablesService();
@@ -24,6 +25,7 @@ export class Lambda implements LambdaInterface {
     private readonly emailService: EmailNotificationService;
     private readonly encumbranceService: EncumbranceNotificationService;
     private readonly investigationService: InvestigationNotificationService;
+    private readonly cdrValidationService: CdrValidationNotificationService;
 
     constructor(props: LambdaProperties) {
         const compactConfigurationClient = new CompactConfigurationClient({
@@ -59,6 +61,42 @@ export class Lambda implements LambdaInterface {
             compactConfigurationClient: compactConfigurationClient,
             jurisdictionClient: jurisdictionClient
         });
+
+        this.cdrValidationService = new CdrValidationNotificationService({
+            logger: logger,
+            sesClient: props.sesClient,
+            s3Client: props.s3Client,
+            compactConfigurationClient: compactConfigurationClient,
+            jurisdictionClient: jurisdictionClient
+        });
+    }
+
+    private getCdrValidationJurisdiction(event: EmailNotificationEvent): string {
+        if (!event.jurisdiction) {
+            throw new Error(`No jurisdiction provided for ${event.template} email`);
+        }
+        return event.jurisdiction;
+    }
+
+    /**
+     * The CDR validation emails list the affected licenses in templateVariables.licenses. A valid list has at
+     * least one license, and every license says who it is and what type it is.
+     */
+    private getCdrValidationLicenses(event: EmailNotificationEvent): CdrValidationFailedLicense[] {
+        const licenses = event.templateVariables?.licenses;
+
+        if (!Array.isArray(licenses) || licenses.length === 0) {
+            throw new Error(`Missing required template variables for ${event.template} template.`);
+        }
+        for (const license of licenses) {
+            if (!license?.providerFirstName
+                || !license?.providerLastName
+                || !license?.providerId
+                || !license?.licenseType) {
+                throw new Error(`Missing required template variables for ${event.template} template.`);
+            }
+        }
+        return licenses as CdrValidationFailedLicense[];
     }
 
     /**
@@ -470,6 +508,41 @@ export class Lambda implements LambdaInterface {
                 event.templateVariables.providerId,
                 event.templateVariables.investigationJurisdiction,
                 event.templateVariables.licenseType
+            );
+            break;
+        case 'cdrValidationIdNotUploaded':
+            await this.cdrValidationService.sendIdNotUploadedEmail(
+                event.compact,
+                this.getCdrValidationJurisdiction(event),
+                this.getCdrValidationLicenses(event)
+            );
+            break;
+        case 'cdrValidationIdNotFound':
+            await this.cdrValidationService.sendIdNotFoundEmail(
+                event.compact,
+                this.getCdrValidationJurisdiction(event),
+                this.getCdrValidationLicenses(event)
+            );
+            break;
+        case 'cdrValidationIdInvalid':
+            await this.cdrValidationService.sendIdInvalidEmail(
+                event.compact,
+                this.getCdrValidationJurisdiction(event),
+                this.getCdrValidationLicenses(event)
+            );
+            break;
+        case 'cdrValidationDetailsMismatch':
+            await this.cdrValidationService.sendDetailsMismatchEmail(
+                event.compact,
+                this.getCdrValidationJurisdiction(event),
+                this.getCdrValidationLicenses(event)
+            );
+            break;
+        case 'cdrValidationIdInvalidAndDetailsMismatch':
+            await this.cdrValidationService.sendIdInvalidAndDetailsMismatchEmail(
+                event.compact,
+                this.getCdrValidationJurisdiction(event),
+                this.getCdrValidationLicenses(event)
             );
             break;
         case 'privilegeInvestigationStateNotification':

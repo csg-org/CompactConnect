@@ -111,6 +111,15 @@ class _Config:
         return os.environ['COMPACT_CONFIGURATION_TABLE_NAME']
 
     @property
+    def cdr_validation_endpoint(self):
+        return os.environ['CDR_VALIDATION_ENDPOINT']
+
+    @property
+    def cdr_validation_batch_size(self) -> int:
+        """The maximum number of credential ids sent to the CDR service in one request"""
+        return int(os.environ.get('CDR_VALIDATION_BATCH_SIZE', '50'))
+
+    @property
     def environment_name(self):
         return os.environ['ENVIRONMENT_NAME']
 

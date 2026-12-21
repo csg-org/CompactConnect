@@ -15,6 +15,7 @@ from cc_common.data_model.schema.common import (
 from cc_common.data_model.schema.compact import Compact
 from cc_common.data_model.schema.compact.api import CompactOptionsResponseSchema
 from cc_common.data_model.schema.compact.common import COMPACT_TYPE
+from cc_common.data_model.schema.data_event.api import CdrValidationTrigger
 from cc_common.data_model.schema.fields import OTHER_JURISDICTION, UNKNOWN_JURISDICTION
 from cc_common.data_model.schema.jurisdiction import Jurisdiction
 from cc_common.data_model.schema.jurisdiction.api import JurisdictionOptionsResponseSchema
@@ -416,6 +417,16 @@ def post_purchase_privileges(event: dict, context: LambdaContext):  # noqa: ARG0
             privileges=filtered_privileges,
             total_cost=str(total_cost),
             cost_line_items=cost_line_items,
+        )
+
+        # The practitioner's home state license is what makes them eligible to purchase, so re-validate it
+        config.event_bus_client.publish_cdr_validation_requested_event(
+            source='org.compactconnect.purchases',
+            compact=compact_abbr,
+            jurisdiction=matching_license_record.jurisdiction,
+            provider_id=provider_id,
+            license_type_abbreviation=license_type_abbr,
+            trigger=CdrValidationTrigger.PRIVILEGE_PURCHASE,
         )
 
         privilege_jurisdictions_renewed = []

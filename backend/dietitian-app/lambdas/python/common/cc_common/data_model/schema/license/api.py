@@ -6,7 +6,7 @@ Schema for API objects.
 from datetime import date
 
 from marshmallow import ValidationError, pre_load, validates_schema
-from marshmallow.fields import Date, Email, List, Nested, Raw, String
+from marshmallow.fields import Boolean, Date, Email, List, Nested, Raw, String
 from marshmallow.validate import Length
 
 from cc_common.config import config
@@ -83,6 +83,8 @@ class LicensePostRequestSchema(CCRequestSchema, StrictSchema):
     previousSSN = SocialSecurityNumber(required=False, allow_none=False)
     npi = NationalProviderIdentifier(required=False, allow_none=False)
     licenseNumber = String(required=False, allow_none=False, validate=Length(1, 100))
+    rdCredId = String(required=False, allow_none=False, validate=Length(1, 100))
+    alternateValidationPath = Boolean(required=False, allow_none=False)
     licenseStatusName = String(required=False, allow_none=False, validate=Length(1, 100))
     # Note that the two fields below, `licenseStatus` and `compactEligibility`, are stored
     # in the database as `jurisdictionUploadedLicenseStatus` and `jurisdictionUploadedCompactEligibility`.
@@ -166,6 +168,8 @@ class LicenseReportResponseSchema(ForgivingSchema):
     jurisdictionUploadedCompactEligibility = CompactEligibility(required=True, allow_none=False)
     npi = NationalProviderIdentifier(required=False, allow_none=False)
     licenseNumber = String(required=False, allow_none=False, validate=Length(1, 100))
+    rdCredId = String(required=False, allow_none=False, validate=Length(1, 100))
+    alternateValidationPath = Boolean(required=False, allow_none=False)
     givenName = String(required=True, allow_none=False, validate=Length(1, 100))
     middleName = String(required=False, allow_none=False, validate=Length(1, 100))
     familyName = String(required=True, allow_none=False, validate=Length(1, 100))
@@ -196,6 +200,8 @@ class LicenseGeneralResponseSchema(LicenseExpirationStatusMixin, ForgivingSchema
     jurisdictionUploadedCompactEligibility = CompactEligibility(required=True, allow_none=False)
     npi = NationalProviderIdentifier(required=False, allow_none=False)
     licenseNumber = String(required=False, allow_none=False, validate=Length(1, 100))
+    rdCredId = String(required=False, allow_none=False, validate=Length(1, 100))
+    alternateValidationPath = Boolean(required=False, allow_none=False)
     givenName = String(required=True, allow_none=False, validate=Length(1, 100))
     middleName = String(required=False, allow_none=False, validate=Length(1, 100))
     familyName = String(required=True, allow_none=False, validate=Length(1, 100))
@@ -237,6 +243,8 @@ class LicenseReadPrivateResponseSchema(LicenseExpirationStatusMixin, ForgivingSc
     jurisdictionUploadedCompactEligibility = CompactEligibility(required=True, allow_none=False)
     npi = NationalProviderIdentifier(required=False, allow_none=False)
     licenseNumber = String(required=False, allow_none=False, validate=Length(1, 100))
+    rdCredId = String(required=False, allow_none=False, validate=Length(1, 100))
+    alternateValidationPath = Boolean(required=False, allow_none=False)
     givenName = String(required=True, allow_none=False, validate=Length(1, 100))
     middleName = String(required=False, allow_none=False, validate=Length(1, 100))
     familyName = String(required=True, allow_none=False, validate=Length(1, 100))
