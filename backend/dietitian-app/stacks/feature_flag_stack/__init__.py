@@ -144,6 +144,18 @@ class FeatureFlagStack(AppStack):
             environment_name=environment_name,
         )
 
+        # Gates validation of uploaded licenses against the external CDR API. It is deliberately not auto-enabled
+        # anywhere: turn it on from the StatSig console for an environment once its `cdr_validation_endpoint` is
+        # configured and the `compact-connect/env/<env>/cdr/token` secret exists.
+        self.cdr_validation_flag = FeatureFlagResource(
+            self,
+            'CdrValidationFlag',
+            provider=self.provider,  # Shared provider
+            flag_name='cdr-validation-flag',
+            auto_enable_envs=[],
+            environment_name=environment_name,
+        )
+
     def _create_common_provider(self, environment_name: str) -> Provider:
         # Create shared Lambda function for managing all feature flags
         # This function is reused across all FeatureFlagResource instances

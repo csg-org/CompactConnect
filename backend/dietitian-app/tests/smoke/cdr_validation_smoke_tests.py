@@ -1,0 +1,353 @@
+#!/usr/bin/env python3
+"""
+Smoke tests for external CDR credential validation of uploaded licenses.
+
+Each case uploads a license through the State API for a test practitioner, waits for the CDR validation listener to
+check it, and verifies the validation result stored on the license record. Cases that fail validation also send the
+state's operations team an email, which goes to the address you pass in so you can check each one by eye.
+
+Cases:
+  not_uploaded        No rdCredId uploaded                         -> INVALID / ID_NOT_UPLOADED
+  not_found           An id CDR has no record of                   -> INVALID / ID_NOT_FOUND
+  invalid             An id CDR reports as not valid               -> INVALID / ID_INVALID
+  valid_mismatch      A valid id, last name differs from CDR       -> INVALID / DETAILS_MISMATCH (familyName)
+  invalid_mismatch    An invalid id, birthday differs from CDR     -> INVALID / ID_INVALID_AND_DETAILS_MISMATCH
+                                                                      (dateOfBirth)
+  valid               A valid id whose details match (control)     -> VALID, and no email is sent
+
+Requirements:
+  - the environment has `cdr_validation_endpoint` configured, the `compact-connect/env/<env>/cdr/token` secret
+    exists and the `cdr-validation-flag` feature flag is enabled
+  - the Secrets Manager secret `compact-connect/smoke-tests/<ENVIRONMENT_NAME>/cdr-test-practitioners` exists (see
+    config.py and README.md for its shape). It holds real practitioners' ids, names and birthdays, so it is kept in
+    AWS and never in a file. The ids must really return the matching results from the CDR service.
+
+For the duration of the run the test jurisdiction's operations team emails are set to the address you pass in; the
+original list is put back at the end, even if a case fails.
+
+Run from backend/dietitian-app:
+  python tests/smoke/cdr_validation_smoke_tests.py --email me@example.com
+  python tests/smoke/cdr_validation_smoke_tests.py --email me@example.com --cases not_found invalid
+"""
+
+import argparse
+import time
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from smoke_common import (
+    SmokeTestFailureException,
+    cleanup_test_provider_records,
+    config,
+    create_test_app_client,
+    create_test_staff_user,
+    delete_test_app_client,
+    delete_test_staff_user,
+    get_license_type_abbreviation,
+    get_staff_user_auth_headers,
+    load_smoke_test_env,
+    logger,
+    upload_license_record,
+    wait_for_provider_creation,
+)
+
+TEST_COMPACT = 'diet'
+TEST_JURISDICTION = 'oh'
+TEST_LICENSE_TYPE = 'dietitian'
+TEST_APP_CLIENT_NAME = 'test-cdr-validation-smoke-client'
+# The validation listener waits up to 60 seconds to fill a batch, on top of ingest's own batching
+VALIDATION_MAX_WAIT_SECONDS = 660
+VALIDATION_CHECK_INTERVAL_SECONDS = 15
+OPERATIONS_EMAILS_FIELD = 'jurisdictionOperationsTeamEmails'
+
+
+@dataclass
+class CdrCase:
+    name: str
+    description: str
+    expected_status: str
+    expected_reason: str
+    expected_mismatched_fields: list[str]
+    # the email subject to look for in the inbox, or None if no email is expected
+    expected_email_subject: str | None
+    ssn: str
+    # builds the license fields to upload: rdCredId and the personal details
+    build_upload: callable = field(repr=False, default=None)
+
+
+def _next_day(iso_date: str) -> str:
+    return (date.fromisoformat(iso_date) + timedelta(days=1)).isoformat()
+
+
+def _matching(credential: dict) -> dict:
+    return dict(credential)
+
+
+def _not_uploaded() -> dict:
+    # a made up person, with no credential id
+    return {'givenName': 'CdrSmokeNotUploaded', 'familyName': 'CdrSmokeTest', 'dateOfBirth': '1980-01-31'}
+
+
+def _not_found() -> dict:
+    return {
+        'rdCredId': config.cdr_id_not_found,
+        'givenName': 'CdrSmokeNotFound',
+        'familyName': 'CdrSmokeTest',
+        'dateOfBirth': '1980-01-31',
+    }
+
+
+def _valid_mismatch() -> dict:
+    credential = _matching(config.cdr_valid_credential)
+    credential['familyName'] = f'{credential["familyName"]}Smoketest'
+    return credential
+
+
+def _invalid_mismatch() -> dict:
+    credential = _matching(config.cdr_invalid_credential)
+    credential['dateOfBirth'] = _next_day(credential['dateOfBirth'])
+    return credential
+
+
+CASES = [
+    CdrCase(
+        'not_uploaded',
+        'license uploaded without an rdCredId',
+        'INVALID',
+        'ID_NOT_UPLOADED',
+        [],
+        'Licenses uploaded without a credential ID (1 license)',
+        '999-99-9101',
+        _not_uploaded,
+    ),
+    CdrCase(
+        'not_found',
+        'rdCredId that CDR has no record of',
+        'INVALID',
+        'ID_NOT_FOUND',
+        [],
+        'Credential IDs not found (1 license)',
+        '999-99-9102',
+        _not_found,
+    ),
+    CdrCase(
+        'invalid',
+        'rdCredId CDR reports as not valid, details match',
+        'INVALID',
+        'ID_INVALID',
+        [],
+        'Credential IDs are not valid (1 license)',
+        '999-99-9103',
+        lambda: _matching(config.cdr_invalid_credential),
+    ),
+    CdrCase(
+        'valid_mismatch',
+        'valid rdCredId, last name differs from CDR',
+        'INVALID',
+        'DETAILS_MISMATCH',
+        ['familyName'],
+        'Credential details do not match licenses (1 license)',
+        '999-99-9104',
+        _valid_mismatch,
+    ),
+    CdrCase(
+        'invalid_mismatch',
+        'invalid rdCredId, date of birth differs from CDR',
+        'INVALID',
+        'ID_INVALID_AND_DETAILS_MISMATCH',
+        ['dateOfBirth'],
+        'Credential IDs are not valid and details do not match licenses (1 license)',
+        '999-99-9105',
+        _invalid_mismatch,
+    ),
+    CdrCase(
+        'valid',
+        'valid rdCredId, details match (control: no email)',
+        'VALID',
+        None,
+        [],
+        None,
+        '999-99-9106',
+        lambda: _matching(config.cdr_valid_credential),
+    ),
+]
+
+
+def _jurisdiction_config_key() -> dict:
+    return {'pk': f'{TEST_COMPACT}#CONFIGURATION', 'sk': f'{TEST_COMPACT}#JURISDICTION#{TEST_JURISDICTION}'}
+
+
+def _set_operations_emails(emails: list[str]):
+    config.compact_configuration_dynamodb_table.update_item(
+        Key=_jurisdiction_config_key(),
+        UpdateExpression='SET #emails = :emails',
+        ConditionExpression='attribute_exists(pk)',
+        ExpressionAttributeNames={'#emails': OPERATIONS_EMAILS_FIELD},
+        ExpressionAttributeValues={':emails': emails},
+    )
+
+
+def _get_operations_emails() -> list[str]:
+    item = config.compact_configuration_dynamodb_table.get_item(Key=_jurisdiction_config_key()).get('Item')
+    if item is None:
+        raise SmokeTestFailureException(
+            f'No jurisdiction configuration for {TEST_JURISDICTION} in {TEST_COMPACT}. Configure the state first '
+            f'(see compact_configuration_smoke_tests.py), as the emails are sent to its operations team.'
+        )
+    return list(item.get(OPERATIONS_EMAILS_FIELD, []))
+
+
+def _get_license_record(provider_id: str) -> dict | None:
+    abbreviation = get_license_type_abbreviation(TEST_LICENSE_TYPE)
+    return config.provider_user_dynamodb_table.get_item(
+        Key={
+            'pk': f'{TEST_COMPACT}#PROVIDER#{provider_id}',
+            'sk': f'{TEST_COMPACT}#PROVIDER#license/{TEST_JURISDICTION}/{abbreviation}#',
+        }
+    ).get('Item')
+
+
+def _wait_for_validation(provider_id: str) -> dict:
+    """Poll the license record until the validation listener has stored a result on it."""
+    start = time.time()
+    while time.time() - start < VALIDATION_MAX_WAIT_SECONDS:
+        record = _get_license_record(provider_id)
+        if record and record.get('cdrValidationStatus'):
+            logger.info(f'Validation result stored after {time.time() - start:.0f} seconds')
+            return record
+        time.sleep(VALIDATION_CHECK_INTERVAL_SECONDS)
+    raise SmokeTestFailureException(
+        f'No validation result was stored within {VALIDATION_MAX_WAIT_SECONDS} seconds. Check that the '
+        f'cdr-validation-flag feature flag is enabled, the CDR endpoint and token are configured, and the '
+        f'CdrValidationListener queue and dead letter queue.'
+    )
+
+
+def _check_result(case: CdrCase, record: dict):
+    actual = {
+        'status': record.get('cdrValidationStatus'),
+        'reason': record.get('cdrValidationReason'),
+        'mismatchedFields': sorted(record.get('cdrValidationMismatchedFields', [])),
+    }
+    expected = {
+        'status': case.expected_status,
+        'reason': case.expected_reason,
+        'mismatchedFields': sorted(case.expected_mismatched_fields),
+    }
+    if actual != expected:
+        raise SmokeTestFailureException(f'[{case.name}] expected {expected} but the license record has {actual}')
+    if not record.get('cdrValidationDate'):
+        raise SmokeTestFailureException(f'[{case.name}] the license record has no cdrValidationDate')
+
+
+def run_case(case: CdrCase, *, client_id: str, client_secret: str, staff_headers: dict, staff_email: str):
+    logger.info(f'--- {case.name}: {case.description}')
+    upload = case.build_upload()
+    provider_id = None
+    try:
+        # Only one test practitioner exists at a time (each case cleans up), so the name finds the right provider
+        upload_license_record(
+            client_id=client_id,
+            client_secret=client_secret,
+            compact=TEST_COMPACT,
+            jurisdiction=TEST_JURISDICTION,
+            data_overrides={
+                'licenseType': TEST_LICENSE_TYPE,
+                'licenseNumber': f'CDR-SMOKE-{case.name}',
+                'ssn': case.ssn,
+                'licenseStatus': 'active',
+                'compactEligibility': 'eligible',
+                **upload,
+            },
+        )
+        provider_id = wait_for_provider_creation(
+            staff_headers=staff_headers,
+            compact=TEST_COMPACT,
+            given_name=upload['givenName'],
+            family_name=upload['familyName'],
+            max_wait_time=VALIDATION_MAX_WAIT_SECONDS,
+            staff_user_email=staff_email,
+        )
+        _check_result(case, _wait_for_validation(provider_id))
+        logger.info(f'✅ [{case.name}] stored {case.expected_status} {case.expected_reason or ""}'.rstrip())
+    finally:
+        if provider_id:
+            cleanup_test_provider_records(provider_id, TEST_COMPACT)
+
+
+def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = None):
+    cases = [case for case in CASES if not case_names or case.name in case_names]
+    if not cases:
+        raise SmokeTestFailureException(f'No cases selected. Choose from: {[case.name for case in CASES]}')
+
+    # Fail before changing anything if a selected case lacks its configuration
+    for case in cases:
+        case.build_upload()
+
+    client_id = staff_email = staff_user_sub = None
+    original_emails = _get_operations_emails()
+    passed, failed = [], {}
+    try:
+        _set_operations_emails([email])
+        logger.info(f'{TEST_JURISDICTION} operations team emails set to {email} for this run')
+
+        client_credentials = create_test_app_client(TEST_APP_CLIENT_NAME, TEST_COMPACT, TEST_JURISDICTION)
+        client_id = client_credentials['client_id']
+        staff_email = f'test-cdr-validation-{TEST_JURISDICTION}@ccSmokeTestFakeEmail.com'
+        staff_user_sub = create_test_staff_user(
+            email=staff_email,
+            compact=TEST_COMPACT,
+            jurisdiction=TEST_JURISDICTION,
+            permissions={'actions': {'admin'}, 'jurisdictions': {TEST_JURISDICTION: {'write', 'admin'}}},
+        )
+        staff_headers = get_staff_user_auth_headers(staff_email)
+
+        for case in cases:
+            try:
+                run_case(
+                    case,
+                    client_id=client_id,
+                    client_secret=client_credentials['client_secret'],
+                    staff_headers=staff_headers,
+                    staff_email=staff_email,
+                )
+                passed.append(case)
+            except Exception as e:  # noqa: BLE001 keep going so one bad case doesn't hide the rest
+                logger.error(f'❌ [{case.name}] {e}')
+                failed[case.name] = str(e)
+    finally:
+        _set_operations_emails(original_emails)
+        logger.info('Restored the original operations team emails')
+        if client_id:
+            delete_test_app_client(client_id)
+        if staff_email and staff_user_sub:
+            delete_test_staff_user(staff_email, staff_user_sub, TEST_COMPACT)
+
+    logger.info(f'{len(passed)} of {len(cases)} cases stored the expected result')
+    expected_emails = [case for case in passed if case.expected_email_subject]
+    if expected_emails:
+        logger.info(f'Now check the inbox for {email}. Expect one email per line, from the state operations team:')
+        for case in expected_emails:
+            logger.info(f'  [{case.name}] "{case.expected_email_subject}"')
+        if any(case.expected_email_subject is None for case in passed):
+            logger.info('  and none for the "valid" case')
+        for case in expected_emails:
+            if case.expected_mismatched_fields:
+                logger.info(f'  [{case.name}] should name the mismatched field: {case.expected_mismatched_fields}')
+    if failed:
+        raise SmokeTestFailureException(f'Failed cases: {failed}')
+
+
+if __name__ == '__main__':
+    load_smoke_test_env()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        '--email',
+        default=None,
+        help='address that receives the notification emails (default: CC_TEST_SMOKE_TEST_NOTIFICATION_EMAIL)',
+    )
+    parser.add_argument(
+        '--cases', nargs='*', choices=[case.name for case in CASES], help='run only these cases (default: all)'
+    )
+    args = parser.parse_args()
+    run_cdr_validation_smoke_tests(args.email or config.smoke_test_notification_email, args.cases)

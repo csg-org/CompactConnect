@@ -10,7 +10,7 @@ from cc_common.cdr_validation import (
     requires_cdr_lookup,
 )
 from cc_common.config import config, logger
-from cc_common.data_model.schema.data_event.api import CdrValidationRequestedEventDetailSchema, CdrValidationTrigger
+from cc_common.data_model.schema.data_event.api import CdrValidationRequestedEventDetailSchema
 from cc_common.data_model.schema.license import LicenseData
 from cc_common.email_service_client import CdrValidationFailedLicense
 from cc_common.feature_flag_client import is_feature_enabled
@@ -26,18 +26,6 @@ _serializer = TypeSerializer()
 # One license: (compact, provider id, jurisdiction, license type abbreviation)
 LicenseKey = tuple[str, str, str, str]
 
-# These triggers mean the state just uploaded the license, so it is told the result of every upload that fails
-# validation. For any other trigger (a purchase, a lifted encumbrance, ...) the state already heard about this
-# failure, so it is only told if the result is different from last time.
-UPLOAD_TRIGGERS = frozenset(
-    {
-        CdrValidationTrigger.ISSUANCE,
-        CdrValidationTrigger.RENEWAL,
-        CdrValidationTrigger.LICENSE_UPDATE,
-        CdrValidationTrigger.SSN_CORRECTION,
-    }
-)
-
 
 @dataclass(frozen=True)
 class CdrValidationResult:
@@ -48,8 +36,6 @@ class CdrValidationResult:
     previous_status: str | None
     previous_reason: str | None
     previous_mismatched_fields: tuple[str, ...]
-    # Whether any of the requests to validate this license came from the state uploading it
-    upload_triggered: bool = False
 
     @property
     def should_notify_state(self) -> bool:
@@ -58,7 +44,6 @@ class CdrValidationResult:
             self.outcome.status == CdrValidationStatus.INVALID
             # a state that validates this license some other way has nothing to be told
             and not self.license.alternateValidationPath
-            and (self.changed or self.upload_triggered)
         )
 
     @property
@@ -173,7 +158,6 @@ def validate_licenses(
             previous_status=license_data.cdrValidationStatus,
             previous_reason=license_data.cdrValidationReason,
             previous_mismatched_fields=tuple(license_data.cdrValidationMismatchedFields),
-            upload_triggered=bool(triggers_by_license.get(key, set()) & UPLOAD_TRIGGERS),
         )
 
     failed_keys |= _notify_states(results)

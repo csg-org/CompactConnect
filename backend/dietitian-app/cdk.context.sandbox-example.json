@@ -12,6 +12,7 @@
         "account_id": "111122223333",
         "region": "us-east-1",
         "domain_name": "justin.dietitian.compactconnect.org",
+        "cdr_validation_endpoint": "https://cdr.example.com/validate",
         "ui_domain_name_override": "app.justin.compactconnect.org",
         "backup_enabled": false,
         "allow_local_ui": true,

@@ -469,24 +469,24 @@ class TestCdrValidationListener(TstFunction):
             [{**email, 'providers': [str(p) for p in email['providers']]} for email in self._sent_emails()],
         )
 
-    def test_the_same_failure_is_only_reported_again_when_the_state_uploads_again(self):
+    def test_the_same_failure_is_reported_again_for_every_trigger(self):
         self._put_license(rdCredId='rd-1')
         self.directory['rd-1'] = _cdr_not_found('rd-1')
 
-        self._run(self._message(trigger='issuance'))
-        self.assertEqual(1, self.send_email.call_count)
-
-        # something other than an upload re-checks the license: the state already knows
-        for trigger in ('privilegePurchase', 'encumbranceLifted', 'investigationClosed'):
-            self._run(self._message(trigger=trigger))
-        self.assertEqual(1, self.send_email.call_count)
-
-        # but each time the state uploads it, it is told whether the license passed
-        for count, trigger in enumerate(('renewal', 'licenseUpdate', 'ssnCorrection', 'issuance'), start=2):
+        triggers = (
+            'issuance',
+            'privilegePurchase',
+            'encumbranceLifted',
+            'investigationClosed',
+            'renewal',
+            'licenseUpdate',
+            'ssnCorrection',
+        )
+        for count, trigger in enumerate(triggers, start=1):
             self._run(self._message(trigger=trigger))
             self.assertEqual(count, self.send_email.call_count)
 
-    def test_a_different_failure_is_reported_even_when_nothing_was_uploaded(self):
+    def test_a_different_failure_is_reported_on_a_non_upload_trigger(self):
         self._put_license(rdCredId='rd-1')
         self.directory['rd-1'] = _cdr_not_found('rd-1')
         self._run(self._message(trigger='issuance'))
@@ -509,18 +509,6 @@ class TestCdrValidationListener(TstFunction):
 
         self.send_email.assert_not_called()
         self.assertEqual('VALID', self._license_item()['cdrValidationStatus'])
-
-    def test_a_trigger_that_is_an_upload_in_any_message_counts_as_an_upload(self):
-        self._put_license(rdCredId='rd-1')
-        self.directory['rd-1'] = _cdr_not_found('rd-1')
-        self._run(self._message(trigger='issuance'))
-        self.send_email.reset_mock()
-
-        self._run(
-            self._message(trigger='privilegePurchase', message_id='1'), self._message(trigger='renewal', message_id='2')
-        )
-
-        self.assertEqual(1, self.send_email.call_count)
 
     def test_when_the_state_cannot_be_told_the_result_is_not_stored_and_the_message_is_retried(self):
         self._put_license(rdCredId='rd-1')

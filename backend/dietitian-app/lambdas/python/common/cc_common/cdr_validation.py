@@ -207,9 +207,10 @@ class CdrValidationClient:
     failed request are reported back so that only they are retried.
     """
 
-    def __init__(self, *, batch_size: int | None = None, sleep=time.sleep):
+    def __init__(self, *, batch_size: int | None = None, sleep=None):
         self._batch_size = batch_size or config.cdr_validation_batch_size
-        self._sleep = sleep
+        # looked up when used rather than bound at import, so that time.sleep can be patched in tests
+        self._sleep = sleep or (lambda seconds: time.sleep(seconds))
 
     def lookup(self, ids: Collection[str]) -> CdrLookupResult:
         result = CdrLookupResult()
