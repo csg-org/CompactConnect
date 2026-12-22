@@ -451,6 +451,7 @@
         "oneOrMoreFilesTooLarge": "Uno o más archivos son demasiado grandes",
         "fileMaxSize": "El tamaño máximo del archivo es",
         "tooManyFiles": "Demasiados archivos, solo se permite 1",
+        "fileEmpty": "El archivo no puede estar vacío",
         "fileWrongType": "Tipo de archivo incorrecto",
         "lastNameRequired": "Obligatorio cuando se proporciona el nombre",
         "ssnFormat": "Debe estar en formato ###-##-####",
@@ -1185,6 +1186,10 @@
                 "key": "deactivated"
             },
             {
+                "name": "Error del sistema",
+                "key": "internal-error"
+            },
+            {
                 "name": "Desconocido",
                 "key": "unknown"
             }
@@ -1247,9 +1252,10 @@
         "continueToSubmission": "Continuar al envío",
         "backToChecklist": "Volver a la lista de verificación",
         "sectionLoadError": "No pudimos cargar esta sección de la solicitud. Inténtelo de nuevo más tarde.",
+        "sectionRefreshError": "Sus documentos se cargaron, pero no pudimos actualizar esta sección. Vuelva a cargar la página para confirmar los cambios guardados.",
         "sectionNotEditable": "Esta solicitud no se puede editar en este momento.",
         "sectionSaved": "Guardado",
-        "fileTypesHint": "Solo archivos PDF, PNG o JPEG",
+        "fileTypesHint": "Solo archivos PDF, PNG, JPEG o DOCX",
         "uploadedDocuments": "Documentos cargados",
         "removeDocument": "Eliminar {filename}",
         "zipFormat": "Debe ser un código postal de 5 dígitos o de 9 dígitos (12345-6789)",
@@ -1397,6 +1403,7 @@
         "submitApplication": "Enviar la solicitud",
         "submittingApplication": "Enviando la solicitud...",
         "submitError": "Hubo un error al enviar su solicitud. Inténtelo de nuevo.",
+        "requestProcessing": "Su solicitud aún se está procesando. Vuelva a consultar su panel en unos minutos.",
         "submitSuccessTitle": "Solicitud enviada",
         "submitUpdateSuccessTitle": "Solicitud actualizada",
         "whatHappensNext": "Qué sigue",

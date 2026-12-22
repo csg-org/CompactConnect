@@ -467,6 +467,7 @@
         "oneOrMoreFilesTooLarge": "One or more files are too large",
         "fileMaxSize": "File max size is",
         "tooManyFiles": "Too many files, only 1 allowed",
+        "fileEmpty": "File cannot be empty",
         "fileWrongType": "Wrong file type",
         "lastNameRequired": "Required when first name is provided",
         "ssnFormat": "Must be in format ###-##-####",
@@ -1201,6 +1202,10 @@
                 "key": "deactivated"
             },
             {
+                "name": "System error",
+                "key": "internal-error"
+            },
+            {
                 "name": "Unknown",
                 "key": "unknown"
             }
@@ -1263,9 +1268,10 @@
         "continueToSubmission": "Continue to submission",
         "backToChecklist": "Back to checklist",
         "sectionLoadError": "We couldn't load this application section. Please try again later.",
+        "sectionRefreshError": "Your documents were uploaded, but we couldn't refresh this section. Please reload the page to confirm your saved changes.",
         "sectionNotEditable": "This application can't be edited right now.",
         "sectionSaved": "Saved",
-        "fileTypesHint": "PDF, PNG, or JPEG files only",
+        "fileTypesHint": "PDF, PNG, JPEG, or DOCX files only",
         "uploadedDocuments": "Uploaded documents",
         "removeDocument": "Remove {filename}",
         "zipFormat": "Must be a 5 digit zip code or a 9 digit zip code (12345-6789)",
@@ -1413,6 +1419,7 @@
         "submitApplication": "Submit application",
         "submittingApplication": "Submitting application...",
         "submitError": "There was an error submitting your application. Please try again.",
+        "requestProcessing": "Your request is still processing. Please check your dashboard again in a few minutes.",
         "submitSuccessTitle": "Application submitted",
         "submitUpdateSuccessTitle": "Application updated",
         "whatHappensNext": "What happens next",

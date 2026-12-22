@@ -490,12 +490,9 @@ describe('Licensee model', () => {
             ],
             authorizations: [
                 {
-                    id: 'test-authorization-id',
-                    type: ApplicationType.APIT,
-                    status: AuthorizationStatus.ACTIVE,
-                    issueDate: moment().subtract(11, 'months').format(serverDatetimeFormat),
-                    renewalDate: null,
-                    expireDate: moment().add(1, 'month').format(serverDatetimeFormat),
+                    authorizationType: 'APIT',
+                    isActive: true,
+                    dateOfExpiration: moment().add(1, 'month').format(serverDateFormat),
                 },
             ],
         };
@@ -516,7 +513,9 @@ describe('Licensee model', () => {
         expect(licensee.applications[0].id).to.equal(data.applications[0].id);
         expect(licensee.authorizations).to.be.an('array').with.length(1);
         expect(licensee.authorizations[0]).to.be.an.instanceof(Authorization);
-        expect(licensee.authorizations[0].id).to.equal(data.authorizations[0].id);
+        expect(licensee.authorizations[0].type).to.equal(ApplicationType.APIT);
+        expect(licensee.authorizations[0].status).to.equal(AuthorizationStatus.ACTIVE);
+        expect(licensee.authorizations[0].expireDate).to.equal(data.authorizations[0].dateOfExpiration);
         expect(licensee.ssnLastFour).to.equal(data.ssnLastFour);
         expect(licensee.cuid).to.equal(data.cuid);
         expect(licensee.licenseType).to.equal(data.licenseType);

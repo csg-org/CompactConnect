@@ -11,7 +11,7 @@
         <ul class="file-list">
             <li
                 v-for="(file, index) in files"
-                :key="`${file.filename}-${index}`"
+                :key="file.documentId || `${file.filename}-${index}`"
                 class="file-item"
             >
                 <a

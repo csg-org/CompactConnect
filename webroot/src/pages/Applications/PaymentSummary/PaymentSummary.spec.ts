@@ -11,6 +11,7 @@ import sinon from 'sinon';
 import { mountFull, mountShallow } from '@tests/helpers/setup';
 import PaymentSummary from '@pages/Applications/PaymentSummary/PaymentSummary.vue';
 import PrivilegePurchaseAcceptUI from '@components/PrivilegePurchaseAcceptUI/PrivilegePurchaseAcceptUI.vue';
+import PageLoadingMask from '@components/Page/PageLoadingMask/PageLoadingMask.vue';
 import { CompactSerializer, CompactType } from '@models/Compact/Compact.model';
 import { Application, ApplicationStatus } from '@models/Application/Application.model';
 import { dataApi as mockDataApi } from '@network/mocks/mock.data.api';
@@ -67,6 +68,20 @@ describe('PaymentSummary page', async () => {
         expect(dispatchSpy.calledWith('user/getApplicationRequestLicensee', { applicationId: '7' })).to.equal(true);
         expect(dispatchSpy.calledWith('user/getApplicationConfigRequest', { compact: CompactType.PSYPACT }))
             .to.equal(true);
+    });
+    it('should show the page loading mask while the form is submitting', async () => {
+        const wrapper = await mountPage('7');
+        const component = wrapper.vm;
+
+        expect(wrapper.findComponent(PageLoadingMask).exists()).to.equal(false);
+        expect(wrapper.find('[role="status"]').text()).to.equal('');
+
+        component.isFormLoading = true;
+        await nextTick();
+
+        expect(wrapper.findComponent(PageLoadingMask).exists()).to.equal(true);
+        expect(wrapper.find('[role="status"]').attributes('aria-live')).to.equal('polite');
+        expect(wrapper.find('[role="status"]').text()).to.equal('Submitting application...');
     });
     it('should display the payment summary with compensated types at no cost', async () => {
         const wrapper = await mountPage('7');
@@ -214,10 +229,17 @@ describe('PaymentSummary page', async () => {
         dispatchSpy.restore();
         pushStub.restore();
 
-        const submitCall = dispatchSpy.getCalls().find((call) => call.args[0] === 'user/updateApplicationRequestLicensee');
+        const attestationCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/updateApplicationRequestLicensee');
+        const resubmitCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/resubmitApplicationRequestLicensee');
 
-        expect(submitCall?.args[1].data.opaqueData).to.matchPattern({});
-        expect(submitCall?.args[1].data.attestations[0].value).to.equal(true);
+        expect(attestationCall?.args[1].data.payment.attestations[0]).to.matchPattern({
+            attestationId: 'submission-does-not-guarantee-approval',
+            value: true,
+        });
+        expect(resubmitCall?.args[1].applicationId).to.equal('4');
+        expect(resubmitCall?.args[1].requestId).to.be.a('string');
         expect(pushStub.firstCall.args[0]).to.matchPattern({
             name: 'ApplicationSubmitSuccess',
             params: { compact: CompactType.PSYPACT, applicationId: '4' },
@@ -265,23 +287,22 @@ describe('PaymentSummary page', async () => {
         expect(component.isSubmitAvailable).to.equal(false);
         expect(component.isSubmitEnabled).to.equal(false);
     });
-    it('should prep the submission request data with the accepted attestation and payment data', async () => {
+    it('should prep the payment attestation request data with the accepted attestation', async () => {
         const wrapper = await mountPage('7', mountShallow);
         const component = wrapper.vm;
-        const opaqueData = { dataDescriptor: 'test-descriptor', dataValue: 'test-value' };
 
         component.formData.submitAttestation.value = true;
 
-        const requestData: any = component.prepRequestData(opaqueData);
+        const requestData: any = component.prepAttestationRequestData();
 
         expect(requestData).to.matchPattern({
             id: '7',
-            attestations: [{
-                attestationId: 'submission-does-not-guarantee-approval',
-                version: '1',
-                value: true,
-            }],
-            opaqueData,
+            payment: {
+                attestations: [{
+                    attestationId: 'submission-does-not-guarantee-approval',
+                    value: true,
+                }],
+            },
         });
     });
     it('should submit with the payment widget response and route to the success page', async () => {
@@ -301,11 +322,16 @@ describe('PaymentSummary page', async () => {
         dispatchSpy.restore();
         pushStub.restore();
 
-        const submitCall = dispatchSpy.getCalls().find((call) => call.args[0] === 'user/updateApplicationRequestLicensee');
+        const attestationCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/updateApplicationRequestLicensee');
+        const submitCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/submitApplicationRequestLicensee');
         const updatedApplication = await submitCall?.returnValue;
 
-        expect(submitCall?.args[1].data.opaqueData).to.matchPattern(opaqueData);
-        expect(submitCall?.args[1].data.attestations[0].value).to.equal(true);
+        expect(attestationCall?.args[1].data.payment.attestations[0].value).to.equal(true);
+        expect(submitCall?.args[1].applicationId).to.equal('7');
+        expect(submitCall?.args[1].requestId).to.be.a('string');
+        expect(submitCall?.args[1].opaqueData).to.matchPattern(opaqueData);
         expect(updatedApplication.homeState.applicationTypes.map((homeState) => ({
             applicationType: homeState.applicationType,
             state: homeState.state,
@@ -335,10 +361,15 @@ describe('PaymentSummary page', async () => {
         dispatchSpy.restore();
         pushStub.restore();
 
-        const submitCall = dispatchSpy.getCalls().find((call) => call.args[0] === 'user/updateApplicationRequestLicensee');
+        const attestationCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/updateApplicationRequestLicensee');
+        const submitCall = dispatchSpy.getCalls().find((call) =>
+            call.args[0] === 'user/submitApplicationRequestLicensee');
         const updatedApplication = await submitCall?.returnValue;
 
-        expect(submitCall?.args[1].data.opaqueData).to.matchPattern({});
+        expect(attestationCall?.args[1].data.payment.attestations[0].value).to.equal(true);
+        expect(submitCall?.args[1].applicationId).to.equal('2');
+        expect(submitCall?.args[1].opaqueData).to.matchPattern({});
         expect(updatedApplication.homeState.applicationTypes.map((homeState) => ({
             applicationType: homeState.applicationType,
             state: homeState.state,
@@ -388,6 +419,68 @@ describe('PaymentSummary page', async () => {
         expect(wrapper.find('#submit-error').text()).to.equal('Card declined');
         expect(wrapper.find('#submit-error').attributes('role')).to.equal('alert');
         expect(scrollStub.calledWith('submit-error')).to.equal(true);
+    });
+    it('should route to success when a timed-out payment has reached staff review', async () => {
+        const wrapper = await mountPage('7', mountShallow);
+        const component = wrapper.vm;
+        const pushStub = sinon.stub(component.$router, 'push');
+        const dispatchStub = sinon.stub(component.$store, 'dispatch').callsFake((action) => {
+            if (action === 'user/getApplicationsRequestLicensee') {
+                component.application.status = ApplicationStatus.STAFF_REVIEW;
+            }
+
+            if (action === 'user/submitApplicationRequestLicensee') {
+                const pendingError = new Error('still processing');
+
+                (pendingError as any).isPendingTimeout = true;
+
+                return Promise.reject(pendingError);
+            }
+
+            return Promise.resolve(component.application);
+        });
+
+        component.formData.submitAttestation.value = true;
+        await component.handleSubmit({});
+        dispatchStub.restore();
+        pushStub.restore();
+
+        expect(component.formErrorMessage).to.equal('');
+        expect(pushStub.firstCall.args[0]).to.matchPattern({
+            name: 'ApplicationSubmitSuccess',
+            params: { compact: CompactType.PSYPACT, applicationId: '7' },
+            query: {},
+        });
+    });
+    it('should keep processing feedback visible when the refreshed application is not ready to submit', async () => {
+        const wrapper = await mountPage('7');
+        const component = wrapper.vm;
+        const dispatchStub = sinon.stub(component.$store, 'dispatch').callsFake((action) => {
+            if (action === 'user/getApplicationsRequestLicensee') {
+                component.application.status = ApplicationStatus.INTERNAL_ERROR;
+            }
+
+            if (action === 'user/submitApplicationRequestLicensee') {
+                const pendingError = new Error('still processing');
+
+                (pendingError as any).isPendingTimeout = true;
+
+                return Promise.reject(pendingError);
+            }
+
+            return Promise.resolve(component.application);
+        });
+
+        component.formData.submitAttestation.value = true;
+        await component.handleSubmit({});
+        await nextTick();
+        dispatchStub.restore();
+
+        expect(component.isReadyToSubmit).to.equal(false);
+        expect(wrapper.find('.back-link').exists()).to.equal(true);
+        expect(wrapper.find('.summary-card').exists()).to.equal(false);
+        expect(wrapper.find('#submit-error').text())
+            .to.equal('Your request is still processing. Please check your dashboard again in a few minutes.');
     });
     it('should route to the success page for any successful submission response', async () => {
         const wrapper = await mountPage('7', mountShallow);

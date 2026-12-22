@@ -141,11 +141,18 @@ class InputFile extends mixins(MixinInput) {
         const { isRequired } = this;
         const files = this.selectedFiles;
         const { fileConfig } = formInput;
-        const { maxSizeMbPer, maxSizeMbAll, accepts } = fileConfig;
+        const {
+            maxSizeMbPer,
+            maxSizeMbAll,
+            minSizeBytes = 0,
+            accepts,
+            acceptExtensions = [],
+        } = fileConfig;
         const maxSizePer = maxSizeMbPer * 1024 * 1024;
         const maxSizeAll = maxSizeMbAll * 1024 * 1024;
         let areMissing = false;
         let areTooMany = false;
+        let areAnyEmpty = false;
         let areAnyTooLarge = false;
         let areAllTooLarge = false;
         let sizeAll = 0;
@@ -160,15 +167,23 @@ class InputFile extends mixins(MixinInput) {
 
         // Check each selected file
         files.forEach((file) => {
-            const { size, type } = file;
+            const { name = '', size, type } = file;
+            const extension = (name.includes('.')) ? name.split('.').pop()?.toLowerCase() || '' : '';
+            const isValidType = (acceptExtensions.length)
+                ? acceptExtensions.includes(extension) && (!type || accepts.includes((type as never)))
+                : accepts.includes((type as never));
 
             sizeAll += size;
 
-            if (size > maxSizePer) {
+            if (minSizeBytes && size < minSizeBytes) {
+                // Empty / minimum size
+                (file as any).ia_errorMessage = `${this.$t('inputErrors.fileEmpty')}`;
+                areAnyEmpty = true;
+            } else if (size > maxSizePer) {
                 // Size
                 (file as any).ia_errorMessage = `${this.$t('inputErrors.sizeTooLargeBy')} ${this.formatBytes(size - maxSizePer)}`;
                 areAnyTooLarge = true;
-            } else if (!accepts.includes((type as never))) {
+            } else if (!isValidType) {
                 // Type
                 (file as any).ia_errorMessage = `${this.$t('inputErrors.fileWrongType')}`;
                 areAnyWrongType = true;
@@ -189,6 +204,9 @@ class InputFile extends mixins(MixinInput) {
             formInput.isValid = false;
         } else if (areTooMany) {
             formInput.errorMessage = this.$t('inputErrors.tooManyFiles');
+            formInput.isValid = false;
+        } else if (areAnyEmpty) {
+            formInput.errorMessage = this.$t('inputErrors.fileEmpty');
             formInput.isValid = false;
         } else if (areAllTooLarge || areAnyTooLarge) {
             if (formInput.fileConfig.allowMultiple) {

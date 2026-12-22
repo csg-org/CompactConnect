@@ -114,7 +114,7 @@
             }"></span>
         </div>
         <div
-            v-if="$isAppGroupModeMultiState"
+            v-if="$isAppGroupModeMultiState && !$isAppModePsyPact"
             class="cell license-number"
             :class="{ 'is-sort-enabled': isSortOptionEnabled('licenseNumber') }"
             @click="isSortOptionEnabled('licenseNumber') && handleSortSelect('licenseNumber')"

@@ -103,7 +103,7 @@ describe('Acknowledgements page', async () => {
 
         expect(formData[firstStatementKey].isValid).to.equal(true);
     });
-    it('should prep the section request data without changing the sign and submit attestation', async () => {
+    it('should prep the section request data and mirror the factual checkbox onto sign-and-submit', async () => {
         const wrapper = await mountPage('1', mountShallow);
         const component = wrapper.vm;
         const { formData } = component;
@@ -119,13 +119,18 @@ describe('Acknowledgements page', async () => {
         expect(requestData.signatureName).to.equal('Test Applicant');
         expect(requestData.attestations.length).to.equal(9);
         expect(requestData.attestations.every((attestation) =>
-            Object.keys(attestation).sort().join(',') === 'attestationId,value,version')).to.equal(true);
+            Object.keys(attestation).sort().join(',') === 'attestationId,value')).to.equal(true);
         expect(requestData.attestations.find((attestation) =>
-            attestation.attestationId === 'sign-and-submit').value).to.equal(null);
+            attestation.attestationId === 'sign-and-submit').value).to.equal(true);
         expect(requestData.attestations.find((attestation) =>
             attestation.attestationId === 'information-presented-is-factual').value).to.equal(true);
         expect(requestData.attestations.find((attestation) =>
             attestation.attestationId === 'home-state-is-psypact-state-with-active-license').value).to.equal(true);
+
+        formData[factualKey].value = false;
+
+        expect(component.prepSectionRequestData().attestations.find((attestation) =>
+            attestation.attestationId === 'sign-and-submit').value).to.equal(false);
     });
     it('should save the section and continue to the checklist after the last section', async () => {
         const wrapper = await mountPage('2');

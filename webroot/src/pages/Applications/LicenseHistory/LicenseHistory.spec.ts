@@ -235,7 +235,6 @@ describe('LicenseHistory page', async () => {
 
         expect(component.prepSectionRequestData()).to.matchPattern({
             ePassport: { mobilityNumber: 'EP-1', issueDate: '2021-02-03' },
-            ipc: component.applicationData.licenseHistory.ipc,
             licenses: [{
                 state: 'co',
                 issueDate: '2020-01-15',

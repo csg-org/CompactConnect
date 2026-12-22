@@ -7,7 +7,7 @@
 
 import { Component, mixins, toNative } from 'vue-facing-decorator';
 import { reactive, computed } from 'vue';
-import MixinApplicationSection from '@pages/Applications/_mixins/applicationSection.mixin';
+import MixinApplicationSection, { createMockPdfFile } from '@pages/Applications/_mixins/applicationSection.mixin';
 import ApplicationSectionLayout from '@components/ApplicationSectionLayout/ApplicationSectionLayout.vue';
 import ApplicationFileList from '@components/ApplicationFileList/ApplicationFileList.vue';
 import InputSelect from '@components/Forms/InputSelect/InputSelect.vue';
@@ -15,6 +15,8 @@ import InputDate from '@components/Forms/InputDate/InputDate.vue';
 import InputCheckbox from '@components/Forms/InputCheckbox/InputCheckbox.vue';
 import InputFile from '@components/Forms/InputFile/InputFile.vue';
 import {
+    Application,
+    ApplicationAttestation,
     ApplicationFile,
     ApplicationHomeState,
     ApplicationSection,
@@ -48,46 +50,60 @@ class HomeState extends mixins(MixinApplicationSection) {
     //
     sectionKey = ApplicationSection.HOME_STATE;
     existingDocuments: Record<string, Array<ApplicationFile>> = {};
+    removedDocumentIds: Array<string> = [];
     homeStatePolicyUrl = homeStatePolicyUrl;
 
     //
     // Computed
     //
-    get homeStateSections(): Array<HomeStateSection> {
+    // One entry per selected application type. If the server omitted applicationTypes (common right after create),
+    // fall back to blank entries so the state / military UI still renders.
+    get homeStateApplicationTypes(): Array<ApplicationHomeState> {
         const types: Array<ApplicationType> = this.applicationData.types || [];
-        const homeStates: Array<ApplicationHomeState> = this.sectionData.applicationTypes || [];
+        const storedHomeStates: Array<ApplicationHomeState> = this.sectionData.applicationTypes || [];
+
+        return types.map((type) => {
+            const stored = storedHomeStates.find((homeState) => homeState.applicationType === type);
+
+            return stored || {
+                applicationType: type,
+                state: null,
+                startDate: null,
+                isActiveMilitary: false,
+                militaryDocuments: [],
+            };
+        });
+    }
+
+    get homeStateSections(): Array<HomeStateSection> {
         const typeTranslations = this.$tm('application.applicationTypes') || [];
 
-        return homeStates
-            .filter((homeState) => homeState.applicationType && types.includes(homeState.applicationType))
-            .map((homeState) => {
-                const type = homeState.applicationType as ApplicationType;
+        return this.homeStateApplicationTypes.map((homeState) => {
+            const type = homeState.applicationType as ApplicationType;
 
-                return {
-                    type,
-                    typeName: typeTranslations.find((translate) => translate.key === type)?.abbrev || type,
-                    homeState,
-                };
-            });
+            return {
+                type,
+                typeName: typeTranslations.find((translate) => translate.key === type)?.abbrev || type,
+                homeState,
+            };
+        });
+    }
+
+    get attestations(): Array<ApplicationAttestation> {
+        return this.sectionData.attestations || [];
+    }
+
+    get attestationInputs(): Array<FormInput> {
+        return this.attestations
+            .map((attestation) => this.formData[this.getAttestationKey(attestation)])
+            .filter((formInput) => Boolean(formInput));
     }
 
     //
     // Methods
     //
-    attestationPrefix(type: string): string {
-        return `homeState-${type}`;
-    }
-
     formInputFor(type: string, field: string): FormInput {
         return this.formData[`${type}${field}`];
-    }
-
-    attestationInputs(section: HomeStateSection): Array<FormInput> {
-        const prefix = this.attestationPrefix(section.type);
-
-        return (section.homeState.attestations || [])
-            .map((attestation) => this.formData[this.getAttestationKey(attestation, prefix)])
-            .filter((formInput) => Boolean(formInput));
     }
 
     isActiveMilitary(type: string): boolean {
@@ -126,16 +142,11 @@ class HomeState extends mixins(MixinApplicationSection) {
                 this.$t('application.militaryDocumentsTitle')
             );
 
-            (homeState.attestations || []).forEach((attestation) => {
-                const prefix = this.attestationPrefix(type);
-
-                formData[this.getAttestationKey(attestation, prefix)] = this.createAttestationCheckboxInput(
-                    attestation,
-                    prefix
-                );
-            });
-
             existingDocuments[type] = [...(homeState.militaryDocuments || [])];
+        });
+
+        this.attestations.forEach((attestation) => {
+            formData[this.getAttestationKey(attestation)] = this.createAttestationCheckboxInput(attestation);
         });
 
         formData.submit = new FormInput({
@@ -145,6 +156,7 @@ class HomeState extends mixins(MixinApplicationSection) {
 
         this.formData = reactive(formData);
         this.existingDocuments = existingDocuments;
+        this.removedDocumentIds = [];
         this.homeStateSections.forEach(({ type }) => this.updateMilitaryDocumentsValidation(type));
         this.watchFormInputs();
     }
@@ -168,6 +180,11 @@ class HomeState extends mixins(MixinApplicationSection) {
             ...this.existingDocuments,
             [type]: (this.existingDocuments[type] || []).filter((document) => document !== file),
         };
+
+        if (file.documentId && !this.removedDocumentIds.includes(file.documentId)) {
+            this.removedDocumentIds = [...this.removedDocumentIds, file.documentId];
+        }
+
         this.updateMilitaryDocumentsValidation(type);
         this.updateFormSubmitSuccess('');
     }
@@ -178,11 +195,20 @@ class HomeState extends mixins(MixinApplicationSection) {
         this.homeStateSections.forEach((section, index) => {
             this.formInputFor(section.type, 'State').value = mockStates[index % mockStates.length];
             this.formInputFor(section.type, 'StartDate').value = '2020-01-15';
-            this.formInputFor(section.type, 'IsActiveMilitary').value = false as any;
-            this.attestationInputs(section).forEach((formInput) => {
-                formInput.value = true as any;
-            });
+            this.formInputFor(section.type, 'IsActiveMilitary').value = true as any;
             this.updateMilitaryDocumentsValidation(section.type);
+        });
+        this.attestationInputs.forEach((formInput) => {
+            formInput.value = true as any;
+        });
+    }
+
+    mockPopulateFiles(): void {
+        this.homeStateSections.forEach(({ type }) => {
+            this.populateMockFileInput(
+                this.formInputFor(type, 'MilitaryDocuments'),
+                createMockPdfFile(`mock-${type}-military-orders.pdf`)
+            );
         });
     }
 
@@ -190,50 +216,140 @@ class HomeState extends mixins(MixinApplicationSection) {
         this.homeStateSections.forEach(({ type }) => this.updateMilitaryDocumentsValidation(type));
     }
 
-    async prepSectionRequestData(): Promise<object> {
+    prepSectionRequestData(): object {
         const { formValues } = this;
-        const homeStates: Array<ApplicationHomeState> = this.sectionData.applicationTypes || [];
-        const applicationTypes = await Promise.all(homeStates.map(async (homeState) => {
-            const type = homeState.applicationType as string;
-            const isShown = this.homeStateSections.some((section) => section.type === type);
-            let prepped: object;
-
-            if (isShown) {
-                const isActiveMilitary = formValues[`${type}IsActiveMilitary`] === true;
-                const attestations = this.prepAttestations(homeState.attestations, {
-                    prefix: this.attestationPrefix(type),
-                });
-                const state = formValues[`${type}State`];
-                const startDate = formValues[`${type}StartDate`];
-                const militaryDocuments = (isActiveMilitary)
-                    ? await this.prepFiles(this.existingDocuments[type], formValues[`${type}MilitaryDocuments`])
-                    : [];
-
-                prepped = {
-                    applicationType: type,
-                    state,
-                    startDate,
-                    isActiveMilitary,
-                    militaryDocuments,
-                    attestations,
-                };
-            } else {
-                const attestations = this.prepAttestations(homeState.attestations);
-
-                prepped = {
-                    applicationType: type,
-                    state: homeState.state ?? null,
-                    startDate: homeState.startDate ?? null,
-                    isActiveMilitary: homeState.isActiveMilitary === true,
-                    militaryDocuments: await this.prepFiles(homeState.militaryDocuments),
-                    attestations,
-                };
-            }
-
-            return prepped;
+        const shownTypes = this.homeStateSections.map((section) => section.type);
+        const storedHomeStates: Array<ApplicationHomeState> = this.sectionData.applicationTypes || [];
+        const shownApplicationTypes = this.homeStateSections.map(({ type }) => ({
+            applicationType: type,
+            state: formValues[`${type}State`],
+            startDate: formValues[`${type}StartDate`],
+            isActiveMilitary: formValues[`${type}IsActiveMilitary`] === true,
         }));
+        // Keep any stored entries for types no longer on the application unchanged
+        const preservedApplicationTypes = storedHomeStates
+            .filter((homeState) => (
+                homeState.applicationType
+                && !shownTypes.includes(homeState.applicationType)
+            ))
+            .map((homeState) => ({
+                applicationType: homeState.applicationType,
+                state: homeState.state ?? '',
+                startDate: homeState.startDate ?? '',
+                isActiveMilitary: homeState.isActiveMilitary === true,
+            }));
 
-        return { applicationTypes };
+        // PATCH saves applicationTypes & leaves stored file lists untouched; document sync runs after PATCH
+        return {
+            applicationTypes: [...shownApplicationTypes, ...preservedApplicationTypes],
+            attestations: this.prepAttestations(this.attestations),
+        };
+    }
+
+    async syncSectionDocuments(): Promise<Application | null> {
+        const targetApplicationId = this.saveApplicationId || this.applicationId;
+        const targetFormData = this.formData;
+        const { formValues } = this;
+        const uncheckedMilitaryDocs: Array<{ type: string, documentId: string }> = [];
+
+        this.homeStateSections.forEach(({ type }) => {
+            if (formValues[`${type}IsActiveMilitary`] !== true) {
+                (this.existingDocuments[type] || []).forEach((document) => {
+                    if (document.documentId) {
+                        uncheckedMilitaryDocs.push({ type, documentId: document.documentId });
+                    }
+                });
+            }
+        });
+
+        const deleteIds = Array.from(new Set([
+            ...this.removedDocumentIds,
+            ...uncheckedMilitaryDocs.map((entry) => entry.documentId),
+        ]));
+        const uploads = this.homeStateSections
+            .filter(({ type }) => (
+                formValues[`${type}IsActiveMilitary`] === true
+                && (formValues[`${type}MilitaryDocuments`] || []).length > 0
+            ))
+            .map(({ type }) => ({
+                type,
+                files: formValues[`${type}MilitaryDocuments`] as Array<File>,
+            }));
+        let updatedApplication: Application | null = await deleteIds.reduce<Promise<Application | null>>(
+            async (previous, documentId) => {
+                await previous;
+                const application = await this.deleteDocument(documentId);
+
+                if (this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                    this.removedDocumentIds = this.removedDocumentIds.filter((id) => id !== documentId);
+                    uncheckedMilitaryDocs
+                        .filter((entry) => entry.documentId === documentId)
+                        .forEach(({ type }) => {
+                            this.existingDocuments = {
+                                ...this.existingDocuments,
+                                [type]: (this.existingDocuments[type] || []).filter(
+                                    (document) => document.documentId !== documentId
+                                ),
+                            };
+                        });
+                }
+
+                return application;
+            },
+            Promise.resolve(null)
+        );
+
+        if (uploads.length && this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+            const uploadErrors: Array<Error> = [];
+
+            await uploads.reduce<Promise<any>>(
+                async (previous, { type, files }) => {
+                    await previous;
+
+                    if (!this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                        return null;
+                    }
+
+                    const {
+                        uploadedFiles,
+                        failedFiles,
+                        error,
+                    } = await this.uploadFiles(files, {
+                        section: ApplicationSection.HOME_STATE,
+                        applicationType: type,
+                    });
+
+                    if (this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                        if (uploadedFiles.length) {
+                            this.existingDocuments = {
+                                ...this.existingDocuments,
+                                [type]: [...(this.existingDocuments[type] || []), ...uploadedFiles],
+                            };
+                        }
+
+                        this.updateMilitaryDocumentsValidation(type);
+                        this.setFileInputFiles(this.formInputFor(type, 'MilitaryDocuments'), failedFiles);
+                    }
+
+                    if (error) {
+                        uploadErrors.push(error);
+                    }
+
+                    return null;
+                },
+                Promise.resolve()
+            );
+
+            if (this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                if (uploadErrors.length) {
+                    throw uploadErrors[0];
+                }
+
+                updatedApplication = await this.refreshSavedApplication();
+            }
+        }
+
+        return updatedApplication;
     }
 }
 

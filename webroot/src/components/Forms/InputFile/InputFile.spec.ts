@@ -107,4 +107,43 @@ describe('InputFile component', async () => {
         expect(component.selectedFiles.length).to.equal(0);
         expect(formInput.isValid).to.equal(false);
     });
+    it('should reject empty files and validate extensions when configured', async () => {
+        const formInput = new FormInput({
+            fileConfig: {
+                accepts: [
+                    'application/pdf',
+                    'image/png',
+                    'image/jpeg',
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                ],
+                acceptExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'docx'],
+                allowMultiple: true,
+                minSizeBytes: 1,
+                maxSizeMbPer: 10,
+                maxSizeMbAll: 50,
+            },
+        });
+        const wrapper = await mountShallow(InputFile, { props: { formInput }});
+        const component = wrapper.vm;
+
+        component.selectedFiles = [new File([''], 'empty.pdf', { type: 'application/pdf' })];
+        component.validateSelectedFiles(formInput);
+        expect(formInput.isValid).to.equal(false);
+        expect(formInput.errorMessage).to.equal('File cannot be empty');
+
+        component.selectedFiles = [new File(['x'], 'bad.jfif', { type: 'image/jpeg' })];
+        component.validateSelectedFiles(formInput);
+        expect(formInput.isValid).to.equal(false);
+        expect(formInput.errorMessage).to.equal('Wrong file type');
+
+        component.selectedFiles = [new File(['x'], 'noextension', { type: 'application/pdf' })];
+        component.validateSelectedFiles(formInput);
+        expect(formInput.isValid).to.equal(false);
+        expect(formInput.errorMessage).to.equal('Wrong file type');
+
+        component.selectedFiles = [new File(['x'], 'notes.docx', { type: '' })];
+        component.validateSelectedFiles(formInput);
+        expect(formInput.isValid).to.equal(true);
+        expect(formInput.errorMessage).to.equal('');
+    });
 });

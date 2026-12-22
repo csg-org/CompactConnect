@@ -100,8 +100,19 @@ class Acknowledgements extends mixins(MixinApplicationSection) {
     }
 
     prepSectionRequestData(): object {
+        const factualKey = (this.factualAttestation)
+            ? this.getAttestationKey(this.factualAttestation)
+            : '';
+        // The Sign and submit grey box has no checkbox; accepting the factual attestation covers both
+        const factualValue = (factualKey) ? this.formData[factualKey]?.value === true : false;
+        const attestations = this.prepAttestations(this.attestations).map((attestation) => (
+            (attestation.attestationId === signAndSubmitAttestationId)
+                ? { ...attestation, value: factualValue }
+                : attestation
+        ));
+
         return {
-            attestations: this.prepAttestations(this.attestations),
+            attestations,
             signatureName: this.formValues.signatureName,
         };
     }
