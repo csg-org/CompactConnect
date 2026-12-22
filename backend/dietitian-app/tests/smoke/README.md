@@ -167,7 +167,7 @@ When adding new smoke tests:
 
 `cdr_validation_smoke_tests.py` uploads a license for each CDR validation outcome (id not uploaded, not found, not valid, valid but details differ, not valid and details differ, plus a valid control), checks the result stored on the license record, and sends each failure email to an address you choose.
 
-It needs the `cdr-validation-flag` feature flag on, the CDR endpoint and token configured, and a Secrets Manager secret holding the CDR test practitioners.
+It needs the CDR endpoint and token configured, and a Secrets Manager secret holding the CDR test practitioners.
 
 The practitioners are real people, so their ids, names and birthdays live only in AWS Secrets Manager in the sandbox account, never in `smoke_tests_env.json` or anywhere in the repo. The script reads the secret `compact-connect/smoke-tests/<ENVIRONMENT_NAME>/cdr-test-practitioners` (override the name with `CC_TEST_CDR_PRACTITIONERS_SECRET_NAME`). Create it in the AWS console as plaintext JSON:
 

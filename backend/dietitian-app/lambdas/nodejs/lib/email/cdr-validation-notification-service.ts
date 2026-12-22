@@ -34,6 +34,9 @@ const REMEDIATION_TEXT = 'To correct this, please upload the license again with 
     'credential ID (rdCredId). If this license is validated through another process, upload it with ' +
     'alternateValidationPath set to true. If the license should not be active, please upload it as inactive.';
 
+// The message JurisdictionClient.getJurisdictionConfiguration throws when there is no such configuration
+const JURISDICTION_NOT_FOUND_MESSAGE = 'Jurisdiction configuration not found';
+
 /**
  * Service for the emails that tell a state its uploaded licenses could not be validated against the external CDR
  * credential service. Each email lists every affected license for one kind of failure, so a large upload produces
@@ -48,13 +51,18 @@ export class CdrValidationNotificationService extends BaseEmailService {
 
             return jurisdictionConfig.jurisdictionOperationsTeamEmails ?? [];
         } catch (error) {
-            // A state with no configuration is noted and skipped, rather than failing the whole notification process
-            this.logger.warn('Error getting jurisdiction configuration for CDR validation notification email', {
-                compact: compact,
-                jurisdiction: jurisdiction,
-                error: error
-            });
-            return [];
+            // A state that has no configuration is noted and skipped: there is nobody to send to, and trying again
+            // would not change that.
+            if (error instanceof Error && error.message.startsWith(JURISDICTION_NOT_FOUND_MESSAGE)) {
+                this.logger.warn('No jurisdiction configuration for CDR validation notification email', {
+                    compact: compact,
+                    jurisdiction: jurisdiction,
+                });
+                return [];
+            }
+            // Anything else (e.g. DynamoDB being unavailable) says nothing about who to send to. Fail, so the
+            // request is retried rather than the state never being told.
+            throw error;
         }
     }
 

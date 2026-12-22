@@ -13,8 +13,6 @@ from cc_common.config import config, logger
 from cc_common.data_model.schema.data_event.api import CdrValidationRequestedEventDetailSchema
 from cc_common.data_model.schema.license import LicenseData
 from cc_common.email_service_client import CdrValidationFailedLicense
-from cc_common.feature_flag_client import is_feature_enabled
-from cc_common.feature_flag_enum import FeatureFlagEnum
 from cc_common.utils import sqs_batch_handler
 
 # DynamoDB allows at most 100 keys in one BatchGetItem
@@ -36,6 +34,8 @@ class CdrValidationResult:
     previous_status: str | None
     previous_reason: str | None
     previous_mismatched_fields: tuple[str, ...]
+    # The license's dateOfUpdate as it was read: the outcome is only stored if the license is still at this version
+    read_version: str | None = None
 
     @property
     def should_notify_state(self) -> bool:
@@ -67,10 +67,6 @@ def cdr_validation_listener(records: list[dict]):
     Only the messages whose license could not be validated (for example because the CDR service was unavailable)
     are reported as failures, so only they are retried.
     """
-    if not is_feature_enabled(FeatureFlagEnum.CDR_VALIDATION_FLAG, fail_default=False):
-        logger.info('CDR validation is not enabled, skipping batch')
-        return {'batchItemFailures': []}
-
     message_ids_by_license, triggers_by_license, failed_message_ids = _parse_requests(records)
     if message_ids_by_license:
         _results, failed_keys = validate_licenses(list(message_ids_by_license), triggers_by_license)
@@ -113,15 +109,15 @@ def validate_licenses(
     Validate each license, tell the state about the failures it needs to hear about, and store the results on the
     licenses.
 
-    The state is told before the result is stored. If telling the state fails, nothing is stored for those licenses,
-    so the retry will find the result still has to be reported. The cost is that a failure to store after the state
-    was told means the state is told again on retry, which is the safer way to get it wrong.
+    The result is stored before the state is told, and only if the license has not changed since it was read, so a
+    state is never told about a result that was thrown away as stale. If telling the state fails, the message is
+    retried and the license validated and reported again, so a report is never lost (it can be sent twice).
 
     :param triggers_by_license: Why each license is being validated (CdrValidationTrigger values)
     :return: The results, and the keys of the licenses that could not be validated and should be retried.
     """
     triggers_by_license = triggers_by_license or {}
-    licenses = _get_licenses(keys)
+    licenses, versions = _get_licenses(keys)
     failed_keys: set[LicenseKey] = set()
 
     # Licenses that need CDR, by credential id, so each id is requested once even if several licenses share it
@@ -158,21 +154,30 @@ def validate_licenses(
             previous_status=license_data.cdrValidationStatus,
             previous_reason=license_data.cdrValidationReason,
             previous_mismatched_fields=tuple(license_data.cdrValidationMismatchedFields),
+            read_version=versions.get(key),
         )
 
-    failed_keys |= _notify_states(results)
-
-    stored_results = []
+    # Store first, then tell the states about what was stored. A result that is thrown away because the license
+    # changed while it was being validated is never emailed, so a state is not told about a problem in data that has
+    # already been replaced. If an email then fails, the message is retried: the license is validated again and the
+    # state told again, so the report is not lost (it may be repeated).
+    stored_results = {}
     for key, result in results.items():
         if key in failed_keys:
             continue
         try:
-            _store_outcome(key, result.outcome)
+            if not _store_outcome(key, result.outcome, read_version=result.read_version):
+                # The license changed while it was being validated, so this result may describe data that is no
+                # longer there. Validate it again from what is there now.
+                failed_keys.add(key)
+                continue
         except Exception as e:  # noqa: BLE001 broad-exception-caught
             logger.error('Failed to store CDR validation result', exc_info=e)
             failed_keys.add(key)
             continue
-        stored_results.append(result)
+        stored_results[key] = result
+
+    failed_keys |= _notify_states(stored_results)
 
     # Licenses that no longer exist cannot be validated and never will be, so they are not retried
     logger.info(
@@ -181,9 +186,9 @@ def validate_licenses(
         found=len(licenses),
         validated=len(stored_results),
         failed=len(failed_keys),
-        changed=sum(1 for result in stored_results if result.changed),
+        changed=sum(1 for result in stored_results.values() if result.changed),
     )
-    return stored_results, failed_keys
+    return list(stored_results.values()), failed_keys
 
 
 def _notify_states(results: dict[LicenseKey, CdrValidationResult]) -> set[LicenseKey]:
@@ -231,8 +236,12 @@ def _notify_states(results: dict[LicenseKey, CdrValidationResult]) -> set[Licens
     return failed_keys
 
 
-def _get_licenses(keys: list[LicenseKey]) -> dict[LicenseKey, LicenseData]:
-    """Read all the licenses with as few requests as possible. Missing licenses are left out."""
+def _get_licenses(keys: list[LicenseKey]) -> tuple[dict[LicenseKey, LicenseData], dict[LicenseKey, str]]:
+    """
+    Read all the licenses with as few requests as possible. Missing licenses are left out.
+
+    :return: The licenses, and each one's dateOfUpdate exactly as stored (its version)
+    """
     key_by_db_key: dict[tuple[str, str], LicenseKey] = {}
     for key in keys:
         compact, provider_id, jurisdiction, abbreviation = key
@@ -243,6 +252,7 @@ def _get_licenses(keys: list[LicenseKey]) -> dict[LicenseKey, LicenseData]:
         key_by_db_key[db_key] = key
 
     licenses: dict[LicenseKey, LicenseData] = {}
+    versions: dict[LicenseKey, str] = {}
     db_keys = list(key_by_db_key)
     for start in range(0, len(db_keys), BATCH_GET_MAX_KEYS):
         pending = {
@@ -262,12 +272,20 @@ def _get_licenses(keys: list[LicenseKey]) -> dict[LicenseKey, LicenseData]:
                 license_data = LicenseData.from_database_record(record)
                 key = key_by_db_key[(record['pk'], record['sk'])]
                 licenses[key] = license_data
+                versions[key] = record['dateOfUpdate']
             pending = response.get('UnprocessedKeys') or {}
-    return licenses
+    return licenses, versions
 
 
-def _store_outcome(key: LicenseKey, outcome: CdrValidationOutcome):
-    """Record the outcome on the license, touching nothing else on the record."""
+def _store_outcome(key: LicenseKey, outcome: CdrValidationOutcome, *, read_version: str | None) -> bool:
+    """
+    Record the outcome on the license, touching nothing else on the record.
+
+    :param read_version: The license's dateOfUpdate when it was read for validation. The outcome is only stored if the
+        license is still at that version, so a slow validation can never overwrite the result of a newer one.
+    :return: False if the license changed in the meantime (and so must be validated again), otherwise True. A license
+        that no longer exists is not an error: it cannot be validated and never will be.
+    """
     values = {
         ':status': outcome.status.value,
         ':date': config.current_standard_datetime.isoformat(),
@@ -297,11 +315,18 @@ def _store_outcome(key: LicenseKey, outcome: CdrValidationOutcome):
                 'sk': f'{compact}#PROVIDER#license/{jurisdiction}/{abbreviation}#',
             },
             UpdateExpression=update_expression,
-            ExpressionAttributeValues=values,
-            # Never recreate a license that was removed (e.g. by an upload revert) while we were validating it
-            ConditionExpression='attribute_exists(pk)',
+            ExpressionAttributeValues={**values, ':read_version': read_version},
+            # Never recreate a license that was removed (e.g. by an upload revert) while we were validating it, and
+            # never write a result for data that has since been replaced
+            ConditionExpression='attribute_exists(pk) AND dateOfUpdate = :read_version',
+            ReturnValuesOnConditionCheckFailure='ALL_OLD',
         )
     except ClientError as e:
         if e.response['Error']['Code'] != 'ConditionalCheckFailedException':
             raise
-        logger.info('License no longer exists, not storing CDR validation result')
+        if 'Item' not in e.response:
+            logger.info('License no longer exists, not storing CDR validation result')
+            return True
+        logger.info('License changed while it was being validated, not storing CDR validation result')
+        return False
+    return True

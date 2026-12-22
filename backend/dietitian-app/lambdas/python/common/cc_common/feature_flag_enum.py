@@ -14,5 +14,3 @@ class FeatureFlagEnum(StrEnum):
     LICENSE_SSN_CORRECTION_MIGRATION_FLAG = 'license-ssn-correction-migration-flag'
     # gates the license upload path that identifies a practitioner by license number instead of SSN
     LICENSE_UPLOAD_WITHOUT_SSN_FLAG = 'license-upload-without-ssn-flag'
-    # gates validation of uploaded licenses against the external CDR service
-    CDR_VALIDATION_FLAG = 'cdr-validation-flag'

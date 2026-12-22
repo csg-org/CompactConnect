@@ -85,7 +85,6 @@ class TestCdrValidationOverHttp(TstFunction):
         super().setUp()
         self.cdr = _FakeCdrServer()
         self.addCleanup(self.cdr.stop)
-        self._start_patch('handlers.cdr_validation_events.is_feature_enabled', return_value=True)
         self._start_patch('cc_common.cdr_validation._get_cdr_token', return_value=TOKEN)
         self.sleep = self._start_patch('cc_common.cdr_validation.time.sleep')
         self.send_email = self._start_patch(

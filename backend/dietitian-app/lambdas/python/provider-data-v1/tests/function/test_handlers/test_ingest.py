@@ -230,6 +230,12 @@ class TestIngest(TstFunction):
         from handlers.ingest import ingest_license_message
 
         provider_id = self._with_ingested_license()
+        # the validation listener has since validated the license
+        self._provider_table.update_item(
+            Key={'pk': f'diet#PROVIDER#{provider_id}', 'sk': 'diet#PROVIDER#license/oh/diet#'},
+            UpdateExpression='SET cdrValidationStatus = :status',
+            ExpressionAttributeValues={':status': 'VALID'},
+        )
 
         with open('../common/tests/resources/ingest/event-bridge-message.json') as f:
             message = json.load(f)
@@ -324,6 +330,7 @@ class TestIngest(TstFunction):
                 ),  # expired compared to mock test date of 2024-11-08
                 'jurisdictionUploadedLicenseStatus': 'active',  # Currently active, will be deactivated
                 'jurisdictionUploadedCompactEligibility': 'eligible',
+                'cdrValidationStatus': 'VALID',
             }
         )
 
@@ -1404,6 +1411,17 @@ class TestIngestCdrValidationTriggers(TstFunction):
         event = {'Records': [{'messageId': '123', 'body': json.dumps(message)}]}
         self.assertEqual({'batchItemFailures': []}, ingest_license_message(event, self.mock_context))
 
+    def _store_validation_result(self) -> None:
+        """Do what the validation listener does once it has validated the license"""
+        self._provider_table.update_item(
+            Key={
+                'pk': f'diet#PROVIDER#{DEFAULT_PROVIDER_ID}',
+                'sk': 'diet#PROVIDER#license/oh/diet#',
+            },
+            UpdateExpression='SET cdrValidationStatus = :status',
+            ExpressionAttributeValues={':status': 'VALID'},
+        )
+
     @staticmethod
     def _cdr_triggers(mock_event_writer) -> list[str]:
         """The triggers of every CDR validation request that was put on the event bus, in order"""
@@ -1434,7 +1452,7 @@ class TestIngestCdrValidationTriggers(TstFunction):
                 'compact': 'diet',
                 'jurisdiction': 'oh',
                 'eventTime': '2024-11-08T23:59:59+00:00',
-                'providerId': detail['providerId'],
+                'providerId': DEFAULT_PROVIDER_ID,
                 'licenseTypeAbbreviation': 'diet',
                 'trigger': 'issuance',
             },
@@ -1476,16 +1494,34 @@ class TestIngestCdrValidationTriggers(TstFunction):
     @patch('handlers.ingest.EventBatchWriter', autospec=True)
     def test_changes_the_cdr_service_does_not_compare_do_not_request_validation(self, mock_event_writer):
         self._upload()
+        self._store_validation_result()
         self._upload(homeAddressStreet1='456 B St.', middleName='Q', licenseNumber='NEW-123')
         # an identical re-upload changes nothing at all
         self._upload(homeAddressStreet1='456 B St.', middleName='Q', licenseNumber='NEW-123')
 
         self.assertEqual(['issuance'], self._cdr_triggers(mock_event_writer))
 
+    @patch('handlers.ingest.EventBatchWriter', autospec=True)
+    def test_a_license_that_was_never_validated_requests_validation_even_if_nothing_changed(self, mock_event_writer):
+        # e.g. the request for the first upload was lost, or the license was uploaded before validation existed
+        self._upload()
+        self._upload()
+        self.assertEqual(['issuance', 'licenseUpdate'], self._cdr_triggers(mock_event_writer))
+
+        # once it has a result, an identical upload is left alone
+        self._store_validation_result()
+        self._upload()
+        self.assertEqual(['issuance', 'licenseUpdate'], self._cdr_triggers(mock_event_writer))
+
     def test_ssn_correction_always_requests_validation(self):
         from handlers.ingest import _get_cdr_validation_trigger
 
-        existing = {'dateOfExpiration': date(2025, 4, 4), 'givenName': 'A', 'familyName': 'B'}
+        existing = {
+            'dateOfExpiration': date(2025, 4, 4),
+            'givenName': 'A',
+            'familyName': 'B',
+            'cdrValidationStatus': 'VALID',
+        }
         # even though nothing else changed
         self.assertEqual(
             'ssnCorrection',

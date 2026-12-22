@@ -4,7 +4,7 @@ from uuid import UUID
 
 from marshmallow import ValidationError
 
-from cc_common.config import config
+from cc_common.config import config, logger
 from cc_common.data_model.schema.common import InvestigationAgainstEnum
 from cc_common.data_model.schema.data_event.api import (
     CdrValidationRequestedEventDetailSchema,
@@ -22,6 +22,7 @@ from cc_common.data_model.schema.data_event.api import (
 )
 from cc_common.event_batch_writer import EventBatchWriter
 from cc_common.event_state_client import EventType
+from cc_common.exceptions import CCInternalException
 from cc_common.utils import ResponseEncoder
 
 
@@ -42,9 +43,14 @@ class EventBusClient:
         detail: dict,
         detail_type: str,
         event_batch_writer: EventBatchWriter | None = None,
+        raise_on_failed_entries: bool = False,
     ):
         """
         Publish event to the event bus, with event dateTime added
+
+        :param raise_on_failed_entries: PutEvents can succeed as a call while rejecting the entry itself (e.g. when
+            throttled). When set, a rejected entry raises rather than passing silently. An event batch writer
+            always checks this itself.
         """
         event_entry = {
             'Source': source,
@@ -57,7 +63,9 @@ class EventBusClient:
             event_batch_writer.put_event(Entry=event_entry)
         else:
             # If no event batch writer is provided, we'll use the default event bus client
-            config.events_client.put_events(Entries=[event_entry])
+            response = config.events_client.put_events(Entries=[event_entry])
+            if raise_on_failed_entries and response.get('FailedEntryCount', 0):
+                raise CCInternalException(f'Event bus rejected the {detail_type} event')
 
     def generate_license_deactivation_event(
         self, source: str, compact: str, jurisdiction: str, provider_id: UUID, license_type: str
@@ -170,7 +178,28 @@ class EventBusClient:
             detail_type=EventType.CDR_VALIDATION_REQUESTED.value,
             detail=detail,
             event_batch_writer=event_batch_writer,
+            raise_on_failed_entries=True,
         )
+
+    def try_publish_cdr_validation_requested_event(self, **kwargs) -> bool:
+        """
+        Request CDR validation of a license on a path where the validation must not get in the way of what the caller
+        just did (a purchase, a lifted encumbrance, ...). The action has already been committed, so a failure here
+        cannot be retried by failing the request: it is logged and False is returned. The next thing that changes the
+        license requests validation again.
+        """
+        try:
+            self.publish_cdr_validation_requested_event(**kwargs)
+        except Exception as e:  # noqa: BLE001 broad-exception-caught
+            logger.error(
+                'Failed to request CDR validation of license',
+                compact=kwargs.get('compact'),
+                jurisdiction=kwargs.get('jurisdiction'),
+                trigger=str(kwargs.get('trigger')),
+                exc_info=e,
+            )
+            return False
+        return True
 
     def publish_privilege_purchase_event(
         self,

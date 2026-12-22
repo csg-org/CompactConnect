@@ -1036,6 +1036,25 @@ class TestPatchLicenseEncumbranceLifting(TstFunction):
         )
 
     @patch('cc_common.event_bus_client.EventBusClient._publish_event')
+    def test_license_encumbrance_lifting_succeeds_when_the_cdr_validation_request_cannot_be_published(
+        self, mock_publish_event
+    ):
+        """The lift is already committed by then, so a failed request must not turn it into an error."""
+        from handlers.encumbrance import encumbrance_handler
+
+        def fail_only_the_validation_request(**kwargs):
+            if kwargs['detail_type'] == 'license.cdrValidationRequested':
+                raise RuntimeError('event bus unavailable')
+
+        mock_publish_event.side_effect = fail_only_the_validation_request
+        license_record, adverse_action = self._setup_license_with_adverse_action()
+        event = self._generate_lift_encumbrance_event(license_record, adverse_action)
+
+        response = encumbrance_handler(event, self.mock_context)
+
+        self.assertEqual(200, response['statusCode'])
+
+    @patch('cc_common.event_bus_client.EventBusClient._publish_event')
     def test_license_encumbrance_lifting_requests_cdr_validation(self, mock_publish_event):
         """Lifting a license encumbrance requests that the license be re-validated against the CDR service."""
         from handlers.encumbrance import encumbrance_handler

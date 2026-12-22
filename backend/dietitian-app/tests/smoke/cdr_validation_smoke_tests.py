@@ -17,7 +17,7 @@ Cases:
 
 Requirements:
   - the environment has `cdr_validation_endpoint` configured, the `compact-connect/env/<env>/cdr/token` secret
-    exists and the `cdr-validation-flag` feature flag is enabled
+    exists
   - the Secrets Manager secret `compact-connect/smoke-tests/<ENVIRONMENT_NAME>/cdr-test-practitioners` exists (see
     config.py and README.md for its shape). It holds real practitioners' ids, names and birthdays, so it is kept in
     AWS and never in a file. The ids must really return the matching results from the CDR service.
@@ -33,7 +33,7 @@ Run from backend/dietitian-app:
 import argparse
 import time
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from smoke_common import (
     SmokeTestFailureException,
@@ -47,8 +47,8 @@ from smoke_common import (
     get_staff_user_auth_headers,
     load_smoke_test_env,
     logger,
+    query_provider_by_name,
     upload_license_record,
-    wait_for_provider_creation,
 )
 
 TEST_COMPACT = 'diet'
@@ -207,20 +207,51 @@ def _get_license_record(provider_id: str) -> dict | None:
     ).get('Item')
 
 
-def _wait_for_validation(provider_id: str) -> dict:
-    """Poll the license record until the validation listener has stored a result on it."""
+def _license_number(case: CdrCase) -> str:
+    return f'CDR-SMOKE-{case.name}'
+
+
+def _find_case_provider(case: CdrCase, upload: dict, *, staff_headers: dict, staff_email: str, wait: bool = True):
+    """
+    Find the practitioner this case uploaded. Providers are found by name, which the smoke test cannot make unique
+    (the names are those CDR holds), so a provider is only accepted if its license is the one this case uploaded.
+    Anything else is somebody else's data, and is never read as a result or deleted. Names are never logged.
+    """
+    start = time.time()
+    while True:
+        provider_id = query_provider_by_name(
+            staff_headers, TEST_COMPACT, upload['givenName'], upload['familyName'], staff_user_email=staff_email
+        )
+        if provider_id:
+            record = _get_license_record(provider_id)
+            if record and record.get('licenseNumber') == _license_number(case):
+                return provider_id
+        if not wait or time.time() - start >= VALIDATION_MAX_WAIT_SECONDS:
+            return None
+        logger.info(f"[{case.name}] waiting for this case's provider to be created...")
+        time.sleep(VALIDATION_CHECK_INTERVAL_SECONDS)
+
+
+def _wait_for_validation(provider_id: str, since: datetime) -> dict:
+    """Poll the license record until the listener has stored a result on it that is from this run."""
     start = time.time()
     while time.time() - start < VALIDATION_MAX_WAIT_SECONDS:
         record = _get_license_record(provider_id)
-        if record and record.get('cdrValidationStatus'):
+        # A result left by an earlier, interrupted run must not count, so it has to be newer than this case's upload
+        if record and record.get('cdrValidationStatus') and _is_after(record.get('cdrValidationDate'), since):
             logger.info(f'Validation result stored after {time.time() - start:.0f} seconds')
             return record
         time.sleep(VALIDATION_CHECK_INTERVAL_SECONDS)
     raise SmokeTestFailureException(
         f'No validation result was stored within {VALIDATION_MAX_WAIT_SECONDS} seconds. Check that the '
-        f'cdr-validation-flag feature flag is enabled, the CDR endpoint and token are configured, and the '
+        f'CDR endpoint and token are configured, and the '
         f'CdrValidationListener queue and dead letter queue.'
     )
+
+
+def _is_after(stored: str | None, since: datetime) -> bool:
+    # a minute of slack for clock differences between this machine and AWS
+    return bool(stored) and datetime.fromisoformat(stored) >= since - timedelta(seconds=60)
 
 
 def _check_result(case: CdrCase, record: dict):
@@ -243,9 +274,10 @@ def _check_result(case: CdrCase, record: dict):
 def run_case(case: CdrCase, *, client_id: str, client_secret: str, staff_headers: dict, staff_email: str):
     logger.info(f'--- {case.name}: {case.description}')
     upload = case.build_upload()
+    started = datetime.now(UTC)
     provider_id = None
+    upload_accepted = False
     try:
-        # Only one test practitioner exists at a time (each case cleans up), so the name finds the right provider
         upload_license_record(
             client_id=client_id,
             client_secret=client_secret,
@@ -253,26 +285,44 @@ def run_case(case: CdrCase, *, client_id: str, client_secret: str, staff_headers
             jurisdiction=TEST_JURISDICTION,
             data_overrides={
                 'licenseType': TEST_LICENSE_TYPE,
-                'licenseNumber': f'CDR-SMOKE-{case.name}',
+                'licenseNumber': _license_number(case),
                 'ssn': case.ssn,
                 'licenseStatus': 'active',
                 'compactEligibility': 'eligible',
                 **upload,
             },
         )
-        provider_id = wait_for_provider_creation(
-            staff_headers=staff_headers,
-            compact=TEST_COMPACT,
-            given_name=upload['givenName'],
-            family_name=upload['familyName'],
-            max_wait_time=VALIDATION_MAX_WAIT_SECONDS,
-            staff_user_email=staff_email,
-        )
-        _check_result(case, _wait_for_validation(provider_id))
+        upload_accepted = True
+        provider_id = _find_case_provider(case, upload, staff_headers=staff_headers, staff_email=staff_email)
+        if provider_id is None:
+            raise SmokeTestFailureException(f'[{case.name}] the uploaded license never appeared as its own provider')
+        _check_result(case, _wait_for_validation(provider_id, started))
         logger.info(f'✅ [{case.name}] stored {case.expected_status} {case.expected_reason or ""}'.rstrip())
     finally:
+        if upload_accepted:
+            _clean_up_case(case, upload, provider_id, staff_headers=staff_headers, staff_email=staff_email)
+
+
+def _clean_up_case(case: CdrCase, upload: dict, provider_id: str | None, *, staff_headers: dict, staff_email: str):
+    """Remove what this case created, even when it failed part way (e.g. before its provider was found)."""
+    try:
+        if provider_id is None:
+            provider_id = _find_case_provider(
+                case, upload, staff_headers=staff_headers, staff_email=staff_email, wait=False
+            )
         if provider_id:
             cleanup_test_provider_records(provider_id, TEST_COMPACT)
+        else:
+            logger.warning(
+                f'[{case.name}] could not find the provider to clean up. Records for license number '
+                f'{_license_number(case)} in {TEST_COMPACT}/{TEST_JURISDICTION} may be left in the provider table '
+                f'and must be removed by hand.'
+            )
+    except Exception as e:  # noqa: BLE001 cleanup must report, not hide the case's own result
+        logger.warning(
+            f'[{case.name}] cleanup failed ({e}). Records for license number {_license_number(case)} '
+            f'may be left in the provider table and must be removed by hand.'
+        )
 
 
 def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = None):
@@ -316,12 +366,28 @@ def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = No
                 logger.error(f'❌ [{case.name}] {e}')
                 failed[case.name] = str(e)
     finally:
-        _set_operations_emails(original_emails)
-        logger.info('Restored the original operations team emails')
-        if client_id:
-            delete_test_app_client(client_id)
-        if staff_email and staff_user_sub:
-            delete_test_staff_user(staff_email, staff_user_sub, TEST_COMPACT)
+        # Each step is attempted whether or not the one before it worked, so a failure to restore the emails cannot
+        # leave the app client and staff user behind. Failures are reported at the end.
+        cleanup_errors = []
+        for description, step in (
+            ('restore the original operations team emails', lambda: _set_operations_emails(original_emails)),
+            ('delete the app client', lambda: client_id and delete_test_app_client(client_id)),
+            (
+                'delete the staff user',
+                lambda: (
+                    staff_email and staff_user_sub and delete_test_staff_user(staff_email, staff_user_sub, TEST_COMPACT)
+                ),
+            ),
+        ):
+            try:
+                step()
+            except Exception as e:  # noqa: BLE001
+                logger.error(f'Failed to {description}: {e}')
+                cleanup_errors.append(description)
+        if cleanup_errors:
+            logger.error(f'CLEANUP INCOMPLETE. Do these by hand: {cleanup_errors}')
+        else:
+            logger.info('Restored the original operations team emails and removed the test client and user')
 
     logger.info(f'{len(passed)} of {len(cases)} cases stored the expected result')
     expected_emails = [case for case in passed if case.expected_email_subject]

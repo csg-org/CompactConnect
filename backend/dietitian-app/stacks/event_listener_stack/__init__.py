@@ -210,7 +210,10 @@ class EventListenerStack(AppStack):
         Add the CDR validation listener lambda, queues, and event rules.
 
         The lambda checks the credential id on uploaded licenses against the external CDR API, and emails the
-        uploading state when a license fails validation. It is gated by the 'cdr-validation-flag' feature flag.
+        uploading state when a license fails validation.
+
+        The listener is deployed in every environment on purpose. If the endpoint or token has not been set up in
+        an environment, its alarms fire so the missing setup is noticed rather than validation quietly not running.
         """
         construct_id_prefix = 'CdrValidationListener'
         cdr_validation_handler = PythonFunction(
@@ -220,13 +223,15 @@ class EventListenerStack(AppStack):
             lambda_dir='data-events',
             index=os.path.join('handlers', 'cdr_validation_events.py'),
             handler='cdr_validation_listener',
-            # A batch can hold many licenses, each lookup chunk may be retried with backoff
-            timeout=Duration.minutes(4),
+            # A lookup request can take up to 3 attempts of 35 seconds each plus backoff, so about 2 minutes, and a
+            # batch of 100 events can need several requests one after another. If the lambda is cut off part way,
+            # work already done (and emailed) is repeated, so leave room.
+            timeout=Duration.minutes(10),
             environment={
                 'PROVIDER_TABLE_NAME': persistent_stack.provider_table.table_name,
                 'EMAIL_NOTIFICATION_SERVICE_LAMBDA_NAME': persistent_stack.email_notification_service_lambda.function_name,  # noqa: E501 line-too-long
                 # The endpoint is environment specific. If it is not configured the lambda cannot validate anything,
-                # which is also why the feature flag must stay off until it is.
+                # and its batches fail and alarm.
                 'CDR_VALIDATION_ENDPOINT': self.environment_context.get('cdr_validation_endpoint', ''),
                 'CDR_VALIDATION_BATCH_SIZE': str(self.environment_context.get('cdr_validation_batch_size', 50)),
                 **self.common_env_vars,
@@ -272,6 +277,7 @@ class EventListenerStack(AppStack):
             # upload fans out into many events in a short time.
             batch_size=100,
             max_batching_window=Duration.seconds(60),
-            # must comfortably exceed the lambda timeout
-            visibility_timeout=Duration.minutes(25),
+            # AWS recommends at least 6 times the function timeout, so a batch is not handed out again while it is
+            # still being processed
+            visibility_timeout=Duration.minutes(60),
         )

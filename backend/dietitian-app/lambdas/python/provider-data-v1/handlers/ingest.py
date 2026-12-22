@@ -321,7 +321,8 @@ def _get_cdr_validation_trigger(
 ) -> CdrValidationTrigger | None:
     """
     Determine whether this license upload requires the license to be validated against the external CDR service,
-    and if so, why. Returns None when nothing that could change the validation outcome was uploaded.
+    and if so, why. Returns None when nothing that could change the validation outcome was uploaded and the license
+    already has a validation result.
     """
     if ssn_correction:
         return CdrValidationTrigger.SSN_CORRECTION
@@ -330,6 +331,11 @@ def _get_cdr_validation_trigger(
     if new_license['dateOfExpiration'] > existing_license['dateOfExpiration']:
         return CdrValidationTrigger.RENEWAL
     if any(new_license.get(key) != existing_license.get(key) for key in CDR_VALIDATION_RELEVANT_KEYS):
+        return CdrValidationTrigger.LICENSE_UPDATE
+    if not existing_license.get('cdrValidationStatus'):
+        # Nothing about this upload changes the outcome, but the license has never been validated. That is the case
+        # for a license uploaded before validation existed, and for one whose request was lost (e.g. the event bus
+        # was unavailable after the upload was committed, so a retry sees an upload that changes nothing).
         return CdrValidationTrigger.LICENSE_UPDATE
     return None
 

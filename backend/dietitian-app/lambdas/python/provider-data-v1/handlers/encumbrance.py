@@ -321,7 +321,7 @@ def handle_license_encumbrance_lifting(event: dict) -> dict:
         )
 
         # The license's standing changed, so re-validate it against the external CDR service
-        config.event_bus_client.publish_cdr_validation_requested_event(
+        config.event_bus_client.try_publish_cdr_validation_requested_event(
             source='org.compactconnect.provider-data',
             compact=compact,
             jurisdiction=jurisdiction,

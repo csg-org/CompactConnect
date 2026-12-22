@@ -43,7 +43,6 @@ class TestCdrValidationListener(TstFunction):
         super().setUp()
         self.directory = {}
         self.post = self._start_patch('cc_common.cdr_validation.requests.post', side_effect=self._cdr_post)
-        self.flag = self._start_patch('handlers.cdr_validation_events.is_feature_enabled', return_value=True)
         self._start_patch('cc_common.cdr_validation._get_cdr_token', return_value='secret-token')
         self._start_patch('cc_common.cdr_validation.time.sleep')
         self.send_email = self._start_patch(
@@ -323,23 +322,62 @@ class TestCdrValidationListener(TstFunction):
         self.assertEqual([{'itemIdentifier': 'bad'}], resp['batchItemFailures'])
         self.assertEqual('VALID', self._license_item()['cdrValidationStatus'])
 
-    def test_nothing_happens_when_the_feature_is_disabled(self):
+    def test_a_result_is_not_stored_for_a_license_that_changed_while_it_was_validated(self):
         self._put_license(rdCredId='rd-1')
-        self.flag.return_value = False
+        # a failing result, which would normally be emailed
+        self.directory['rd-1'] = _cdr_not_found('rd-1')
+        changed_during_lookup = []
+
+        def answer_after_the_license_changes(url, **kwargs):
+            if not changed_during_lookup:
+                changed_during_lookup.append(True)
+                self.config.provider_table.update_item(
+                    Key={
+                        'pk': f'{DEFAULT_COMPACT}#PROVIDER#{DEFAULT_PROVIDER_ID}',
+                        'sk': f'{DEFAULT_COMPACT}#PROVIDER#license/oh/diet#',
+                    },
+                    UpdateExpression='SET dateOfUpdate = :new',
+                    ExpressionAttributeValues={':new': '2030-01-01T00:00:00+00:00'},
+                )
+            return self._cdr_post(url, **kwargs)
+
+        self.post.side_effect = answer_after_the_license_changes
+
+        resp = self._run(self._message())
+
+        # nothing stale was written, and the message comes back so the license is validated again from what is there
+        self.assertEqual([{'itemIdentifier': '1'}], resp['batchItemFailures'])
+        self.assertNotIn('cdrValidationStatus', self._license_item())
+        # and the state is not told about a result for data that has since been replaced
+        self.send_email.assert_not_called()
+
+        # the retry sees what is there now
+        self.directory['rd-1'] = _cdr_entry('rd-1')
+        resp = self._run(self._message())
+
+        self.assertEqual({'batchItemFailures': []}, resp)
+        self.assertEqual('VALID', self._license_item()['cdrValidationStatus'])
+        self.send_email.assert_not_called()
+
+    def test_a_license_removed_while_it_was_validated_is_not_recreated_or_retried(self):
+        self._put_license(rdCredId='rd-1')
+        self.directory['rd-1'] = _cdr_entry('rd-1')
+
+        def answer_after_the_license_is_removed(url, **kwargs):
+            self.config.provider_table.delete_item(
+                Key={
+                    'pk': f'{DEFAULT_COMPACT}#PROVIDER#{DEFAULT_PROVIDER_ID}',
+                    'sk': f'{DEFAULT_COMPACT}#PROVIDER#license/oh/diet#',
+                }
+            )
+            return self._cdr_post(url, **kwargs)
+
+        self.post.side_effect = answer_after_the_license_is_removed
 
         resp = self._run(self._message())
 
         self.assertEqual({'batchItemFailures': []}, resp)
-        self.post.assert_not_called()
-        self.assertNotIn('cdrValidationStatus', self._license_item())
-
-    def test_the_feature_flag_is_checked_with_a_default_of_off(self):
-        from cc_common.feature_flag_enum import FeatureFlagEnum
-
-        self._put_license()
-        self._run(self._message())
-
-        self.flag.assert_called_with(FeatureFlagEnum.CDR_VALIDATION_FLAG, fail_default=False)
+        self.assertIsNone(self._license_item())
 
     # ---- notifying the state
 
@@ -510,7 +548,7 @@ class TestCdrValidationListener(TstFunction):
         self.send_email.assert_not_called()
         self.assertEqual('VALID', self._license_item()['cdrValidationStatus'])
 
-    def test_when_the_state_cannot_be_told_the_result_is_not_stored_and_the_message_is_retried(self):
+    def test_when_the_state_cannot_be_told_the_message_is_retried_and_the_state_is_told_again(self):
         self._put_license(rdCredId='rd-1')
         self.directory['rd-1'] = _cdr_not_found('rd-1')
         self.send_email.side_effect = Exception('email service is down')
@@ -518,9 +556,10 @@ class TestCdrValidationListener(TstFunction):
         resp = self._run(self._message())
 
         self.assertEqual([{'itemIdentifier': '1'}], resp['batchItemFailures'])
-        self.assertNotIn('cdrValidationStatus', self._license_item())
+        # the result itself was stored: only telling the state failed
+        self.assertEqual('ID_NOT_FOUND', self._license_item()['cdrValidationReason'])
 
-        # the retry still has a result to report
+        # the retry validates again and reports it, whatever was stored already
         self.send_email.side_effect = None
         resp = self._run(self._message())
 
@@ -542,8 +581,9 @@ class TestCdrValidationListener(TstFunction):
         resp = self._run(self._message('oh', message_id='1'), self._message('ky', message_id='2'))
 
         self.assertEqual([{'itemIdentifier': '1'}], resp['batchItemFailures'])
-        self.assertNotIn('cdrValidationStatus', self._license_item('oh'))
+        self.assertEqual('ID_NOT_FOUND', self._license_item('oh')['cdrValidationReason'])
         self.assertEqual('ID_NOT_FOUND', self._license_item('ky')['cdrValidationReason'])
+        self.assertEqual(['oh', 'ky'], [call.kwargs['jurisdiction'] for call in self.send_email.call_args_list])
 
     def test_no_email_is_sent_for_licenses_that_could_not_be_checked(self):
         self._put_license(rdCredId='rd-1')

@@ -8,7 +8,6 @@ Nothing in here logs names or birthdays: they are PII and the only thing we need
 """
 
 import json
-import re
 import time
 import unicodedata
 from collections.abc import Collection, Iterable
@@ -88,7 +87,9 @@ def normalize_name(value: str | None) -> str:
         return ''
     decomposed = unicodedata.normalize('NFKD', str(value))
     without_accents = ''.join(char for char in decomposed if not unicodedata.combining(char))
-    return ' '.join(re.sub(r'[^0-9a-z]+', ' ', without_accents.casefold().translate(_UNDECOMPOSABLE_LETTERS)).split())
+    folded = without_accents.casefold().translate(_UNDECOMPOSABLE_LETTERS)
+    # Anything that is not a letter or digit in any script (spaces, hyphens, apostrophes, ...) separates words
+    return ' '.join(''.join(char if char.isalnum() else ' ' for char in folded).split())
 
 
 def _parse_date(value: str | date | None) -> date | None:

@@ -2368,5 +2368,20 @@ describe('EmailNotificationServiceLambda', () => {
 
             expect(mockSESClient).not.toHaveReceivedCommand(SendEmailCommand);
         });
+
+        it('should fail, so the request is retried, when the state configuration cannot be read', async () => {
+            mockDynamoDBClient.on(GetItemCommand).callsFake((input) => {
+                if (input.Key.sk.S === 'diet#JURISDICTION#oh') {
+                    return Promise.reject(new Error('DynamoDB is unavailable'));
+                }
+                return Promise.resolve({ Item: SAMPLE_COMPACT_CONFIGURATION });
+            });
+
+            await expect(lambda.handler(buildEvent('cdrValidationIdNotFound', [OH_LICENSE]), {} as any))
+                .rejects
+                .toThrow('DynamoDB is unavailable');
+
+            expect(mockSESClient).not.toHaveReceivedCommand(SendEmailCommand);
+        });
     });
 });

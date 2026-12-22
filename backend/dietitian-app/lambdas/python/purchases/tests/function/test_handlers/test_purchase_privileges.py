@@ -428,7 +428,7 @@ class TestPostPurchasePrivileges(TstFunction):
         event['body'] = _generate_test_request_body()
 
         post_purchase_privileges(event, self.mock_context)
-        mock_event_bus.publish_cdr_validation_requested_event.assert_called_once_with(
+        mock_event_bus.try_publish_cdr_validation_requested_event.assert_called_once_with(
             source='org.compactconnect.purchases',
             compact='diet',
             jurisdiction='oh',
@@ -454,7 +454,7 @@ class TestPostPurchasePrivileges(TstFunction):
         event['body'] = _generate_test_request_body()
 
         post_purchase_privileges(event, self.mock_context)
-        mock_event_bus.publish_cdr_validation_requested_event.assert_not_called()
+        mock_event_bus.try_publish_cdr_validation_requested_event.assert_not_called()
 
     @patch('handlers.privileges.PurchaseClient')
     @patch('handlers.privileges.config.event_bus_client', autospec=True)

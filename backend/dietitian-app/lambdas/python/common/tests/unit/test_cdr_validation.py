@@ -54,6 +54,14 @@ class TestNormalizeName(TstLambdas):
         self.assertEqual(normalize_name('Lukasz'), normalize_name('Łukasz'))
         self.assertEqual(normalize_name('Strasse'), normalize_name('Straße'))
 
+    def test_names_in_other_scripts_are_kept(self):
+        for name in ('Αλέξανδρος', 'Анастасия', '田中', 'محمد', 'อรุณ'):
+            self.assertNotEqual('', normalize_name(name), name)
+        # case and spacing are still ignored
+        self.assertEqual(normalize_name('АНАСТАСИЯ'), normalize_name(' анастасия '))
+        self.assertNotEqual(normalize_name('Αλέξανδρος'), normalize_name('Анастасия'))
+        self.assertEqual(normalize_name('田中 太郎'), normalize_name('田中・太郎'))
+
     def test_blank_values_are_empty(self):
         self.assertEqual('', normalize_name(None))
         self.assertEqual('', normalize_name('   '))

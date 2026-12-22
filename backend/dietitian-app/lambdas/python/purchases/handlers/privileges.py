@@ -420,7 +420,7 @@ def post_purchase_privileges(event: dict, context: LambdaContext):  # noqa: ARG0
         )
 
         # The practitioner's home state license is what makes them eligible to purchase, so re-validate it
-        config.event_bus_client.publish_cdr_validation_requested_event(
+        config.event_bus_client.try_publish_cdr_validation_requested_event(
             source='org.compactconnect.purchases',
             compact=compact_abbr,
             jurisdiction=matching_license_record.jurisdiction,
