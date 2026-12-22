@@ -347,6 +347,8 @@ class ConductHistory extends mixins(MixinApplicationSection) {
     }
 
     async syncSectionDocuments(): Promise<Application | null> {
+        const targetApplicationId = this.saveApplicationId || this.applicationId;
+        const targetFormData = this.formData;
         const removedIds = [...this.removedDocumentIds];
         const newFiles: Array<File> = this.formValues.documents || [];
         let updatedApplication: Application | null = await removedIds.reduce<Promise<Application | null>>(
@@ -354,19 +356,35 @@ class ConductHistory extends mixins(MixinApplicationSection) {
                 await previous;
                 const application = await this.deleteDocument(documentId);
 
-                this.removedDocumentIds = this.removedDocumentIds.filter((id) => id !== documentId);
+                if (this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                    this.removedDocumentIds = this.removedDocumentIds.filter((id) => id !== documentId);
+                }
 
                 return application;
             },
             Promise.resolve(null)
         );
 
-        if (newFiles.length) {
-            const uploadedFiles = await this.uploadFiles(newFiles, { section: ApplicationSection.CONDUCT_HISTORY });
+        if (newFiles.length && this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+            const {
+                uploadedFiles,
+                failedFiles,
+                error,
+            } = await this.uploadFiles(newFiles, { section: ApplicationSection.CONDUCT_HISTORY });
 
-            this.existingDocuments = [...this.existingDocuments, ...uploadedFiles];
-            this.clearFileInput(this.formData.documents);
-            updatedApplication = await this.refreshSavedApplication();
+            if (this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                if (uploadedFiles.length) {
+                    this.existingDocuments = [...this.existingDocuments, ...uploadedFiles];
+                }
+
+                this.setFileInputFiles(this.formData.documents, failedFiles);
+
+                if (error) {
+                    throw error;
+                }
+
+                updatedApplication = await this.refreshSavedApplication();
+            }
         }
 
         return updatedApplication;

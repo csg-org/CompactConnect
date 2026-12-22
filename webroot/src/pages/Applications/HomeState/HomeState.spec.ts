@@ -359,4 +359,122 @@ describe('HomeState page', async () => {
         expect(uploadSpy.callCount).to.equal(1);
         expect(component.isFormSuccessful).to.equal(true);
     });
+    it('should not mutate local document state if the application changes while an upload is in flight', async () => {
+        const wrapper = await mountPage('1');
+        const component = wrapper.vm;
+        const originalDispatch = store.dispatch.bind(store);
+        const replacementFile = new File(['replacement'], 'replacement-orders.pdf', { type: 'application/pdf' });
+        let resolveUpload: ((value: any) => void) | null = null;
+        let markUploadStarted: (() => void) | null = null;
+        const uploadStarted = new Promise<void>((resolve) => {
+            markUploadStarted = resolve;
+        });
+        const pendingUpload = new Promise((resolve) => {
+            resolveUpload = resolve;
+        });
+        const dispatchStub = sinon.stub(store, 'dispatch').callsFake((type: any, payload?: any) => {
+            if (type === 'user/uploadApplicationDocumentsRequest') {
+                markUploadStarted?.();
+
+                return pendingUpload;
+            }
+
+            return originalDispatch(type, payload);
+        });
+
+        await component.handleMockPopulate();
+
+        const submitPromise = component.handleSubmit();
+
+        await uploadStarted;
+
+        // Switch to application '2' while the upload for application '1' is still pending
+        await component.$router.push({
+            name: 'ApplicationHomeState',
+            params: { compact: CompactType.PSYPACT, applicationId: '2' },
+        });
+        await component.fetchApplication();
+        await component.remountFormInputs();
+        component.formData.apitIsActiveMilitary.value = true;
+        component.onActiveMilitaryChange('apit');
+        await nextTick();
+        component.populateMockFileInput(component.formData.apitMilitaryDocuments, replacementFile);
+
+        const refreshCallsBeforeResolve = dispatchStub.getCalls()
+            .filter((call) => call.args[0] === 'user/getApplicationRequestLicensee').length;
+
+        resolveUpload?.({
+            uploadedFiles: [{ documentId: 'doc-old', filename: 'mock-apit-military-orders.pdf' }],
+            failedFiles: [],
+            outcomes: [],
+            error: null,
+        });
+        await submitPromise;
+
+        const refreshCallsAfterResolve = dispatchStub.getCalls()
+            .filter((call) => call.args[0] === 'user/getApplicationRequestLicensee').length;
+
+        dispatchStub.restore();
+
+        expect(component.existingDocuments.apit.map((file) => file.filename))
+            .to.not.include('mock-apit-military-orders.pdf');
+        expect((component.formData.apitMilitaryDocuments.value as any).map((file: File) => file.name))
+            .to.matchPattern(['replacement-orders.pdf']);
+        expect(refreshCallsAfterResolve).to.equal(refreshCallsBeforeResolve);
+    });
+    it('should retain succeeded military files and keep only failed files selected across multiple files and types', async () => {
+        const wrapper = await mountPage('2');
+        const component = wrapper.vm;
+        const apitGood = new File(['apit1'], 'apit-good.pdf', { type: 'application/pdf' });
+        const apitBad = new File(['apit2'], 'apit-bad.pdf', { type: 'application/pdf' });
+        const tapGood = new File(['tap1'], 'tap-good.pdf', { type: 'application/pdf' });
+
+        await component.handleMockPopulate();
+        await nextTick();
+        component.setFileInputFiles(component.formData.apitMilitaryDocuments, [apitGood, apitBad]);
+        component.setFileInputFiles(component.formData.tapMilitaryDocuments, [tapGood]);
+        await nextTick();
+
+        const uploadStub = sinon.stub(mockDataApi, 'postUploadApplicationDocument');
+        const intentSpy = sinon.spy(mockDataApi, 'postUploadApplicationDocumentIntent');
+        const refreshSpy = sinon.spy(mockDataApi, 'getAuthenticatedLicenseeApplication');
+
+        // apitGood -> 204, apitBad -> 500, tapGood -> 204, retry apitBad -> 204
+        uploadStub.onCall(0).resolves({ status: 204 });
+        uploadStub.onCall(1).resolves({ status: 500 });
+        uploadStub.onCall(2).resolves({ status: 204 });
+        uploadStub.onCall(3).resolves({ status: 204 });
+
+        await component.handleSubmit();
+        await nextTick();
+
+        expect(component.isFormSuccessful).to.equal(false);
+        expect(component.isFormError).to.equal(true);
+        expect(component.formData.submit.errorMessage).to.equal('Document Upload Failed');
+        expect(refreshSpy.callCount).to.equal(0);
+        expect(component.existingDocuments.apit.map((file) => file.filename)).to.matchPattern(['apit-good.pdf']);
+        expect(component.existingDocuments.tap.map((file) => file.filename)).to.matchPattern(['tap-good.pdf']);
+        expect((component.formData.apitMilitaryDocuments.value as any).map((file: File) => file.name))
+            .to.matchPattern(['apit-bad.pdf']);
+        expect(component.formData.tapMilitaryDocuments.value).to.matchPattern([]);
+
+        // Retry Save: only apit-bad.pdf should be uploaded
+        await component.handleSubmit();
+        uploadStub.restore();
+        intentSpy.restore();
+        refreshSpy.restore();
+
+        expect(intentSpy.callCount).to.equal(3);
+        expect(intentSpy.thirdCall.args[1]).to.matchPattern({
+            section: ApplicationSection.HOME_STATE,
+            applicationType: 'apit',
+            fileNames: ['apit-bad.pdf'],
+        });
+        expect(refreshSpy.callCount).to.equal(1);
+        expect(component.isFormSuccessful).to.equal(true);
+        expect(component.application.homeState.applicationTypes[0].militaryDocuments.map((file) => file.filename))
+            .to.matchPattern(['apit-good.pdf', 'apit-bad.pdf']);
+        expect(component.application.homeState.applicationTypes[1].militaryDocuments.map((file) => file.filename))
+            .to.matchPattern(['tap-good.pdf']);
+    });
 });

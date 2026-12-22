@@ -2034,7 +2034,7 @@ describe('User Store Actions', async () => {
             new File(['two!'], 'two.png', { type: 'image/png' }),
         ];
 
-        const uploaded = await actions.uploadApplicationDocumentsRequest(
+        const result = await actions.uploadApplicationDocumentsRequest(
             { commit, dispatch },
             { applicationId: '2', section: 'conductHistory', files }
         );
@@ -2045,7 +2045,9 @@ describe('User Store Actions', async () => {
         expect(commit.firstCall.args).to.matchPattern([MutationTypes.UPLOAD_APPLICATION_DOCUMENTS_REQUEST]);
         expect(dispatch.calledOnce).to.equal(true);
         expect(dispatch.firstCall.args[0]).to.equal('uploadApplicationDocumentsSuccess');
-        expect(uploaded).to.matchPattern([
+        expect(result.error).to.equal(null);
+        expect(result.failedFiles).to.matchPattern([]);
+        expect(result.uploadedFiles).to.matchPattern([
             {
                 documentId: _.isString,
                 filename: 'one.pdf',
@@ -2059,26 +2061,30 @@ describe('User Store Actions', async () => {
                 sizeBytes: 4,
             },
         ]);
+        expect(result.outcomes.map((outcome) => outcome.status)).to.matchPattern(['fulfilled', 'fulfilled']);
     });
-    it('should send applicationType for homeState uploads and clean up on S3 failure', async () => {
+    it('should settle every upload in a batch, retain successes, and clean up failed S3 uploads', async () => {
         const commit = sinon.spy();
         const dispatch = sinon.spy();
         const intentSpy = sinon.spy(mockDataApi, 'postUploadApplicationDocumentIntent');
-        const uploadStub = sinon.stub(mockDataApi, 'postUploadApplicationDocument').resolves({ status: 500 });
+        const uploadStub = sinon.stub(mockDataApi, 'postUploadApplicationDocument');
         const deleteSpy = sinon.spy(mockDataApi, 'deleteApplicationDocument');
-        let thrownError;
+        const goodFile = new File(['one'], 'one.pdf', { type: 'application/pdf' });
+        const badFile = new File(['two'], 'two.pdf', { type: 'application/pdf' });
 
-        await actions.uploadApplicationDocumentsRequest(
+        uploadStub.onFirstCall().resolves({ status: 204 });
+        uploadStub.onSecondCall().resolves({ status: 500 });
+
+        const result = await actions.uploadApplicationDocumentsRequest(
             { commit, dispatch },
             {
                 applicationId: '2',
                 section: 'homeState',
                 applicationType: ApplicationType.APIT,
-                files: [new File(['one'], 'one.pdf', { type: 'application/pdf' })],
+                files: [goodFile, badFile],
             }
-        ).catch((err) => {
-            thrownError = err;
-        });
+        );
+
         intentSpy.restore();
         uploadStub.restore();
         deleteSpy.restore();
@@ -2087,33 +2093,56 @@ describe('User Store Actions', async () => {
         expect(intentSpy.calledOnceWith('2', {
             section: 'homeState',
             applicationType: ApplicationType.APIT,
-            fileNames: ['one.pdf'],
+            fileNames: ['one.pdf', 'two.pdf'],
         })).to.equal(true);
         expect(deleteSpy.calledOnce).to.equal(true);
         expect(dispatch.calledOnce).to.equal(true);
         expect(dispatch.firstCall.args[0]).to.equal('uploadApplicationDocumentsFailure');
-        expect(thrownError).to.be.an('error').with.property('message', 'Document Upload Failed');
+        expect(result.uploadedFiles).to.matchPattern([{
+            documentId: _.isString,
+            filename: 'one.pdf',
+            s3Key: _.isString,
+            sizeBytes: 3,
+        }]);
+        expect(result.failedFiles).to.deep.equal([badFile]);
+        expect(result.outcomes.map((outcome) => outcome.status)).to.matchPattern(['fulfilled', 'rejected']);
+        expect(result.error).to.be.an('error').with.property('message', 'Document Upload Failed');
     });
-    it('should successfully start upload application documents request (missing upload fields)', async () => {
+    it('should return rejected outcomes when upload fields are missing or intent fails', async () => {
         const commit = sinon.spy();
         const dispatch = sinon.spy();
-        const intentStub = sinon.stub(mockDataApi, 'postUploadApplicationDocumentIntent').resolves({});
-        let thrownError;
+        const file = new File(['one'], 'one.pdf', { type: 'application/pdf' });
+        const intentStub = sinon.stub(mockDataApi, 'postUploadApplicationDocumentIntent');
 
-        await actions.uploadApplicationDocumentsRequest(
+        intentStub.onFirstCall().resolves({});
+        intentStub.onSecondCall().rejects(new Error('Intent failed'));
+
+        const missingFieldsResult = await actions.uploadApplicationDocumentsRequest(
             { commit, dispatch },
             {
                 applicationId: '2',
                 section: 'conductHistory',
-                files: [new File(['one'], 'one.pdf', { type: 'application/pdf' })],
+                files: [file],
             }
-        ).catch((err) => {
-            thrownError = err;
-        });
+        );
+        const intentErrorResult = await actions.uploadApplicationDocumentsRequest(
+            { commit, dispatch },
+            {
+                applicationId: '2',
+                section: 'conductHistory',
+                files: [file],
+            }
+        );
+
         intentStub.restore();
 
         expect(dispatch.firstCall.args[0]).to.equal('uploadApplicationDocumentsFailure');
-        expect(thrownError).to.be.an('error').with.property('message', 'Missing fields for Document upload');
+        expect(missingFieldsResult.uploadedFiles).to.matchPattern([]);
+        expect(missingFieldsResult.failedFiles).to.deep.equal([file]);
+        expect(missingFieldsResult.error).to.be.an('error').with.property('message', 'Missing fields for Document upload');
+        expect(intentErrorResult.uploadedFiles).to.matchPattern([]);
+        expect(intentErrorResult.failedFiles).to.deep.equal([file]);
+        expect(intentErrorResult.error).to.be.an('error').with.property('message', 'Intent failed');
     });
     it('should successfully delete an application document', async () => {
         const commit = sinon.spy();

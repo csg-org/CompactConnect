@@ -247,6 +247,8 @@ class HomeState extends mixins(MixinApplicationSection) {
     }
 
     async syncSectionDocuments(): Promise<Application | null> {
+        const targetApplicationId = this.saveApplicationId || this.applicationId;
+        const targetFormData = this.formData;
         const { formValues } = this;
         const uncheckedMilitaryDocs: Array<{ type: string, documentId: string }> = [];
 
@@ -264,27 +266,6 @@ class HomeState extends mixins(MixinApplicationSection) {
             ...this.removedDocumentIds,
             ...uncheckedMilitaryDocs.map((entry) => entry.documentId),
         ]));
-        let updatedApplication: Application | null = await deleteIds.reduce<Promise<Application | null>>(
-            async (previous, documentId) => {
-                await previous;
-                const application = await this.deleteDocument(documentId);
-
-                this.removedDocumentIds = this.removedDocumentIds.filter((id) => id !== documentId);
-                uncheckedMilitaryDocs
-                    .filter((entry) => entry.documentId === documentId)
-                    .forEach(({ type }) => {
-                        this.existingDocuments = {
-                            ...this.existingDocuments,
-                            [type]: (this.existingDocuments[type] || []).filter(
-                                (document) => document.documentId !== documentId
-                            ),
-                        };
-                    });
-
-                return application;
-            },
-            Promise.resolve(null)
-        );
         const uploads = this.homeStateSections
             .filter(({ type }) => (
                 formValues[`${type}IsActiveMilitary`] === true
@@ -294,28 +275,78 @@ class HomeState extends mixins(MixinApplicationSection) {
                 type,
                 files: formValues[`${type}MilitaryDocuments`] as Array<File>,
             }));
+        let updatedApplication: Application | null = await deleteIds.reduce<Promise<Application | null>>(
+            async (previous, documentId) => {
+                await previous;
+                const application = await this.deleteDocument(documentId);
 
-        if (uploads.length) {
+                if (this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                    this.removedDocumentIds = this.removedDocumentIds.filter((id) => id !== documentId);
+                    uncheckedMilitaryDocs
+                        .filter((entry) => entry.documentId === documentId)
+                        .forEach(({ type }) => {
+                            this.existingDocuments = {
+                                ...this.existingDocuments,
+                                [type]: (this.existingDocuments[type] || []).filter(
+                                    (document) => document.documentId !== documentId
+                                ),
+                            };
+                        });
+                }
+
+                return application;
+            },
+            Promise.resolve(null)
+        );
+
+        if (uploads.length && this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+            const uploadErrors: Array<Error> = [];
+
             await uploads.reduce<Promise<any>>(
                 async (previous, { type, files }) => {
                     await previous;
-                    const uploadedFiles = await this.uploadFiles(files, {
+
+                    if (!this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                        return null;
+                    }
+
+                    const {
+                        uploadedFiles,
+                        failedFiles,
+                        error,
+                    } = await this.uploadFiles(files, {
                         section: ApplicationSection.HOME_STATE,
                         applicationType: type,
                     });
 
-                    this.existingDocuments = {
-                        ...this.existingDocuments,
-                        [type]: [...(this.existingDocuments[type] || []), ...uploadedFiles],
-                    };
-                    this.updateMilitaryDocumentsValidation(type);
-                    this.clearFileInput(this.formInputFor(type, 'MilitaryDocuments'));
+                    if (this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                        if (uploadedFiles.length) {
+                            this.existingDocuments = {
+                                ...this.existingDocuments,
+                                [type]: [...(this.existingDocuments[type] || []), ...uploadedFiles],
+                            };
+                        }
 
-                    return uploadedFiles;
+                        this.updateMilitaryDocumentsValidation(type);
+                        this.setFileInputFiles(this.formInputFor(type, 'MilitaryDocuments'), failedFiles);
+                    }
+
+                    if (error) {
+                        uploadErrors.push(error);
+                    }
+
+                    return null;
                 },
                 Promise.resolve()
             );
-            updatedApplication = await this.refreshSavedApplication();
+
+            if (this.isCurrentSaveForm(targetApplicationId, targetFormData)) {
+                if (uploadErrors.length) {
+                    throw uploadErrors[0];
+                }
+
+                updatedApplication = await this.refreshSavedApplication();
+            }
         }
 
         return updatedApplication;

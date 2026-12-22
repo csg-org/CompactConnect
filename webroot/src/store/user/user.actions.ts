@@ -17,10 +17,25 @@ import {
 } from '@utils/auth';
 import localStorage from '@store/local.storage';
 import { Compact } from '@models/Compact/Compact.model';
+import { ApplicationFile } from '@models/Application/Application.model';
 import { PurchaseFlowStep } from '@/models/PurchaseFlowStep/PurchaseFlowStep.model';
 import moment from 'moment';
 import axios from 'axios';
 import { MutationTypes } from './user.mutations';
+
+export interface ApplicationDocumentUploadOutcome {
+    file: File;
+    status: 'fulfilled' | 'rejected';
+    document?: ApplicationFile;
+    error?: Error;
+}
+
+export interface ApplicationDocumentUploadBatchResult {
+    uploadedFiles: Array<ApplicationFile>;
+    failedFiles: Array<File>;
+    outcomes: Array<ApplicationDocumentUploadOutcome>;
+    error: Error | null;
+}
 
 export default {
     // ========================================================================
@@ -326,8 +341,7 @@ export default {
 
         return dataApi.postUploadApplicationDocumentIntent(applicationId, intentRequest).then(async (intent) => {
             const documents = intent?.documents || [];
-
-            const uploadedFiles = await Promise.all(files.map(async (file: File, index: number) => {
+            const settledResults = await Promise.allSettled(files.map(async (file: File, index: number) => {
                 const { documentId, s3Key, upload } = documents[index] || {};
                 const { url: postUrl, fields: uploadFields } = upload || {};
 
@@ -351,7 +365,7 @@ export default {
                         filename: file.name,
                         s3Key: s3Key || uploadFields.key,
                         sizeBytes: file.size,
-                    };
+                    } as ApplicationFile;
                 } catch (uploadError) {
                     if (documentId) {
                         // Best-effort cleanup since POST /documents already stored the S3 key on the section
@@ -361,14 +375,63 @@ export default {
                     throw uploadError;
                 }
             }));
+            const uploadedFiles: Array<ApplicationFile> = [];
+            const failedFiles: Array<File> = [];
+            const outcomes: Array<ApplicationDocumentUploadOutcome> = [];
+            let firstError: Error | null = null;
 
-            dispatch('uploadApplicationDocumentsSuccess');
+            settledResults.forEach((result, index) => {
+                const file = files[index];
 
-            return uploadedFiles;
+                if (result.status === 'fulfilled') {
+                    uploadedFiles.push(result.value);
+                    outcomes.push({
+                        file,
+                        status: 'fulfilled',
+                        document: result.value,
+                    });
+                } else {
+                    const reason = (result.reason instanceof Error)
+                        ? result.reason
+                        : new Error(String(result.reason || 'Document Upload Failed'));
+
+                    failedFiles.push(file);
+                    if (!firstError) {
+                        firstError = reason;
+                    }
+                    outcomes.push({
+                        file,
+                        status: 'rejected',
+                        error: reason,
+                    });
+                }
+            });
+
+            if (failedFiles.length) {
+                dispatch('uploadApplicationDocumentsFailure', firstError);
+            } else {
+                dispatch('uploadApplicationDocumentsSuccess');
+            }
+
+            return {
+                uploadedFiles,
+                failedFiles,
+                outcomes,
+                error: firstError,
+            } as ApplicationDocumentUploadBatchResult;
         }).catch((error) => {
             dispatch('uploadApplicationDocumentsFailure', error);
 
-            throw error;
+            return {
+                uploadedFiles: [],
+                failedFiles: [...files],
+                outcomes: files.map((file: File) => ({
+                    file,
+                    status: 'rejected' as const,
+                    error,
+                })),
+                error,
+            } as ApplicationDocumentUploadBatchResult;
         });
     },
     uploadApplicationDocumentsSuccess: ({ commit }) => {
