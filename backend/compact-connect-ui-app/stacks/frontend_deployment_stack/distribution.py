@@ -162,6 +162,7 @@ class UIDistribution(Distribution):
             domain_names = [ui_domain_name, *[alias['domain_name'] for alias in alias_specs]]
             validation_zones = {ui_domain_name: stack.hosted_zone}
             alias_zones = []
+            imported_alias_zones = {}
             for alias in alias_specs:
                 zone_name = alias['hosted_zone_name']
                 if not zone_name:
@@ -176,11 +177,14 @@ class UIDistribution(Distribution):
                         ),
                     )
                     continue
-                alias_zone = HostedZone.from_lookup(
-                    scope,
-                    f'UiAliasZone{_alias_construct_suffix(zone_name)}',
-                    domain_name=zone_name,
-                )
+                alias_zone = imported_alias_zones.get(zone_name)
+                if alias_zone is None:
+                    alias_zone = HostedZone.from_lookup(
+                        scope,
+                        f'UiAliasZone{_alias_construct_suffix(zone_name)}',
+                        domain_name=zone_name,
+                    )
+                    imported_alias_zones[zone_name] = alias_zone
                 validation_zones[alias['domain_name']] = alias_zone
                 alias_zones.append((alias['domain_name'], alias_zone))
             certificate_kwargs = {}
