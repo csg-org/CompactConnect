@@ -7,13 +7,17 @@ check it, and verifies the validation result stored on the license record. Cases
 state's operations team an email, which goes to the address you pass in so you can check each one by eye.
 
 Cases:
-  not_uploaded        No rdCredId uploaded                         -> INVALID / ID_NOT_UPLOADED
-  not_found           An id CDR has no record of                   -> INVALID / ID_NOT_FOUND
-  invalid             An id CDR reports as not valid               -> INVALID / ID_INVALID
-  valid_mismatch      A valid id, last name differs from CDR       -> INVALID / DETAILS_MISMATCH (familyName)
-  invalid_mismatch    An invalid id, birthday differs from CDR     -> INVALID / ID_INVALID_AND_DETAILS_MISMATCH
-                                                                      (dateOfBirth)
-  valid               A valid id whose details match (control)     -> VALID, and no email is sent
+  not_uploaded          No rdCredId uploaded                      -> INVALID / ID_NOT_UPLOADED
+  not_found             An id CDR has no record of                -> INVALID / ID_NOT_FOUND
+  invalid               An id CDR reports as not valid            -> INVALID / ID_INVALID
+  valid_mismatch        A valid id, last name differs             -> INVALID / DETAILS_MISMATCH (familyName)
+  invalid_mismatch      An invalid id, birthday differs           -> INVALID / ID_INVALID_AND_DETAILS_MISMATCH
+                                                                     (dateOfBirth)
+  valid_mismatch_all    A valid id, first name, last name and     -> INVALID / DETAILS_MISMATCH
+                        birthday all differ                          (givenName, familyName, dateOfBirth)
+  invalid_mismatch_two  An invalid id, first name and birthday    -> INVALID / ID_INVALID_AND_DETAILS_MISMATCH
+                        differ                                       (givenName, dateOfBirth)
+  valid                 A valid id whose details match (control)  -> VALID, and no email is sent
 
 Requirements:
   - the environment has `cdr_validation_endpoint` configured, the `compact-connect/env/<env>/cdr/token` secret
@@ -109,6 +113,21 @@ def _invalid_mismatch() -> dict:
     return credential
 
 
+def _valid_mismatch_all() -> dict:
+    credential = _matching(config.cdr_valid_credential)
+    credential['givenName'] = f'{credential["givenName"]}Smoketest'
+    credential['familyName'] = f'{credential["familyName"]}Smoketest'
+    credential['dateOfBirth'] = _next_day(credential['dateOfBirth'])
+    return credential
+
+
+def _invalid_mismatch_two() -> dict:
+    credential = _matching(config.cdr_invalid_credential)
+    credential['givenName'] = f'{credential["givenName"]}Smoketest'
+    credential['dateOfBirth'] = _next_day(credential['dateOfBirth'])
+    return credential
+
+
 CASES = [
     CdrCase(
         'not_uploaded',
@@ -159,6 +178,26 @@ CASES = [
         'Credential IDs are not valid and details do not match licenses (1 license)',
         '999-99-9105',
         _invalid_mismatch,
+    ),
+    CdrCase(
+        'valid_mismatch_all',
+        'valid rdCredId, first name, last name and date of birth all differ from CDR',
+        'INVALID',
+        'DETAILS_MISMATCH',
+        ['givenName', 'familyName', 'dateOfBirth'],
+        'Credential details do not match licenses (1 license)',
+        '999-99-9107',
+        _valid_mismatch_all,
+    ),
+    CdrCase(
+        'invalid_mismatch_two',
+        'invalid rdCredId, first name and date of birth differ from CDR',
+        'INVALID',
+        'ID_INVALID_AND_DETAILS_MISMATCH',
+        ['givenName', 'dateOfBirth'],
+        'Credential IDs are not valid and details do not match licenses (1 license)',
+        '999-99-9108',
+        _invalid_mismatch_two,
     ),
     CdrCase(
         'valid',
