@@ -27,7 +27,7 @@ class V1Api:
         root: IResource,
         persistent_stack: ps.PersistentStack,
         api_lambda_stack: ApiLambdaStack,
-        search_persistent_stack: sps.SearchPersistentStack,
+        search_persistent_stack: sps.SearchPersistentStack | None,
     ):
         super().__init__()
         from stacks.api_stack.api import LicenseApi

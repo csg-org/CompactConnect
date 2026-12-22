@@ -1,6 +1,9 @@
 import json
 from unittest import TestCase
 
+from aws_cdk.assertions import Match, Template
+from aws_cdk.aws_apigateway import CfnResource
+
 from app import CompactConnectApp
 from tests.app.base import TstAppABC
 
@@ -127,3 +130,54 @@ class TestSandboxNoUi(TestCase):
 
         with self.assertRaises(ValueError):
             CompactConnectApp(context=context)
+
+
+class TestSandboxWithoutOpenSearch(TstSandbox):
+    """Sandbox context can skip OpenSearch, the staff search API, and the public query route."""
+
+    @classmethod
+    def get_context(cls):
+        context = super().get_context()
+        context['disable_opensearch_deploy'] = True
+        return context
+
+    def test_synth_without_opensearch(self):
+        stage = self.app.sandbox_backend_stage
+
+        self.assertIsNone(stage.vpc_stack)
+        self.assertIsNone(stage.search_persistent_stack)
+        self.assertIsNone(stage.search_api_stack)
+        self.assertIsNone(stage.ia_source_data_stack)
+
+        self._check_no_backend_stage_annotations(stage)
+        self._check_backend_stage_resource_counts(stage)
+        self._inspect_api_stack(stage.api_stack)
+
+        feature_flag_template = Template.from_stack(stage.feature_flag_stack)
+        feature_flag_template.has_resource_properties(
+            'AWS::Lambda::Function',
+            {
+                'Environment': {
+                    'Variables': {
+                        'COMPACTS': Match.any_value(),
+                        'ENVIRONMENT_NAME': 'justin',
+                    }
+                }
+            },
+        )
+
+        api_template = Template.from_stack(stage.api_stack)
+        public_providers_logical_id = stage.api_stack.get_logical_id(
+            stage.api_stack.api.v1_api.public_lookup_api.resource.node.default_child
+        )
+        public_query_resources = [
+            resource
+            for resource in api_template.find_resources(CfnResource.CFN_RESOURCE_TYPE_NAME).values()
+            if resource['Properties'].get('PathPart') == 'query'
+            and resource['Properties'].get('ParentId') == {'Ref': public_providers_logical_id}
+        ]
+        self.assertEqual(public_query_resources, [])
+        api_template.has_resource_properties(
+            CfnResource.CFN_RESOURCE_TYPE_NAME,
+            {'PathPart': '{providerId}'},
+        )
