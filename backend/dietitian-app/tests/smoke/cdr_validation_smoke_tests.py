@@ -61,6 +61,9 @@ TEST_LICENSE_TYPE = 'dietitian'
 TEST_APP_CLIENT_NAME = 'test-cdr-validation-smoke-client'
 # The validation listener waits up to 60 seconds to fill a batch, on top of ingest's own batching
 VALIDATION_MAX_WAIT_SECONDS = 660
+# The listener stores a result, and only then looks up the state's recipients and sends the email. The test sees the
+# stored result, so it waits this long before putting the original recipients back, or the email could go to them
+NOTIFICATION_GRACE_SECONDS = 30
 VALIDATION_CHECK_INTERVAL_SECONDS = 15
 OPERATIONS_EMAILS_FIELD = 'jurisdictionOperationsTeamEmails'
 
@@ -376,6 +379,8 @@ def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = No
     client_id = staff_email = staff_user_sub = None
     original_emails = _get_operations_emails()
     passed, failed = [], {}
+    cleanup_errors = []
+    cases_started = False
     try:
         _set_operations_emails([email])
         logger.info(f'{TEST_JURISDICTION} operations team emails set to {email} for this run')
@@ -392,6 +397,7 @@ def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = No
         staff_headers = get_staff_user_auth_headers(staff_email)
 
         for case in cases:
+            cases_started = True
             try:
                 run_case(
                     case,
@@ -405,9 +411,12 @@ def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = No
                 logger.error(f'❌ [{case.name}] {e}')
                 failed[case.name] = str(e)
     finally:
+        if cases_started:
+            # Also when a case failed or timed out: its license may still be on its way to the state's email
+            logger.info(f'Waiting {NOTIFICATION_GRACE_SECONDS} seconds for the notification emails to be sent...')
+            time.sleep(NOTIFICATION_GRACE_SECONDS)
         # Each step is attempted whether or not the one before it worked, so a failure to restore the emails cannot
         # leave the app client and staff user behind. Failures are reported at the end.
-        cleanup_errors = []
         for description, step in (
             ('restore the original operations team emails', lambda: _set_operations_emails(original_emails)),
             ('delete the app client', lambda: client_id and delete_test_app_client(client_id)),
@@ -439,8 +448,13 @@ def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = No
         for case in expected_emails:
             if case.expected_mismatched_fields:
                 logger.info(f'  [{case.name}] should name the mismatched field: {case.expected_mismatched_fields}')
+    problems = []
     if failed:
-        raise SmokeTestFailureException(f'Failed cases: {failed}')
+        problems.append(f'Failed cases: {failed}')
+    if cleanup_errors:
+        problems.append(f'Cleanup incomplete, do these by hand: {cleanup_errors}')
+    if problems:
+        raise SmokeTestFailureException('. '.join(problems))
 
 
 if __name__ == '__main__':

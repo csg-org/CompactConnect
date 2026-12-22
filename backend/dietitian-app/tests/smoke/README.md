@@ -187,4 +187,4 @@ python tests/smoke/cdr_validation_smoke_tests.py --email you@example.com
 python tests/smoke/cdr_validation_smoke_tests.py --email you@example.com --cases not_found invalid
 ```
 
-The state's operations team emails are pointed at your address for the run and restored afterwards. The script checks the stored results itself; check the inbox yourself for the emails.
+The state's operations team emails are pointed at your address for the run and restored afterwards. Restoring waits 30 seconds after the last case so the emails still go to your address, and the run fails if any cleanup step fails. The script checks the stored results itself; check the inbox yourself for the emails.

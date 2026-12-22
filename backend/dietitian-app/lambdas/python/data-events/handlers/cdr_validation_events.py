@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from enum import Enum
 
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
@@ -166,10 +167,15 @@ def validate_licenses(
         if key in failed_keys:
             continue
         try:
-            if not _store_outcome(key, result.outcome, read_version=result.read_version):
+            stored = _store_outcome(key, result.outcome, read_version=result.read_version)
+            if stored is StoreResult.CHANGED:
                 # The license changed while it was being validated, so this result may describe data that is no
                 # longer there. Validate it again from what is there now.
                 failed_keys.add(key)
+                continue
+            if stored is StoreResult.GONE:
+                # The license was removed while it was being validated. Nothing was written, there is nothing left to
+                # validate, and the state must not be told about data that no longer exists.
                 continue
         except Exception as e:  # noqa: BLE001 broad-exception-caught
             logger.error('Failed to store CDR validation result', exc_info=e)
@@ -277,14 +283,22 @@ def _get_licenses(keys: list[LicenseKey]) -> tuple[dict[LicenseKey, LicenseData]
     return licenses, versions
 
 
-def _store_outcome(key: LicenseKey, outcome: CdrValidationOutcome, *, read_version: str | None) -> bool:
+class StoreResult(Enum):
+    STORED = 'stored'
+    # The license changed since it was read, so nothing was written and it must be validated again
+    CHANGED = 'changed'
+    # The license no longer exists, so nothing was written and there is nothing left to validate
+    GONE = 'gone'
+
+
+def _store_outcome(key: LicenseKey, outcome: CdrValidationOutcome, *, read_version: str | None) -> StoreResult:
     """
     Record the outcome on the license, touching nothing else on the record.
 
     :param read_version: The license's dateOfUpdate when it was read for validation. The outcome is only stored if the
         license is still at that version, so a slow validation can never overwrite the result of a newer one.
-    :return: False if the license changed in the meantime (and so must be validated again), otherwise True. A license
-        that no longer exists is not an error: it cannot be validated and never will be.
+    :return: Whether the outcome was stored, the license changed in the meantime (and so must be validated again), or
+        the license no longer exists (not an error: it cannot be validated and never will be).
     """
     values = {
         ':status': outcome.status.value,
@@ -326,7 +340,7 @@ def _store_outcome(key: LicenseKey, outcome: CdrValidationOutcome, *, read_versi
             raise
         if 'Item' not in e.response:
             logger.info('License no longer exists, not storing CDR validation result')
-            return True
+            return StoreResult.GONE
         logger.info('License changed while it was being validated, not storing CDR validation result')
-        return False
-    return True
+        return StoreResult.CHANGED
+    return StoreResult.STORED

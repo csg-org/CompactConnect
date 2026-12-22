@@ -379,6 +379,28 @@ class TestCdrValidationListener(TstFunction):
         self.assertEqual({'batchItemFailures': []}, resp)
         self.assertIsNone(self._license_item())
 
+    def test_the_state_is_not_emailed_about_a_failed_license_that_was_removed_while_it_was_validated(self):
+        # CDR does not know this id, so the license would fail validation and the state would be told
+        self._put_license(rdCredId='rd-unknown')
+
+        def answer_after_the_license_is_removed(url, **kwargs):
+            self.config.provider_table.delete_item(
+                Key={
+                    'pk': f'{DEFAULT_COMPACT}#PROVIDER#{DEFAULT_PROVIDER_ID}',
+                    'sk': f'{DEFAULT_COMPACT}#PROVIDER#license/oh/diet#',
+                }
+            )
+            return self._cdr_post(url, **kwargs)
+
+        self.post.side_effect = answer_after_the_license_is_removed
+
+        resp = self._run(self._message())
+
+        # nothing is retried, nothing is recreated, and the state is not told about a license that no longer exists
+        self.assertEqual({'batchItemFailures': []}, resp)
+        self.assertIsNone(self._license_item())
+        self.send_email.assert_not_called()
+
     # ---- notifying the state
 
     def _sent_emails(self) -> list[dict]:
