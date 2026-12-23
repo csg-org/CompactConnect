@@ -359,6 +359,37 @@ class TestCdrValidationListener(TstFunction):
         self.assertEqual('VALID', self._license_item()['cdrValidationStatus'])
         self.send_email.assert_not_called()
 
+    def test_a_result_is_not_stored_over_one_that_another_validation_stored_in_the_meantime(self):
+        self._put_license(rdCredId='rd-1')
+        # a failing result, which would normally be emailed
+        self.directory['rd-1'] = _cdr_not_found('rd-1')
+        another_validation_finished = []
+
+        def answer_after_another_validation_stores_its_result(url, **kwargs):
+            if not another_validation_finished:
+                another_validation_finished.append(True)
+                # the other validation does not change dateOfUpdate, it only saves its result
+                self.config.provider_table.update_item(
+                    Key={
+                        'pk': f'{DEFAULT_COMPACT}#PROVIDER#{DEFAULT_PROVIDER_ID}',
+                        'sk': f'{DEFAULT_COMPACT}#PROVIDER#license/oh/diet#',
+                    },
+                    UpdateExpression='SET cdrValidationStatus = :status, cdrValidationDate = :date',
+                    ExpressionAttributeValues={':status': 'VALID', ':date': '2030-01-01T00:00:00+00:00'},
+                )
+            return self._cdr_post(url, **kwargs)
+
+        self.post.side_effect = answer_after_another_validation_stores_its_result
+
+        resp = self._run(self._message())
+
+        # the newer result is left alone, this one is validated again, and the state is not told about it
+        self.assertEqual([{'itemIdentifier': '1'}], resp['batchItemFailures'])
+        item = self._license_item()
+        self.assertEqual('VALID', item['cdrValidationStatus'])
+        self.assertEqual('2030-01-01T00:00:00+00:00', item['cdrValidationDate'])
+        self.send_email.assert_not_called()
+
     def test_a_license_removed_while_it_was_validated_is_not_recreated_or_retried(self):
         self._put_license(rdCredId='rd-1')
         self.directory['rd-1'] = _cdr_entry('rd-1')

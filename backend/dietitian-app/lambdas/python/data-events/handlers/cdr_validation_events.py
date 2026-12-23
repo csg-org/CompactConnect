@@ -110,14 +110,17 @@ def validate_licenses(
     Validate each license, tell the state about the failures it needs to hear about, and store the results on the
     licenses.
 
-    The result is stored before the state is told, and only if the license has not changed since it was read, so a
-    state is never told about a result that was thrown away as stale. If telling the state fails, the message is
-    retried and the license validated and reported again, so a report is never lost (it can be sent twice).
+    The result is stored before the state is told, and only if the license has not changed, and no other validation
+    has stored a result, since it was read. A state is therefore never told about a result that was thrown away as
+    stale. If telling the state fails, the message is retried and the license validated and reported again, so a
+    report is never lost (it can be sent twice).
 
     :param triggers_by_license: Why each license is being validated (CdrValidationTrigger values)
     :return: The results, and the keys of the licenses that could not be validated and should be retried.
     """
     triggers_by_license = triggers_by_license or {}
+    # Taken before the licenses are read, so a result stored by anyone else after this is a result we have not seen
+    read_time = config.current_standard_datetime.isoformat()
     licenses, versions = _get_licenses(keys)
     failed_keys: set[LicenseKey] = set()
 
@@ -167,7 +170,7 @@ def validate_licenses(
         if key in failed_keys:
             continue
         try:
-            stored = _store_outcome(key, result.outcome, read_version=result.read_version)
+            stored = _store_outcome(key, result.outcome, read_version=result.read_version, read_time=read_time)
             if stored is StoreResult.CHANGED:
                 # The license changed while it was being validated, so this result may describe data that is no
                 # longer there. Validate it again from what is there now.
@@ -291,12 +294,18 @@ class StoreResult(Enum):
     GONE = 'gone'
 
 
-def _store_outcome(key: LicenseKey, outcome: CdrValidationOutcome, *, read_version: str | None) -> StoreResult:
+def _store_outcome(
+    key: LicenseKey, outcome: CdrValidationOutcome, *, read_version: str | None, read_time: str
+) -> StoreResult:
     """
     Record the outcome on the license, touching nothing else on the record.
 
     :param read_version: The license's dateOfUpdate when it was read for validation. The outcome is only stored if the
-        license is still at that version, so a slow validation can never overwrite the result of a newer one.
+        license is still at that version, so a validation of data that has since been replaced is never stored.
+    :param read_time: When the license was read for validation, as an ISO timestamp like cdrValidationDate. Storing a
+        result changes cdrValidationDate but not dateOfUpdate, so the version alone would let two validations that
+        read the same version store their results in either order. The outcome is only stored if no result was
+        stored after this time, so the validation that finishes second is done again instead.
     :return: Whether the outcome was stored, the license changed in the meantime (and so must be validated again), or
         the license no longer exists (not an error: it cannot be validated and never will be).
     """
@@ -329,10 +338,14 @@ def _store_outcome(key: LicenseKey, outcome: CdrValidationOutcome, *, read_versi
                 'sk': f'{compact}#PROVIDER#license/{jurisdiction}/{abbreviation}#',
             },
             UpdateExpression=update_expression,
-            ExpressionAttributeValues={**values, ':read_version': read_version},
-            # Never recreate a license that was removed (e.g. by an upload revert) while we were validating it, and
-            # never write a result for data that has since been replaced
-            ConditionExpression='attribute_exists(pk) AND dateOfUpdate = :read_version',
+            ExpressionAttributeValues={**values, ':read_version': read_version, ':read_time': read_time},
+            # Never recreate a license that was removed (e.g. by an upload revert) while we were validating it, never
+            # write a result for data that has since been replaced, and never replace a result that is newer than
+            # the data this one was validated against
+            ConditionExpression=(
+                'attribute_exists(pk) AND dateOfUpdate = :read_version '
+                'AND (attribute_not_exists(cdrValidationDate) OR cdrValidationDate <= :read_time)'
+            ),
             ReturnValuesOnConditionCheckFailure='ALL_OLD',
         )
     except ClientError as e:
@@ -341,6 +354,6 @@ def _store_outcome(key: LicenseKey, outcome: CdrValidationOutcome, *, read_versi
         if 'Item' not in e.response:
             logger.info('License no longer exists, not storing CDR validation result')
             return StoreResult.GONE
-        logger.info('License changed while it was being validated, not storing CDR validation result')
+        logger.info('License or its validation result changed while it was being validated, not storing CDR result')
         return StoreResult.CHANGED
     return StoreResult.STORED

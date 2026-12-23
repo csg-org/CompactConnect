@@ -58,7 +58,7 @@ from smoke_common import (
     get_staff_user_auth_headers,
     load_smoke_test_env,
     logger,
-    query_provider_by_name,
+    query_providers_by_name,
     upload_license_record,
 )
 
@@ -308,15 +308,15 @@ def _license_number(case: CdrCase) -> str:
 def _find_case_provider(case: CdrCase, upload: dict, *, staff_headers: dict, staff_email: str, wait: bool = True):
     """
     Find the practitioner this case uploaded. Providers are found by name, which the smoke test cannot make unique
-    (the names are those CDR holds), so a provider is only accepted if its license is the one this case uploaded.
-    Anything else is somebody else's data, and is never read as a result or deleted. Names are never logged.
+    (the names are those CDR holds), so every provider with the name is looked at, and one is only accepted if its
+    license is the one this case uploaded. Anything else is somebody else's data, and is never read as a result or
+    deleted. Names are never logged.
     """
     start = time.time()
     while True:
-        provider_id = query_provider_by_name(
+        for provider_id in query_providers_by_name(
             staff_headers, TEST_COMPACT, upload['givenName'], upload['familyName'], staff_user_email=staff_email
-        )
-        if provider_id:
+        ):
             record = _get_license_record(provider_id)
             if record and record.get('licenseNumber') == _license_number(case):
                 return provider_id
@@ -365,7 +365,15 @@ def _check_result(case: CdrCase, record: dict):
         raise SmokeTestFailureException(f'[{case.name}] the license record has no cdrValidationDate')
 
 
-def run_case(case: CdrCase, *, client_id: str, client_secret: str, staff_headers: dict, staff_email: str):
+def run_case(
+    case: CdrCase,
+    *,
+    client_id: str,
+    client_secret: str,
+    staff_headers: dict,
+    staff_email: str,
+    cleanup_errors: list[str],
+):
     logger.info(f'--- {case.name}: {case.description}')
     upload = case.build_upload()
     started = datetime.now(UTC)
@@ -394,10 +402,16 @@ def run_case(case: CdrCase, *, client_id: str, client_secret: str, staff_headers
         logger.info(f'✅ [{case.name}] stored {case.expected_status} {case.expected_reason or ""}'.rstrip())
     finally:
         if upload_accepted:
-            _clean_up_case(case, upload, provider_id, staff_headers=staff_headers, staff_email=staff_email)
+            left_behind = _clean_up_case(
+                case, upload, provider_id, staff_headers=staff_headers, staff_email=staff_email
+            )
+            if left_behind:
+                cleanup_errors.append(f'remove the provider records for license number {left_behind}')
 
 
-def run_many_licenses_case(*, client_id: str, client_secret: str, staff_headers: dict, staff_email: str):
+def run_many_licenses_case(
+    *, client_id: str, client_secret: str, staff_headers: dict, staff_email: str, cleanup_errors: list[str]
+):
     """Upload MANY_LICENSES licenses in one request, and check that every one of them was validated."""
     logger.info(
         f'--- {MANY_LICENSES_CASE}: {MANY_LICENSES} licenses uploaded together without an rdCredId (the email should '
@@ -442,7 +456,7 @@ def run_many_licenses_case(*, client_id: str, client_secret: str, staff_headers:
         logger.info(f'✅ [{MANY_LICENSES_CASE}] all {MANY_LICENSES} licenses stored INVALID ID_NOT_UPLOADED')
     finally:
         if upload_accepted:
-            for case in cases:
+            left_behind = [
                 _clean_up_case(
                     case,
                     uploads[case.name],
@@ -450,28 +464,67 @@ def run_many_licenses_case(*, client_id: str, client_secret: str, staff_headers:
                     staff_headers=staff_headers,
                     staff_email=staff_email,
                 )
+                for case in cases
+            ]
+            left_behind = [license_number for license_number in left_behind if license_number]
+            if left_behind:
+                cleanup_errors.append(f'remove the provider records for license numbers {", ".join(left_behind)}')
 
 
-def _clean_up_case(case: CdrCase, upload: dict, provider_id: str | None, *, staff_headers: dict, staff_email: str):
-    """Remove what this case created, even when it failed part way (e.g. before its provider was found)."""
+def _clean_up_case(
+    case: CdrCase, upload: dict, provider_id: str | None, *, staff_headers: dict, staff_email: str
+) -> str | None:
+    """
+    Remove what this case created, even when it failed part way (e.g. before its provider was found).
+
+    :return: The case's license number if its provider records may have been left behind, otherwise None
+    """
     try:
         if provider_id is None:
             provider_id = _find_case_provider(
                 case, upload, staff_headers=staff_headers, staff_email=staff_email, wait=False
             )
         if provider_id:
-            cleanup_test_provider_records(provider_id, TEST_COMPACT)
-        else:
-            logger.warning(
-                f'[{case.name}] could not find the provider to clean up. Records for license number '
-                f'{_license_number(case)} in {TEST_COMPACT}/{TEST_JURISDICTION} may be left in the provider table '
-                f'and must be removed by hand.'
-            )
+            cleanup_test_provider_records(provider_id, TEST_COMPACT, raise_on_error=True)
+            return None
+        logger.warning(
+            f'[{case.name}] could not find the provider to clean up. Records for license number '
+            f'{_license_number(case)} in {TEST_COMPACT}/{TEST_JURISDICTION} may be left in the provider table.'
+        )
     except Exception as e:  # noqa: BLE001 cleanup must report, not hide the case's own result
         logger.warning(
-            f'[{case.name}] cleanup failed ({e}). Records for license number {_license_number(case)} '
-            f'may be left in the provider table and must be removed by hand.'
+            f'[{case.name}] cleanup failed ({e}). Records for license number {_license_number(case)} may be left.'
         )
+    return _license_number(case)
+
+
+def _restore_and_clean_up(
+    original_emails: list[str], client_id: str | None, staff_email: str | None, staff_user_sub: str | None
+) -> list[str]:
+    """
+    Put back the state's operations team emails and delete the test app client and staff user. Each step is attempted
+    whether or not the one before it worked, so a failure to restore the emails cannot leave the app client and staff
+    user behind.
+
+    :return: What could not be done, to be done by hand
+    """
+    cleanup_errors = []
+    for description, step in (
+        ('restore the original operations team emails', lambda: _set_operations_emails(original_emails)),
+        ('delete the app client', lambda: client_id and delete_test_app_client(client_id)),
+        (
+            'delete the staff user',
+            lambda: (
+                staff_email and staff_user_sub and delete_test_staff_user(staff_email, staff_user_sub, TEST_COMPACT)
+            ),
+        ),
+    ):
+        try:
+            step()
+        except Exception as e:  # noqa: BLE001
+            logger.error(f'Failed to {description}: {e}')
+            cleanup_errors.append(description)
+    return cleanup_errors
 
 
 def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = None):
@@ -513,6 +566,7 @@ def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = No
                     client_secret=client_credentials['client_secret'],
                     staff_headers=staff_headers,
                     staff_email=staff_email,
+                    cleanup_errors=cleanup_errors,
                 )
                 passed.append(case)
             except Exception as e:  # noqa: BLE001 keep going so one bad case doesn't hide the rest
@@ -528,37 +582,25 @@ def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = No
                     client_secret=client_credentials['client_secret'],
                     staff_headers=staff_headers,
                     staff_email=staff_email,
+                    cleanup_errors=cleanup_errors,
                 )
                 passed.append(MANY_LICENSES_EMAIL_CASE)
             except Exception as e:  # noqa: BLE001
                 logger.error(f'❌ [{MANY_LICENSES_CASE}] {e}')
                 failed[MANY_LICENSES_CASE] = str(e)
     finally:
-        if cases_started:
-            # Also when a case failed or timed out: its license may still be on its way to the state's email
-            logger.info(f'Waiting {NOTIFICATION_GRACE_SECONDS} seconds for the notification emails to be sent...')
-            time.sleep(NOTIFICATION_GRACE_SECONDS)
-        # Each step is attempted whether or not the one before it worked, so a failure to restore the emails cannot
-        # leave the app client and staff user behind. Failures are reported at the end.
-        for description, step in (
-            ('restore the original operations team emails', lambda: _set_operations_emails(original_emails)),
-            ('delete the app client', lambda: client_id and delete_test_app_client(client_id)),
-            (
-                'delete the staff user',
-                lambda: (
-                    staff_email and staff_user_sub and delete_test_staff_user(staff_email, staff_user_sub, TEST_COMPACT)
-                ),
-            ),
-        ):
-            try:
-                step()
-            except Exception as e:  # noqa: BLE001
-                logger.error(f'Failed to {description}: {e}')
-                cleanup_errors.append(description)
-        if cleanup_errors:
-            logger.error(f'CLEANUP INCOMPLETE. Do these by hand: {cleanup_errors}')
-        else:
-            logger.info('Restored the original operations team emails and removed the test client and user')
+        try:
+            if cases_started:
+                # Also when a case failed or timed out: its license may still be on its way to the state's email
+                logger.info(f'Waiting {NOTIFICATION_GRACE_SECONDS} seconds for the notification emails to be sent...')
+                time.sleep(NOTIFICATION_GRACE_SECONDS)
+        finally:
+            # Whatever ends the wait (including Ctrl+C), the emails are put back and the test client and user removed
+            cleanup_errors.extend(_restore_and_clean_up(original_emails, client_id, staff_email, staff_user_sub))
+            if cleanup_errors:
+                logger.error(f'CLEANUP INCOMPLETE. Do these by hand: {cleanup_errors}')
+            else:
+                logger.info('Restored the original operations team emails and removed the test client and user')
 
     logger.info(f'{len(passed)} of {len(cases) + run_many_licenses} cases stored the expected result')
     expected_emails = [case for case in passed if case.expected_email_subject]
