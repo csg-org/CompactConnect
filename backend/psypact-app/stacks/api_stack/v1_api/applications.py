@@ -37,6 +37,9 @@ class Applications:
         self.submit_resource = self.application_resource.add_resource('submit')
         # /v1/compacts/{compact}/provider-users/applications/{applicationId}/resubmit
         self.resubmit_resource = self.application_resource.add_resource('resubmit')
+        # /v1/compacts/{compact}/provider-users/applications/{applicationId}/documents
+        self.documents_resource = self.application_resource.add_resource('documents')
+        self.document_resource = self.documents_resource.add_resource('{documentId}')
         # /v1/compacts/{compact}/provider-users/applications/{applicationId}/payment
         self.payment_resource = self.application_resource.add_resource('payment')
 
@@ -44,6 +47,7 @@ class Applications:
         self._add_list()
         self._add_get()
         self._add_patch()
+        self._add_documents()
         self._add_submit()
         self._add_resubmit()
         self._add_payment()
@@ -122,6 +126,29 @@ class Applications:
                 MethodResponse(
                     status_code='409',
                     response_models={'application/json': self.api_model.message_response_model},
+                ),
+            ],
+            **self._method_options(),
+        )
+
+    def _add_documents(self) -> None:
+        self.documents_resource.add_method(
+            'POST',
+            request_models={'application/json': self.api_model.post_application_documents_request_model},
+            method_responses=[
+                MethodResponse(
+                    status_code='200',
+                    response_models={'application/json': self.api_model.application_documents_response_model},
+                ),
+            ],
+            **self._method_options(),
+        )
+        self.document_resource.add_method(
+            'DELETE',
+            method_responses=[
+                MethodResponse(
+                    status_code='200',
+                    response_models={'application/json': self.api_model.application_response_model},
                 ),
             ],
             **self._method_options(),

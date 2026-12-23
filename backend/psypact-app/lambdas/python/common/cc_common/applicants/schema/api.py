@@ -7,8 +7,8 @@ a stored ``s3Key`` with a presigned ``downloadUri``.
 """
 
 from common_lambdas.data_model.schema.base_record import ForgivingSchema
-from common_lambdas.data_model.schema.common import CCRequestSchema
-from marshmallow import EXCLUDE, RAISE, pre_dump
+from common_lambdas.data_model.schema.common import CCRequestSchema, S3PresignedPostSchema
+from marshmallow import EXCLUDE, RAISE, ValidationError, pre_dump, validates_schema
 from marshmallow.fields import Boolean, Integer, List, Nested, String
 from marshmallow.validate import Length, OneOf
 
@@ -150,6 +150,44 @@ class ApplicationConfigurationResponseSchema(StrictRequestSchema):
     paymentProcessorPublicFields = Nested(PaymentProcessorPublicFieldsSchema, required=True, allow_none=False)
 
 
+class PostApplicationDocumentsRequestSchema(StrictRequestSchema):
+    """Ask for presigned uploads into one application section."""
+
+    section = String(
+        required=True,
+        allow_none=False,
+        validate=OneOf(['conductHistory', 'education', 'homeState']),
+    )
+    fileNames = List(
+        String(required=True, allow_none=False),
+        required=True,
+        allow_none=False,
+        validate=Length(min=1, max=10),
+    )
+    applicationType = _enum(ApplicationType)
+
+    @validates_schema
+    def _home_state_type(self, data, **kwargs):
+        del kwargs
+        if data.get('section') == SectionName.HOME_STATE.value and not data.get('applicationType'):
+            raise ValidationError('applicationType is required for homeState', 'applicationType')
+        if data.get('section') != SectionName.HOME_STATE.value and data.get('applicationType'):
+            raise ValidationError('applicationType is only used for homeState', 'applicationType')
+
+
+class ApplicationDocumentUploadSchema(ApplicationValueSchema):
+    """One presigned upload. The key is already stored on the section."""
+
+    documentId = _str(required=True, allow_none=False)
+    filename = _str(required=True, allow_none=False)
+    s3Key = _str(required=True, allow_none=False)
+    upload = Nested(S3PresignedPostSchema, required=True, allow_none=False)
+
+
+class PostApplicationDocumentsResponseSchema(ApplicationValueSchema):
+    documents = List(Nested(ApplicationDocumentUploadSchema), required=True, allow_none=False)
+
+
 class PatchApplicationRequestSchema(StrictRequestSchema):
     """Practitioner edit. Each key is one section. An omitted section is not written."""
 
@@ -177,8 +215,8 @@ class PatchApplicationReviewsRequestSchema(StrictRequestSchema):
 class ResponseDocumentSchema(ApplicationValueSchema):
     """File metadata returned to the UI. ``downloadUri`` is generated at read time."""
 
+    documentId = _str()
     filename = _str()
-    sizeBytes = Integer(required=False, allow_none=True)
     downloadUri = _str()
 
 

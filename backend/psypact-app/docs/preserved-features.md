@@ -21,6 +21,9 @@ Copied from Compact Connect so a practitioner can register, sign in, and maintai
 | Home-jurisdiction change events | `backend/common-python/lambdas/data-events/handlers/home_jurisdiction_events.py` | `backend/compact-connect/lambdas/python/data-events/handlers/home_jurisdiction_events.py` |
 | Email delivery | `common_lambdas/email_service_client.py` | `backend/compact-connect/lambdas/python/common/cc_common/email_service_client.py` |
 | Practitioner and military schemas | `common_lambdas/data_model/schema/provider/jcc_provider*.py`, `common_lambdas/data_model/schema/military_affiliation/` | `backend/compact-connect/lambdas/python/common/cc_common/data_model/schema/provider/` and `schema/military_affiliation/` |
+| Document upload limits | `common_lambdas/document_upload.py` | `backend/compact-connect/lambdas/python/common/cc_common/document_upload.py` |
+
+Military affiliation uploads call `validate_document_filenames` and `document_presigned_posts`. PsyPACT application document uploads call the same helpers from `applicant_applications.py`. That route stays in the PsyPACT app because the request names an application section.
 
 PSYPACT registration is `POST /v1/provider-users/registration` and accepts `givenName`, `familyName`, `email`, and a reCAPTCHA `token`. It is not the Compact Connect license-match flow. `cc_common/provider_id.py` derives the provider id from the address, the same id migration writes, so a migrated provider keeps its licenses and authorizations. Submitted names replace `givenName` and `familyName` on that record, and serialization rebuilds the name search key. A new address stores a provider shell with the registered email and those names. Duplicate requests use the copied `FORCE_CHANGE_PASSWORD` helpers and do not change stored names.
 

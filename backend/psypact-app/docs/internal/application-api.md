@@ -42,6 +42,8 @@ All practitioner application routes are under `/v1/compacts/psypact/provider-use
 | POST | `/v1/compacts/psypact/provider-users/applications` | Start an application | 200 or 202 |
 | GET | `.../applications/{applicationId}` | Read one application, and poll after a 202 | 200 application |
 | PATCH | `.../applications/{applicationId}` | Save changed sections | 200 application |
+| POST | `.../applications/{applicationId}/documents` | Store keys and request presigned uploads for one section | 200 upload targets |
+| DELETE | `.../applications/{applicationId}/documents/{documentId}` | Remove one stored file | 200 application |
 | POST | `.../applications/{applicationId}/payment` | Charge the fee and leave `started` | 200 or 202 |
 | POST | `.../applications/{applicationId}/submit` | Do not call this | 400 |
 | POST | `.../applications/{applicationId}/resubmit` | Send the application back after staff requested changes | 200 or 202 |
@@ -64,7 +66,23 @@ An omitted section is left unchanged. An included empty object replaces that sec
 
 `payment` on this request is the fee acknowledgement, not the card charge. It holds an `attestations` array. Education, conduct history, home state, acknowledgements, and payment use the same array shape: `{ "attestationId", "text", "version", "value" }`. `version` is an integer. `value` is `null` until the practitioner answers, then `true` or `false`. Send `attestationId` and `value` to save an answer. The stored text and version stay the ones copied when the application was created.
 
-Files are written as `{ "filename", "s3Key", "sizeBytes" }`. A later GET returns `{ "filename", "sizeBytes", "downloadUri" }`. `downloadUri` is created at read time.
+### Upload a file
+
+Call this while `stateName` is `Started` or an `AwaitingApplicantFrom*` node. The call stores the S3 key on the section and returns the upload form. The browser then posts the bytes to S3. `GET` of `downloadUri` succeeds after that post.
+
+`POST .../applications/{applicationId}/documents` with `{ "section", "fileNames" }`. `section` is `conductHistory`, `education`, or `homeState`. Home state also requires `applicationType` of `apit` or `tap`. Create writes an entry for each type on the application, so those types can be used immediately. A type that was not created with the application has to be saved first. Send 1–10 names. Each name is at most 150 characters, contains no `/` or `\`, and ends in `pdf`, `jpg`, `jpeg`, `png`, or `docx`.
+
+```json
+{ "section": "conductHistory", "fileNames": ["explanation.pdf"] }
+```
+
+The response is `{ "documents": [ { "documentId", "filename", "s3Key", "upload": { "url", "fields" } } ] }`, in `fileNames` order. Use `upload.url` within 10 minutes. `POST` the file to `upload.url` as `multipart/form-data`. Copy every `upload.fields` entry onto the form, then append the file as the last part, named `file`. Success is HTTP 204. The file must be 1 byte through 10 MB.
+
+The stored fields are `conductHistory.documents` (next to `notes`), `education.transcripts`, and `homeState.applicationTypes[].militaryDocuments`. Each section holds at most 10 files, including a request whose bytes have not arrived yet. Home state counts military documents across application types. A form `PATCH` does not change these lists. `DELETE .../documents/{documentId}` removes one file and its object. Removing a home-state application type that still has military documents, including by replacing that section with an empty object, returns HTTP 400.
+
+A read returns `{ "documentId", "filename", "downloadUri" }`. `downloadUri` is a new link on each practitioner or staff GET of the application and expires after 2 hours. The practitioner list includes it. The staff list does not.
+
+HTTP 400 means a bad name, a missing home-state type, an application that cannot be edited, or more than 10 files. HTTP 403 means another provider's application. HTTP 404 means the application or document is missing. HTTP 409 means the section changed during the save.
 
 Do not send `authorizationPayment`, `status`, or `stateName` on `PATCH`.
 
@@ -191,7 +209,7 @@ The list requires `status` unless `mine=true`. `mine=true` is the reviewer's que
 }
 ```
 
-The staff GET adds `stateName`, `providerId`, the three `assigned*ReviewerMetadata` maps, `authorizationPayment`, and every review, including in-progress assignments. Each assigned-reviewer map is `{ "cognitoSub", "firstName", "lastName", "assignmentId" }`. A review includes `assignmentId`, `reviewerType`, `reviewer`, `assignedDate`, `reviewCompletionDate`, `notesForApplicant`, `notesForReviewers`, and the selected status. Notes are at most 1000 characters.
+The staff GET adds `stateName`, `providerId`, the three `assigned*ReviewerMetadata` maps, `authorizationPayment`, section files with `downloadUri`, and every review, including in-progress assignments. The list has no files. Each assigned-reviewer map is `{ "cognitoSub", "firstName", "lastName", "assignmentId" }`. A review includes `assignmentId`, `reviewerType`, `reviewer`, `assignedDate`, `reviewCompletionDate`, `notesForApplicant`, `notesForReviewers`, and the selected status. Notes are at most 1000 characters.
 
 `PATCH` reviews sections. An omitted section is not reviewed. Each included section requires `sectionStatus` of `pending`, `approved`, or `rejected`. The caller must be the assigned reviewer for the current `stateName`, including that tier's committee node. `ADVANCE`, `APPROVE`, and `REJECT` require every current section review for that role to be `approved` or `rejected`.
 

@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import applicant_applications
 import boto3
-from cc_common.applicants.application_state import StateName
+from cc_common.applicants.application_state import SectionName, StateName
 from cc_common.applicants.application_transition_service import ApplicationTransitionService
 from cc_common.applicants.application_workflow_client import ApplicationWorkflowClient
 from cc_common.applicants.attestation_seed import seed_application_attestations
@@ -19,6 +19,8 @@ PROVIDER_ID = 'provider-1'
 STATE_MACHINE_ARN = 'arn:aws:states:us-east-1:000000000000:stateMachine:ApplicationWorkflow'
 _APPLICATIONS = '/v1/compacts/{compact}/provider-users/applications'
 _APPLICATION = _APPLICATIONS + '/{applicationId}'
+_DOCUMENTS = _APPLICATION + '/documents'
+_DOCUMENT = _DOCUMENTS + '/{documentId}'
 _SUBMIT = _APPLICATION + '/submit'
 _RESUBMIT = _APPLICATION + '/resubmit'
 _HIDDEN = ('taskToken', 'taskTokenHash', 'executionArn', 'pendingAction', 'reopenLock', 'stateName')
@@ -58,6 +60,7 @@ class TestApplicantApplications(TstLambdas):
                 'APPLICATION_SCHEDULE_GROUP_NAME': 'application-schedules',
                 'APPLICATION_EXPIRY_FUNCTION_ARN': 'arn:aws:lambda:us-east-1:000000000000:function:expiry',
                 'APPLICATION_SCHEDULER_ROLE_ARN': 'arn:aws:iam::000000000000:role/scheduler',
+                'PROVIDER_USER_BUCKET_NAME': 'provider-users-bucket',
             }
         )
         install()
@@ -102,6 +105,7 @@ class TestApplicantApplications(TstLambdas):
                 },
             ],
         )
+        boto3.client('s3').create_bucket(Bucket=os.environ['PROVIDER_USER_BUCKET_NAME'])
         self.entered = 0
         self.enter_on_start = True
         self.advance_on_callback = True
@@ -127,6 +131,8 @@ class TestApplicantApplications(TstLambdas):
         self.assertEqual(['apit'], body['types'])
         self.assertFalse(body['isRenewal'])
         self.assertEqual('started', body['status'])
+        self.assertEqual([{'applicationType': 'apit'}], body['homeState']['applicationTypes'])
+        self.assertEqual('incomplete', body['homeState']['calculatedSectionStatusForApplicant'])
         self.assertIn('calculatedSectionStatusForApplicant', body['personalInformation'])
         self._assert_public(body)
         self.assertEqual(body['id'], self.schedules[0]['application_id'])
@@ -262,6 +268,160 @@ class TestApplicantApplications(TstLambdas):
         self.assertIn('message', json.loads(conflict['body']))
         unknown = self._call('PATCH', _APPLICATION, path, {'notASection': {'firstName': 'Ada'}})
         self.assertEqual(400, unknown['statusCode'])
+
+    def test_document_upload_stores_the_key_and_reads_return_download_uris(self):
+        created = self._create()
+        application_id = created['id']
+        path = {'compact': COMPACT, 'applicationId': application_id}
+
+        rejected = self._call('POST', _DOCUMENTS, path, {'section': 'conductHistory', 'fileNames': ['notes.guff']})
+        self.assertEqual(400, rejected['statusCode'])
+        missing_type = self._call('POST', _DOCUMENTS, path, {'section': 'homeState', 'fileNames': ['orders.png']})
+        self.assertEqual(400, missing_type['statusCode'])
+
+        other = self._call(
+            'POST',
+            _DOCUMENTS,
+            path,
+            {'section': 'conductHistory', 'fileNames': ['notes.pdf']},
+            provider_id='someone-else',
+        )
+        self.assertEqual(403, other['statusCode'])
+
+        self._enter(StateName.STAFF_REVIEW, application_id)
+        locked = self._call('POST', _DOCUMENTS, path, {'section': 'education', 'fileNames': ['transcript.pdf']})
+        self.assertEqual(400, locked['statusCode'])
+        self._enter(StateName.STARTED, application_id)
+
+        unsaved = self._call(
+            'POST',
+            _DOCUMENTS,
+            path,
+            {'section': 'homeState', 'applicationType': 'tap', 'fileNames': ['orders.png']},
+        )
+        self.assertEqual(400, unsaved['statusCode'])
+        self.assertIn('Save the tap', json.loads(unsaved['body'])['message'])
+        seeded = self._call(
+            'POST',
+            _DOCUMENTS,
+            path,
+            {'section': 'homeState', 'applicationType': 'apit', 'fileNames': ['orders.png']},
+        )
+        self.assertEqual(200, seeded['statusCode'], seeded['body'])
+        seeded_id = json.loads(seeded['body'])['documents'][0]['documentId']
+        removed_seed = self._call('DELETE', _DOCUMENT, {**path, 'documentId': seeded_id})
+        self.assertEqual(200, removed_seed['statusCode'], removed_seed['body'])
+
+        presigned = self._call(
+            'POST',
+            _DOCUMENTS,
+            path,
+            {'section': 'conductHistory', 'fileNames': ['explanation.pdf']},
+        )
+        self.assertEqual(200, presigned['statusCode'], presigned['body'])
+        uploaded = json.loads(presigned['body'])['documents'][0]
+        self.assertEqual('explanation.pdf', uploaded['filename'])
+        self.assertIn('/conductHistory/', uploaded['s3Key'])
+        self.assertTrue(uploaded['documentId'])
+        self.assertTrue(uploaded['upload']['url'])
+        stored = self.config.application_client.get_snapshot(COMPACT, application_id)
+        conduct_data = stored.sections[SectionName.CONDUCT_HISTORY].get('data') or {}
+        self.assertEqual(uploaded['s3Key'], conduct_data['documents'][0]['s3Key'])
+        self.assertNotIn('sizeBytes', conduct_data['documents'][0])
+
+        noted = self._call(
+            'PATCH',
+            _APPLICATION,
+            path,
+            {
+                'conductHistory': {
+                    'notes': 'No conduct history to report',
+                    'documents': [{'filename': 'forged.pdf', 's3Key': 'compact/other', 'documentId': 'forged'}],
+                }
+            },
+        )
+        self.assertEqual(200, noted['statusCode'], noted['body'])
+        body = json.loads(noted['body'])
+        self.assertEqual('No conduct history to report', body['conductHistory']['notes'])
+        self.assertEqual(uploaded['documentId'], body['conductHistory']['documents'][0]['documentId'])
+        self.assertNotIn('s3Key', json.dumps(body))
+        self.assertIn('downloadUri', body['conductHistory']['documents'][0])
+
+        saved_home = self._call(
+            'PATCH',
+            _APPLICATION,
+            path,
+            {
+                'homeState': {
+                    'applicationTypes': [
+                        {'applicationType': 'apit', 'state': 'co'},
+                        {'applicationType': 'tap', 'state': 'ut'},
+                    ]
+                }
+            },
+        )
+        self.assertEqual(200, saved_home['statusCode'], saved_home['body'])
+        for application_type, count in (('apit', 6), ('tap', 4)):
+            home = self._call(
+                'POST',
+                _DOCUMENTS,
+                path,
+                {
+                    'section': 'homeState',
+                    'applicationType': application_type,
+                    'fileNames': [f'{application_type}-{index}.png' for index in range(count)],
+                },
+            )
+            self.assertEqual(200, home['statusCode'], home['body'])
+        listed = self._call('GET', _APPLICATION, path)
+        listed_body = json.loads(listed['body'])
+        military = listed_body['homeState']['applicationTypes']
+        self.assertEqual(6, len(military[0]['militaryDocuments']))
+        self.assertEqual(4, len(military[1]['militaryDocuments']))
+        self.assertIn('/homeState/apit/', military[0]['militaryDocuments'][0]['downloadUri'])
+        extra = self._call(
+            'POST',
+            _DOCUMENTS,
+            path,
+            {'section': 'homeState', 'applicationType': 'apit', 'fileNames': ['another.png']},
+        )
+        self.assertEqual(400, extra['statusCode'])
+        self.assertIn('already has 10', json.loads(extra['body'])['message'])
+
+        dropped = self._call(
+            'PATCH',
+            _APPLICATION,
+            path,
+            {'homeState': {'applicationTypes': [{'applicationType': 'apit', 'state': 'ny'}]}},
+        )
+        self.assertEqual(400, dropped['statusCode'])
+        self.assertIn('tap', json.loads(dropped['body'])['message'])
+        emptied = self._call('PATCH', _APPLICATION, path, {'homeState': {}})
+        self.assertEqual(400, emptied['statusCode'])
+        self.assertIn('military documents', json.loads(emptied['body'])['message'])
+
+        import staff_applications
+
+        staff_event = _event('GET', '/v1/compacts/{compact}/staff-users/applications/{applicationId}', path)
+        staff_event['requestContext']['authorizer']['claims'] = {'sub': 'staff-sub', 'scope': 'psypact/admin'}
+        staff = staff_applications.staff_applications(staff_event, self.mock_context)
+        self.assertEqual(200, staff['statusCode'], staff['body'])
+        staff_body = json.loads(staff['body'])
+        self.assertNotIn('s3Key', json.dumps(staff_body))
+        self.assertIn('downloadUri', staff_body['conductHistory']['documents'][0])
+        self.assertEqual('No conduct history to report', staff_body['conductHistory']['notes'])
+
+        self._enter(StateName.STAFF_REVIEW, application_id)
+        locked_delete = self._call('DELETE', _DOCUMENT, {**path, 'documentId': uploaded['documentId']})
+        self.assertEqual(400, locked_delete['statusCode'])
+        self._enter(StateName.STARTED, application_id)
+
+        removed = self._call('DELETE', _DOCUMENT, {**path, 'documentId': uploaded['documentId']})
+        self.assertEqual(200, removed['statusCode'], removed['body'])
+        removed_body = json.loads(removed['body'])
+        self.assertFalse(removed_body['conductHistory'].get('documents'))
+        missing = self._call('DELETE', _DOCUMENT, {**path, 'documentId': uploaded['documentId']})
+        self.assertEqual(404, missing['statusCode'])
 
     def test_submit_is_rejected(self):
         created = self._create()

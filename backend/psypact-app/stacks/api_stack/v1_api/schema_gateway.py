@@ -38,6 +38,8 @@ from cc_common.applicants.schema.api import (  # noqa: E402
     PatchApplicationReviewsRequestSchema,
     PaymentResponseSchema,
     PersonalInformationResponseSchema,
+    PostApplicationDocumentsRequestSchema,
+    PostApplicationDocumentsResponseSchema,
     ProviderAcknowledgementsResponseSchema,
     ProviderConductHistorySectionResponseSchema,
     ProviderEducationSectionResponseSchema,
@@ -55,6 +57,8 @@ from cc_common.applicants.schema.json_schema import marshmallow_json_schema  # n
 
 CREATE_APPLICATION = marshmallow_json_schema(CreateApplicationRequestSchema)
 PATCH_APPLICATION = marshmallow_json_schema(PatchApplicationRequestSchema)
+POST_APPLICATION_DOCUMENTS = marshmallow_json_schema(PostApplicationDocumentsRequestSchema)
+APPLICATION_DOCUMENTS = marshmallow_json_schema(PostApplicationDocumentsResponseSchema)
 PATCH_APPLICATION_REVIEWS = marshmallow_json_schema(PatchApplicationReviewsRequestSchema)
 SUBMISSION = marshmallow_json_schema(ApplicantSubmissionRequestSchema)
 APPLICATION_PAYMENT = marshmallow_json_schema(ApplicationPaymentRequestSchema)

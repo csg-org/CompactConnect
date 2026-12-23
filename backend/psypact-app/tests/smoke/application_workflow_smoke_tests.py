@@ -37,6 +37,7 @@ authorizationPayment for apit at $200 with a transactionId. Later resubmit,
 transition, override, deactivate, and reopen do not charge again.
 """
 
+import json
 import os
 import random
 import time
@@ -75,6 +76,11 @@ ATTESTATION_SECTIONS = (
     'homeState',
     'acknowledgements',
     'payment',
+)
+_SECTION_FILES = (
+    ('education', 'transcripts', b'transcript', 'transcript.pdf'),
+    ('conductHistory', 'documents', b'explanation', 'explanation.jpg'),
+    ('homeState', 'militaryDocuments', b'orders', 'orders.png'),
 )
 SECTION_BODIES = {
     'personalInformation': {'firstName': 'Smoke', 'lastName': 'Applicant'},
@@ -171,9 +177,55 @@ class ApplicationWalk:
 
     def create(self) -> str:
         self.open()
-        self.save(SECTION_BODIES)
+        self.save(json.loads(json.dumps(SECTION_BODIES)))
+        uploaded = [
+            self._upload_section_file(section, field_name, content, filename)
+            for section, field_name, content, filename in _SECTION_FILES
+        ]
+        self._assert_uploaded_documents(uploaded)
         logger.info('Created application %s', self.application_id)
         return self.application_id
+
+    def _upload_section_file(self, section: str, field_name: str, content: bytes, filename: str):
+        body = {'section': section, 'fileNames': [filename]}
+        if section == 'homeState':
+            body['applicationType'] = 'apit'
+        posted = self._call('POST', f'/{self.application_id}/documents', 'applicant', body)
+        document = posted['documents'][0]
+        upload = document['upload']
+        response = requests.post(
+            upload['url'],
+            data=upload['fields'],
+            files={'file': (filename, content)},
+            timeout=30,
+        )
+        if response.status_code != 204:
+            raise SmokeTestFailureException(
+                f'Failed to upload {filename} for {section}. Response: {response.status_code} {response.text}'
+            )
+        return section, field_name, document, content
+
+    def _assert_uploaded_documents(self, uploaded: list) -> None:
+        for role in ('applicant', 'admin'):
+            application = self.fetch() if role == 'applicant' else self.fetch_staff()
+            encoded = json.dumps(application)
+            if 's3Key' in encoded:
+                raise SmokeTestFailureException(f'{role} application response included s3Key')
+            for section, field_name, document, content in uploaded:
+                if section == 'homeState':
+                    listed = application['homeState']['applicationTypes'][0][field_name]
+                else:
+                    listed = application[section][field_name]
+                match = next(item for item in listed if item.get('documentId') == document['documentId'])
+                if not match.get('downloadUri'):
+                    raise SmokeTestFailureException(f'{role} {section} document was {match}')
+                downloaded = requests.get(match['downloadUri'], timeout=30)
+                if downloaded.status_code != 200 or downloaded.content != content:
+                    raise SmokeTestFailureException(
+                        f'{role} download for {section} returned {downloaded.status_code}'
+                    )
+            if application['conductHistory'].get('notes') != 'No conduct history to report':
+                raise SmokeTestFailureException('Conduct history notes were not returned with the document')
 
     def submit(self):
         self._transition('SUBMIT', 'applicant', 'staff-review')

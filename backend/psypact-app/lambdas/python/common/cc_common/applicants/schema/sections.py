@@ -57,6 +57,7 @@ def _attestations() -> List:
 class StoredDocumentSchema(ApplicationValueSchema):
     """File metadata kept on the section item. The download URL is not stored."""
 
+    documentId = _str()
     filename = _str()
     sizeBytes = Integer(required=False, allow_none=True)
     s3Key = _str()

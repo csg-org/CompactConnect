@@ -3,22 +3,34 @@
 import json
 from uuid import uuid4
 
-from cc_common.applicants.application_state import Caller, WorkflowAction
+from cc_common.applicants.application_state import APPLICANT_EDITABLE_STATES, Caller, SectionName, WorkflowAction
+from cc_common.applicants.documents import (
+    SECTION_DOCUMENT_LIMITS,
+    count_section_documents,
+    document_key_prefix,
+    response_from_snapshot,
+    section_patch_with_documents,
+    section_patch_without_document,
+)
 from cc_common.applicants.schema.api import (
     ApplicantSubmissionRequestSchema,
     CreateApplicationRequestSchema,
     PatchApplicationRequestSchema,
-    assemble_application_response,
+    PostApplicationDocumentsRequestSchema,
+    PostApplicationDocumentsResponseSchema,
 )
 from cc_common.applicants.workflow_lifetime import workflow_lifetime
 from cc_common.psypact_api_handler import api_handler_psypact
 from cc_common.utils import get_provider_user_attributes_from_authorizer_claims
 from common_lambdas import config as config_module
+from common_lambdas.document_upload import document_presigned_posts, validate_document_filenames
 from common_lambdas.exceptions import CCAccessDeniedException, CCInvalidRequestException, CCNotFoundException
 from marshmallow import ValidationError
 
 _APPLICATIONS = '/v1/compacts/{compact}/provider-users/applications'
 _APPLICATION = _APPLICATIONS + '/{applicationId}'
+_DOCUMENTS = _APPLICATION + '/documents'
+_DOCUMENT = _DOCUMENTS + '/{documentId}'
 _SUBMIT = _APPLICATION + '/submit'
 _RESUBMIT = _APPLICATION + '/resubmit'
 
@@ -84,12 +96,7 @@ def _public(compact: str, application_id: str) -> dict:
 
 
 def _from_snapshot(snapshot) -> dict:
-    section_items = [item for item in snapshot.sections.values() if item]
-    return assemble_application_response(
-        snapshot.application,
-        section_items,
-        attestations=snapshot.attestations,
-    )
+    return response_from_snapshot(snapshot)
 
 
 def _outcome(compact: str, application_id: str, result) -> dict:
@@ -173,6 +180,89 @@ def _patch(event, compact: str, provider_id: str) -> dict:
     return _from_snapshot(snapshot)
 
 
+def _post_documents(event, compact: str, provider_id: str) -> dict:
+    application_id = _path(event, 'applicationId')
+    application = _require_owner(compact, application_id, provider_id)
+    _require_editable(application)
+    loaded = _load(PostApplicationDocumentsRequestSchema, event)
+    section = loaded['section']
+    file_names = loaded['fileNames']
+    snapshot = _config().application_client.get_snapshot(compact, application_id)
+    section_item = snapshot.sections.get(SectionName(section)) or {}
+    stored_data = section_item.get('data') if isinstance(section_item, dict) else None
+    stored = count_section_documents(section, stored_data)
+    limit = SECTION_DOCUMENT_LIMITS[section]
+    if stored + len(file_names) > limit:
+        raise CCInvalidRequestException(f'{section} accepts at most {limit} documents and already has {stored}')
+    parsed_names = validate_document_filenames(file_names)
+    application_type = loaded.get('applicationType')
+    prefix = (
+        f'{document_key_prefix(compact, provider_id, application_id, section, application_type)}'
+        f'{_config().current_standard_datetime.isoformat()}/'
+    )
+    records = []
+    for file_name, (stem, extension) in zip(file_names, parsed_names, strict=True):
+        document_id = str(uuid4())
+        records.append(
+            {
+                'documentId': document_id,
+                'filename': file_name,
+                's3Key': f'{prefix}{document_id}#{stem}.{extension}',
+            }
+        )
+    uploads = document_presigned_posts(
+        _config().s3_client,
+        bucket=_config().provider_user_bucket_name,
+        keys=[record['s3Key'] for record in records],
+    )
+    _config().application_client.patch_sections(
+        compact,
+        application_id,
+        {
+            SectionName(section): section_patch_with_documents(
+                section,
+                stored_data,
+                records,
+                application_type,
+            )
+        },
+        actor_provider_id=provider_id,
+        retain_documents=False,
+    )
+    documents = [
+        {'documentId': record['documentId'], 'filename': record['filename'], 's3Key': record['s3Key'], 'upload': upload}
+        for record, upload in zip(records, uploads, strict=True)
+    ]
+    return PostApplicationDocumentsResponseSchema().load({'documents': documents})
+
+
+def _delete_document(event, compact: str, provider_id: str) -> dict:
+    application_id = _path(event, 'applicationId')
+    document_id = _path(event, 'documentId')
+    application = _require_owner(compact, application_id, provider_id)
+    _require_editable(application)
+    snapshot = _config().application_client.get_snapshot(compact, application_id)
+    section, patch, key = section_patch_without_document(snapshot.sections, document_id)
+    if isinstance(key, str) and key:
+        _config().s3_client.delete_object(Bucket=_config().provider_user_bucket_name, Key=key)
+    snapshot = _config().application_client.patch_sections(
+        compact,
+        application_id,
+        {SectionName(section): patch},
+        actor_provider_id=provider_id,
+        retain_documents=False,
+    )
+    return _from_snapshot(snapshot)
+
+
+def _require_editable(application: dict) -> None:
+    state_name = application.get('stateName')
+    state_value = state_name.value if hasattr(state_name, 'value') else state_name
+    editable = {state.value for state in APPLICANT_EDITABLE_STATES}
+    if state_value not in editable or application.get('pendingAction') or application.get('reopenLock'):
+        raise CCInvalidRequestException('Documents can only be changed while the application can be edited')
+
+
 def _transition(event, compact: str, provider_id: str, action: WorkflowAction) -> dict:
     application_id = _path(event, 'applicationId')
     loaded = _load(ApplicantSubmissionRequestSchema, event)
@@ -201,6 +291,10 @@ def applicant_applications(event, context):
         return _get(compact, provider_id, event)
     if method == 'PATCH' and resource == _APPLICATION:
         return _patch(event, compact, provider_id)
+    if method == 'POST' and resource == _DOCUMENTS:
+        return _post_documents(event, compact, provider_id)
+    if method == 'DELETE' and resource == _DOCUMENT:
+        return _delete_document(event, compact, provider_id)
     if method == 'POST' and resource == _SUBMIT:
         raise CCInvalidRequestException('Use the payment endpoint to submit an application')
     if method == 'POST' and resource == _RESUBMIT:

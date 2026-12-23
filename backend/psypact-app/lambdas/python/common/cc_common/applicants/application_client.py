@@ -99,6 +99,13 @@ def _string_value(value) -> str:
     return value.value if hasattr(value, 'value') else str(value)
 
 
+def _initial_section_data(section: SectionName, application_types: list[str]) -> dict:
+    """Home state starts with one entry per type chosen at create. Other sections start empty."""
+    if section is SectionName.HOME_STATE:
+        return {'applicationTypes': [{'applicationType': application_type} for application_type in application_types]}
+    return {}
+
+
 def _query_page_size(raw_page_size) -> int:
     """Return a DynamoDB Limit. Absent or empty input keeps the default of 100."""
     if raw_page_size is None or raw_page_size == '':
@@ -472,7 +479,10 @@ class ApplicationClient:
         is_renewal: bool,
         created: str,
     ) -> dict:
-        """Create the APPLICATION item, one empty SECTION item per section, and frozen attestations.
+        """Create the APPLICATION item, one SECTION item per section, and frozen attestations.
+
+        Home state starts with an ``applicationType`` entry for each created type. The
+        other sections start empty.
 
         The latest attestation text is copied before the write. A missing source record
         fails the create and leaves no application behind. The application is written
@@ -484,6 +494,7 @@ class ApplicationClient:
         )
         updated = self.config.current_standard_datetime.isoformat()
         partition_key = self.pk(compact, application_id)
+        application_types = [_string_value(application_type) for application_type in types]
         application = {
             'pk': partition_key,
             'sk': APPLICATION_SK,
@@ -496,7 +507,7 @@ class ApplicationClient:
             'scheduleName': schedule_name,
             'workflowExpiresAt': workflow_expires_at,
             'providerId': provider_id,
-            'types': [_string_value(application_type) for application_type in types],
+            'types': application_types,
             'isRenewal': is_renewal,
             'created': created,
             'dateOfUpdate': updated,
@@ -525,7 +536,7 @@ class ApplicationClient:
                                 'compact': compact,
                                 'applicationId': application_id,
                                 'sectionName': section.value,
-                                'data': {},
+                                'data': _initial_section_data(section, application_types),
                                 'reviews': [],
                                 'dateOfUpdate': updated,
                             }
@@ -1134,6 +1145,7 @@ class ApplicationClient:
         sections: Mapping,
         *,
         actor_provider_id: str,
+        retain_documents: bool = True,
     ) -> ApplicationSnapshot:
         """Merge every included section while the applicant is allowed to edit.
 
@@ -1166,6 +1178,10 @@ class ApplicationClient:
                 if current is None:
                     raise CCNotFoundException('Application section not found')
                 merged = _merge_section_data(current.get('data'), body)
+                if retain_documents:
+                    from cc_common.applicants.documents import retain_uploaded_documents
+
+                    merged = retain_uploaded_documents(section_name.value, current.get('data'), merged, body)
                 merged.pop('attestations', None)
                 section_updates.append(
                     self._section_data_update(

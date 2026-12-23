@@ -7,12 +7,13 @@ from datetime import timedelta
 
 from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.exceptions import ClientError
+from marshmallow import ValidationError
+
 from common_lambdas.config import config, logger
 from common_lambdas.data_model.schema.fields import OTHER_JURISDICTION
 from common_lambdas.data_model.schema.military_affiliation.api import PostMilitaryAffiliationResponseSchema
 from common_lambdas.data_model.schema.military_affiliation.common import (
     MILITARY_AFFILIATIONS_DOCUMENT_TYPE_KEY_NAME,
-    SUPPORTED_MILITARY_AFFILIATION_FILE_EXTENSIONS,
     MilitaryAffiliationType,
 )
 from common_lambdas.data_model.schema.military_affiliation.record import MilitaryAffiliationRecordSchema
@@ -21,9 +22,9 @@ from common_lambdas.data_model.schema.provider.jcc_provider_api import (
     ProviderEmailVerificationRequestSchema,
     ProviderReadPrivateResponseSchema,
 )
+from common_lambdas.document_upload import document_presigned_posts, validate_document_filenames
 from common_lambdas.exceptions import CCInternalException, CCInvalidRequestException, CCNotFoundException
 from common_lambdas.utils import api_handler, get_provider_user_attributes_from_authorizer_claims
-from marshmallow import ValidationError
 
 from . import get_provider_information
 
@@ -164,34 +165,14 @@ def _post_provider_military_affiliation(event, context):  # noqa: ARG001 unused-
     event_body = json.loads(event['body'])
     file_names: list[str] = event_body['fileNames']
     document_keys = []
-    document_upload_fields = []
-    # verify all files use supported file extensions
-    for file_name in file_names:
-        file_name_without_extension, file_extension = file_name.rsplit('.', 1)
-        if file_extension.lower() not in [ext.lower() for ext in SUPPORTED_MILITARY_AFFILIATION_FILE_EXTENSIONS]:
-            raise CCInvalidRequestException(
-                f'Invalid file type "{file_extension}" The following file types '
-                f'are supported: {SUPPORTED_MILITARY_AFFILIATION_FILE_EXTENSIONS}'
-            )
-
-        # generate a UUID for the document key, which includes a random UUID followed by the filename
-        # and the file extension
-        document_uuid = f'{uuid.uuid4()}#{file_name_without_extension}.{file_extension.lower()}'
-        document_key = s3_document_prefix + document_uuid
-        document_keys.append(document_key)
-
-        # generate a pre-signed url to allow the client to upload all the files in fileNames
-        pre_signed_post_response = config.s3_client.generate_presigned_post(
-            Bucket=config.provider_user_bucket_name,
-            Key=document_key,
-            Conditions=[
-                # max file size is 10MB
-                ['content-length-range', 0, 10485760],
-            ],
-            # the pre-signed URL will expire in 10 minutes
-            ExpiresIn=600,
-        )
-        document_upload_fields.append(pre_signed_post_response)
+    for stem, extension in validate_document_filenames(file_names):
+        # The key keeps a random id and the original stem, with a lowercase extension.
+        document_keys.append(f'{s3_document_prefix}{uuid.uuid4()}#{stem}.{extension}')
+    document_upload_fields = document_presigned_posts(
+        config.s3_client,
+        bucket=config.provider_user_bucket_name,
+        keys=document_keys,
+    )
 
     # save the military affiliation record to the database
     military_affiliation_record = config.data_client.create_military_affiliation(

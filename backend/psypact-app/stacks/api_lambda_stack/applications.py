@@ -32,11 +32,17 @@ class ApplicationsLambdas:
             handler='applicant_applications',
             timeout=Duration.seconds(30),
             environment={
-                **_application_environment(stack, application_table, application_workflow_stack),
+                **_application_environment(
+                    stack,
+                    application_table,
+                    application_workflow_stack,
+                    persistent_stack.provider_users_bucket,
+                ),
                 'COMPACT_CONFIGURATION_TABLE_NAME': persistent_stack.compact_configuration_table.table_name,
             },
         )
         application_table.grant_read_write_data(self.applicant_applications_handler)
+        persistent_stack.provider_users_bucket.grant_read_write(self.applicant_applications_handler)
         persistent_stack.compact_configuration_table.grant_read_data(self.applicant_applications_handler)
         _grant_application_transactions(self.applicant_applications_handler, application_table)
         persistent_stack.shared_encryption_key.grant_encrypt_decrypt(self.applicant_applications_handler)
@@ -84,9 +90,10 @@ class ApplicationsLambdas:
                 {
                     'id': 'AwsSolutions-IAM5',
                     'reason': """
-                    This policy is scoped to the application table, the compact configuration
-                    table it reads for current attestations, its encryption key, this workflow's
-                    state machine, and its schedule group. SendTaskSuccess does not support a
+                    This policy is scoped to the application table, the provider documents
+                    bucket, the compact configuration table it reads for current attestations,
+                    its encryption key, this workflow's state machine, and its schedule group.
+                    The bucket object ARN ends in a wildcard. SendTaskSuccess does not support a
                     resource-level permission. The schedule resource name ends in the group wildcard
                     because each application creates its own schedule.
                     """,
@@ -105,11 +112,17 @@ class ApplicationsLambdas:
             handler='staff_applications',
             timeout=Duration.seconds(30),
             environment={
-                **_application_environment(stack, application_table, application_workflow_stack),
+                **_application_environment(
+                    stack,
+                    application_table,
+                    application_workflow_stack,
+                    persistent_stack.provider_users_bucket,
+                ),
                 'USERS_TABLE_NAME': users_table.table_name,
             },
         )
         application_table.grant_read_write_data(self.staff_applications_handler)
+        persistent_stack.provider_users_bucket.grant_read(self.staff_applications_handler)
         _grant_application_transactions(self.staff_applications_handler, application_table)
         users_table.grant_read_data(self.staff_applications_handler)
         persistent_stack.shared_encryption_key.grant_encrypt_decrypt(self.staff_applications_handler)
@@ -158,8 +171,9 @@ class ApplicationsLambdas:
                 {
                     'id': 'AwsSolutions-IAM5',
                     'reason': """
-                    This policy is scoped to the application table, the staff users table, their
-                    encryption key, this workflow's state machine, and its schedule group.
+                    This policy is scoped to the application table, the provider documents
+                    bucket, the staff users table, their encryption key, this workflow's state
+                    machine, and its schedule group. The bucket object ARN ends in a wildcard.
                     SendTaskSuccess does not support a resource-level permission. DescribeExecution
                     and StopExecution use the execution wildcard because each application has its
                     own execution name. The schedule resource name ends in the group wildcard
@@ -201,7 +215,12 @@ def _sandbox_lifetime(stack: Stack) -> dict:
     return {'APPLICATION_WORKFLOW_LIFETIME_SECONDS': str(lifetime)}
 
 
-def _application_environment(stack: Stack, application_table, workflow: ApplicationWorkflowStack) -> dict:
+def _application_environment(
+    stack: Stack,
+    application_table,
+    workflow: ApplicationWorkflowStack,
+    provider_users_bucket,
+) -> dict:
     return {
         'APPLICATION_TABLE_NAME': application_table.table_name,
         'APPLICATION_STATUS_GSI_NAME': application_table.status_gsi_name,
@@ -211,6 +230,7 @@ def _application_environment(stack: Stack, application_table, workflow: Applicat
         'APPLICATION_SCHEDULE_GROUP_NAME': workflow.schedule_group_name,
         'APPLICATION_EXPIRY_FUNCTION_ARN': workflow.expiry_function.function_arn,
         'APPLICATION_SCHEDULER_ROLE_ARN': workflow.scheduler_role_arn,
+        'PROVIDER_USER_BUCKET_NAME': provider_users_bucket.bucket_name,
         **stack.common_env_vars,
         **_sandbox_lifetime(stack),
     }

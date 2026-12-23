@@ -51,7 +51,12 @@ class ApplicationPaymentLambdas:
             timeout=Duration.seconds(30),
             memory_size=1024,
             environment={
-                **_application_environment(stack, application_table, application_workflow_stack),
+                **_application_environment(
+                    stack,
+                    application_table,
+                    application_workflow_stack,
+                    persistent_stack.provider_users_bucket,
+                ),
                 'TRANSACTION_HISTORY_TABLE_NAME': transaction_history_table.table_name,
                 'COMPACT_CONFIGURATION_TABLE_NAME': persistent_stack.compact_configuration_table.table_name,
             },
@@ -67,6 +72,7 @@ class ApplicationPaymentLambdas:
             ],
         )
         application_table.grant_read_write_data(self.application_payment_handler)
+        persistent_stack.provider_users_bucket.grant_read(self.application_payment_handler)
         _grant_application_transactions(self.application_payment_handler, application_table)
         transaction_history_table.grant_read_write_data(self.application_payment_handler)
         persistent_stack.compact_configuration_table.grant_read_data(self.application_payment_handler)
@@ -121,9 +127,11 @@ class ApplicationPaymentLambdas:
                 {
                     'id': 'AwsSolutions-IAM5',
                     'reason': """
-                    This policy is scoped to the application table, the transaction history table,
-                    the compact configuration table, their encryption key, the payment-processor
-                    secrets, this workflow's state machine, and its schedule group. SendTaskSuccess does not support a
+                    This policy is scoped to the application table, the provider documents
+                    bucket, the transaction history table, the compact configuration table,
+                    their encryption key, the payment-processor secrets, this workflow's state
+                    machine, and its schedule group. The bucket object ARN ends in a wildcard.
+                    SendTaskSuccess does not support a
                     resource-level permission. Secret ARNs end in a generated suffix. The schedule
                     resource name ends in the group wildcard because each application creates its
                     own schedule.
