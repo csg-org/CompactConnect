@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
 from cc_common.config import _Config, logger
 from common_lambdas.data_model.schema.transaction import TransactionData
 from common_lambdas.data_model.schema.transaction.record import UnsettledTransactionRecordSchema
@@ -160,6 +160,18 @@ class TransactionClient:
 
         return all_matching_transactions
 
+    def _licensee_id_from_unsettled_transaction(self, compact: str, transaction_id: str) -> str | None:
+        response = self.config.transaction_history_table.query(
+            IndexName=self.config.transaction_history_transaction_id_gsi_name,
+            KeyConditionExpression=Key('transactionId').eq(transaction_id) & Key('compact').eq(compact),
+            FilterExpression=Attr('type').eq('unsettled_transaction'),
+        )
+        for record in response.get('Items', []):
+            licensee_id = record.get('licenseeId')
+            if licensee_id:
+                return licensee_id
+        return None
+
     def _set_privilege_id_in_line_item(self, line_items: list[dict], item_id_prefix: str, privilege_id: str):
         for line_item in line_items:
             item_id = line_item.get('itemId')
@@ -186,6 +198,12 @@ class TransactionClient:
                     parts = item_id.split('-')
                     jurisdiction = parts[1].lower()
                     jurisdictions_to_process.add(jurisdiction)
+
+            if not jurisdictions_to_process:
+                licensee_id = self._licensee_id_from_unsettled_transaction(compact, transaction.transactionId)
+                if licensee_id:
+                    transaction.update({'licenseeId': licensee_id})
+                continue
 
             # Query for privilege records using the GSI
             gsi_pk = f'COMPACT#{compact}#TX#{transaction.transactionId}#'
@@ -281,13 +299,22 @@ class TransactionClient:
 
         return transactions
 
-    def store_unsettled_transaction(self, compact: str, transaction_id: str, transaction_date: str) -> None:
+    def store_unsettled_transaction(
+        self,
+        compact: str,
+        transaction_id: str,
+        transaction_date: str,
+        licensee_id: str | None = None,
+        application_id: str | None = None,
+    ) -> None:
         """
         Store an unsettled transaction record in DynamoDB.
 
         :param compact: The compact abbreviation
         :param transaction_id: The transaction ID from the payment processor
         :param transaction_date: ISO datetime string of when the transaction was submitted
+        :param licensee_id: Provider id for a charge that has no privilege record to join at settlement
+        :param application_id: Application id for an application-submission charge
         """
         try:
             # Create the record data
@@ -297,6 +324,10 @@ class TransactionClient:
                 'transactionDate': transaction_date,
                 'dateOfUpdate': datetime.now(UTC).isoformat(),
             }
+            if licensee_id:
+                record_data['licenseeId'] = licensee_id
+            if application_id:
+                record_data['applicationId'] = application_id
 
             # Validate and serialize using the schema
             unsettled_schema = UnsettledTransactionRecordSchema()

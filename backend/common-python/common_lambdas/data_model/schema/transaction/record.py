@@ -91,6 +91,10 @@ class UnsettledTransactionRecordSchema(BaseRecordSchema):
     transactionId = String(required=True, allow_none=False)
     transactionDate = String(required=True, allow_none=False)  # ISO datetime string
     dateOfUpdate = String(required=True, allow_none=False)  # ISO datetime string
+    # Present for charges that are not privilege purchases. Settlement uses licenseeId when
+    # Authorize.net masks the id in the order description.
+    licenseeId = String(required=False, allow_none=True)
+    applicationId = String(required=False, allow_none=True)
 
     @pre_dump
     def generate_pk_sk(self, in_data, **kwargs):

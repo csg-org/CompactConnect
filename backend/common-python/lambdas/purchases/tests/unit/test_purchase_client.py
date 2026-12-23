@@ -92,7 +92,7 @@ def _generate_default_order_information():
 
 
 def _generate_aslp_compact_configuration(include_licensee_charges: bool = False):
-    from common_lambdas.data_model.schema.compact.jcc_compact import Compact
+    from common_lambdas.data_model.schema.compact import Compact
 
     with open('../common/tests/resources/dynamo/compact.json') as f:
         # setting fixed fee amount for tests
@@ -111,7 +111,7 @@ def _generate_aslp_compact_configuration(include_licensee_charges: bool = False)
 
 
 def _generate_selected_jurisdictions(jurisdiction_items: list[dict] = None):
-    from common_lambdas.data_model.schema.jurisdiction.jcc_jurisdiction import Jurisdiction
+    from common_lambdas.data_model.schema.jurisdiction import Jurisdiction
 
     if jurisdiction_items is None:
         jurisdiction_items = [
@@ -577,6 +577,51 @@ class TestAuthorizeDotNetPurchaseClient(TstLambdas):
         self.assertEqual(f'LICENSEE#{MOCK_LICENSEE_ID}#', api_contract_v1_obj.transactionRequest.order.description)
 
     @patch('purchase_client.createTransactionController')
+    def test_purchase_client_charges_prepared_line_items(self, mock_create_transaction_controller):
+        from purchase_client import PurchaseClient
+
+        mock_secrets_manager_client = self._generate_mock_secrets_manager_client()
+        self._when_authorize_dot_net_transaction_is_successful(
+            mock_create_transaction_controller=mock_create_transaction_controller
+        )
+
+        test_purchase_client = PurchaseClient(secrets_manager_client=mock_secrets_manager_client)
+        response = test_purchase_client.process_prepared_charge(
+            compact_abbr='aslp',
+            order_information=_generate_default_order_information(),
+            amount='325.00',
+            line_items=[
+                {
+                    'itemId': 'auth:apit',
+                    'name': 'APIT',
+                    'description': 'Authority to practice interjurisdictional telepsychology',
+                    'quantity': '1',
+                    'unitPrice': '200.00',
+                },
+                {
+                    'itemId': 'auth:tap',
+                    'name': 'TAP',
+                    'description': 'Temporary authorization to practice',
+                    'quantity': '1',
+                    'unitPrice': '125.00',
+                },
+            ],
+            order_description=f'LICENSEE#{MOCK_LICENSEE_ID}#APPLICATION#app-1#',
+        )
+
+        call_args = mock_create_transaction_controller.call_args.args
+        api_contract_v1_obj = call_args[0]
+        self.assertEqual('325.00', api_contract_v1_obj.transactionRequest.amount)
+        self.assertEqual(
+            f'LICENSEE#{MOCK_LICENSEE_ID}#APPLICATION#app-1#',
+            api_contract_v1_obj.transactionRequest.order.description,
+        )
+        self.assertEqual('auth:apit', api_contract_v1_obj.transactionRequest.lineItems.lineItem[0].itemId)
+        self.assertEqual('200.00', api_contract_v1_obj.transactionRequest.lineItems.lineItem[0].unitPrice)
+        self.assertEqual('auth:tap', api_contract_v1_obj.transactionRequest.lineItems.lineItem[1].itemId)
+        self.assertEqual(MOCK_TRANSACTION_ID, response['transactionId'])
+
+    @patch('purchase_client.createTransactionController')
     def test_purchase_client_sends_expected_line_items_when_purchasing_privileges_with_military_rate(
         self, mock_create_transaction_controller
     ):
@@ -617,7 +662,7 @@ class TestAuthorizeDotNetPurchaseClient(TstLambdas):
 
     @patch('purchase_client.createTransactionController')
     def test_standard_fee_used_when_military_rate_not_present(self, mock_create_transaction_controller):
-        from common_lambdas.data_model.schema.jurisdiction.jcc_jurisdiction import Jurisdiction
+        from common_lambdas.data_model.schema.jurisdiction import Jurisdiction
         from purchase_client import PurchaseClient
 
         mock_secrets_manager_client = self._generate_mock_secrets_manager_client()

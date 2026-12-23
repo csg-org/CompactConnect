@@ -1,6 +1,8 @@
 # PSYPACT application UI
 
-Instructions for the practitioner and compact-admin application screens, plus practitioner registration. Field-level schemas are in [`api-specification/latest-oas30.json`](api-specification/latest-oas30.json) (spec version `2026-11-19T20:02:46Z`). Open that file from [`api-specification/swagger.html`](api-specification/swagger.html).
+Instructions for the practitioner and compact-admin application screens, plus practitioner registration. Field-level schemas are in [`api-specification/latest-oas30.json`](api-specification/latest-oas30.json) (spec version `2026-12-16T23:16:01Z`). Open that file from [`api-specification/swagger.html`](api-specification/swagger.html).
+
+[Application API for frontend integration](application-api.md) walks through every application call and the routes that differ from Compact Connect and Cosmetology.
 
 ## Base URL and auth
 
@@ -39,7 +41,7 @@ A burst of calls from one IP can return HTTP 429.
 
 ## Async workflow calls
 
-Create, submit, resubmit, reviewer assignment (when it advances the application), transition, admin status, and reopen can return HTTP 202 before the new status is stored:
+Create, payment, resubmit, reviewer assignment (when it advances the application), transition, admin status, and reopen can return HTTP 202 before the new status is stored:
 
 ```json
 {
@@ -81,11 +83,13 @@ All routes are under `/v1/compacts/psypact/provider-users/applications`. A pract
 
 | Method | Path | Body | Success |
 | --- | --- | --- | --- |
+| GET | `/v1/compacts/psypact/provider-users/applications/configuration` | — | 200 fees and Accept.js fields |
 | GET | `/v1/compacts/psypact/provider-users/applications` | — | 200 list |
 | POST | `/v1/compacts/psypact/provider-users/applications` | create | 200 application, or 202 |
 | GET | `.../applications/{applicationId}` | — | 200 application |
 | PATCH | `.../applications/{applicationId}` | sections | 200 application |
-| POST | `.../applications/{applicationId}/submit` | `{ "requestId"?: string }` | 200 or 202 |
+| POST | `.../applications/{applicationId}/payment` | payment | 200 or 202 |
+| POST | `.../applications/{applicationId}/submit` | `{ "requestId"?: string }` | 400 |
 | POST | `.../applications/{applicationId}/resubmit` | `{ "requestId"?: string }` | 200 or 202 |
 
 Create:
@@ -98,7 +102,7 @@ Create:
 
 List query parameters are `pageSize` (1–100, default 100) and `lastKey`. The response is `{ "items": [ <application>, ... ], "pagination": { "pageSize", "prevLastKey", "lastKey" } }`. Each item is the full practitioner application, including sections. Pass `pagination.lastKey` back as the `lastKey` query parameter to read the next page. `lastKey` is an opaque string. Results are ordered by application id.
 
-The practitioner can save while `stateName` is `Started` or one of the three `AwaitingApplicantFrom*` nodes. Submit is the `Started` action. Resubmit is the action from an awaiting-applicant node, and it returns to that tier's review node.
+The practitioner can save while `stateName` is `Started` or one of the three `AwaitingApplicantFrom*` nodes. Payment is the `Started` action. It charges the fee, stores `authorizationPayment`, and moves the application to `staff-review`. `POST .../submit` stays on the API and returns HTTP 400 with `Use the payment endpoint to submit an application`. Resubmit is the action from an awaiting-applicant node, and it returns to that tier's review node. Resubmit does not charge again.
 
 ### Saving the form
 
@@ -114,7 +118,9 @@ Files are written as `{ "filename", "s3Key", "sizeBytes" }`. A later GET returns
 
 ### Practitioner response
 
-Top-level fields include `id`, `created`, `submitted`, `completed`, `types`, `isRenewal`, `status`, `reviews`, `paymentCompensated`, and the seven sections. Attestations are on the section that asks them, not on the application itself.
+Top-level fields include `id`, `created`, `submitted`, `completed`, `types`, `isRenewal`, `status`, `reviews`, `paymentCompensated`, `authorizationPayment`, and the seven sections. Attestations are on the section that asks them, not on the application itself.
+
+`authorizationPayment` is the receipt. It is absent until payment succeeds. The client does not send it. `payment` is the acknowledgement section, not the charge.
 
 Each section may include:
 
@@ -164,7 +170,7 @@ Each item is a summary, not the full application:
 
 ### Staff response
 
-The staff GET is the practitioner application plus:
+The staff GET is the practitioner application, including `authorizationPayment`, plus:
 
 - `stateName`, `providerId`
 - `assignedFirstReviewerMetadata`, `assignedSecondReviewerMetadata`, `assignedFinalReviewerMetadata`

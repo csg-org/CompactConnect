@@ -202,7 +202,7 @@ def applicant_applications(event, context):
     if method == 'PATCH' and resource == _APPLICATION:
         return _patch(event, compact, provider_id)
     if method == 'POST' and resource == _SUBMIT:
-        return _transition(event, compact, provider_id, WorkflowAction.SUBMIT)
+        raise CCInvalidRequestException('Use the payment endpoint to submit an application')
     if method == 'POST' and resource == _RESUBMIT:
         return _transition(event, compact, provider_id, WorkflowAction.RESUBMIT)
     raise CCInvalidRequestException('Unsupported application route')

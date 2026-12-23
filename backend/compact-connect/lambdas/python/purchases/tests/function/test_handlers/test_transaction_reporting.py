@@ -1371,3 +1371,44 @@ class TestGenerateTransactionReports(TstFunction):
         # The email service client should not be called since we exit early
         mock_email_service_client.send_compact_transaction_report_email.assert_not_called()
         mock_email_service_client.send_jurisdiction_transaction_report_email.assert_not_called()
+
+    def test_authorization_fees_are_reported_without_a_compact_fee(self):
+        from handlers.transaction_reporting import (
+            _generate_compact_summary_report,
+            _generate_compact_transaction_report,
+        )
+
+        class _Compact:
+            compact_abbr = TEST_COMPACT
+
+        transaction = {
+            'transactionId': 'auth-tx',
+            'licenseeId': 'provider-1',
+            'transactionStatus': TEST_TRANSACTION_SUCCESSFUL_STATUS,
+            'batch': {'settlementTimeUTC': '2024-01-01T13:00:00+00:00'},
+            'lineItems': [
+                {
+                    'itemId': 'auth:apit',
+                    'name': 'APIT',
+                    'description': 'APIT authorization',
+                    'quantity': '1',
+                    'unitPrice': '200.00',
+                    'taxable': 'False',
+                }
+            ],
+        }
+        errors = []
+        summary = _generate_compact_summary_report(
+            [transaction],
+            _Compact(),
+            [{'postalAbbreviation': 'oh', 'jurisdictionName': 'ohio'}],
+            errors,
+        )
+        detail = _generate_compact_transaction_report(
+            [transaction],
+            {'provider-1': {'givenName': 'Ada', 'familyName': 'Lovelace'}},
+        )
+
+        self.assertEqual([], errors)
+        self.assertIn('Authorization Fees,$200.00', summary)
+        self.assertIn('Ada,Lovelace,provider-1,01-01-2024,APIT,200.00,0,0,auth-tx,,settledSuccessfully', detail)

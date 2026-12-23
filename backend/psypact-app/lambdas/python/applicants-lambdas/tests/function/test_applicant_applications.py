@@ -9,6 +9,7 @@ from cc_common.applicants.application_transition_service import ApplicationTrans
 from cc_common.applicants.application_workflow_client import ApplicationWorkflowClient
 from cc_common.applicants.attestation_seed import seed_application_attestations
 from cc_common.runtime import install
+from common_lambdas.exceptions import CCConflictException
 from moto import mock_aws
 
 from tests import TstLambdas
@@ -262,22 +263,8 @@ class TestApplicantApplications(TstLambdas):
         unknown = self._call('PATCH', _APPLICATION, path, {'notASection': {'firstName': 'Ada'}})
         self.assertEqual(400, unknown['statusCode'])
 
-    def test_submit_uses_a_generated_request_id_and_returns_the_new_status(self):
+    def test_submit_is_rejected(self):
         created = self._create()
-
-        response = self._call('POST', _SUBMIT, {'compact': COMPACT, 'applicationId': created['id']}, {})
-
-        self.assertEqual(200, response['statusCode'])
-        body = json.loads(response['body'])
-        self.assertEqual('staff-review', body['status'])
-        self._assert_public(body)
-        output = json.loads(self.sfn.send_task_success.call_args.kwargs['output'])
-        self.assertTrue(output['requestId'])
-        self.assertEqual('SUBMIT', output['action'])
-
-    def test_submit_keeps_the_callers_request_id_and_can_stay_pending(self):
-        created = self._create()
-        self.advance_on_callback = False
 
         response = self._call(
             'POST',
@@ -286,19 +273,14 @@ class TestApplicantApplications(TstLambdas):
             {'requestId': 'req-applicant-1'},
         )
 
-        self.assertEqual(202, response['statusCode'])
-        body = json.loads(response['body'])
-        self.assertEqual('req-applicant-1', body['requestId'])
-        self.assertEqual('staff-review', body['expectedStatus'])
-        self.assertTrue(body['pending'])
-        self._assert_public(body)
-        output = json.loads(self.sfn.send_task_success.call_args.kwargs['output'])
-        self.assertEqual('req-applicant-1', output['requestId'])
+        self.assertEqual(400, response['statusCode'])
+        self.assertIn('payment', json.loads(response['body'])['message'])
+        self.sfn.send_task_success.assert_not_called()
 
     def test_resubmit_returns_the_review_status(self):
         created = self._create()
         application_id = created['id']
-        self._call('POST', _SUBMIT, {'compact': COMPACT, 'applicationId': application_id}, {'requestId': 'req-submit'})
+        self._enter(StateName.STAFF_REVIEW, application_id)
         self._enter(StateName.AWAITING_APPLICANT_FROM_FIRST, application_id)
 
         response = self._call(
@@ -315,6 +297,33 @@ class TestApplicantApplications(TstLambdas):
         output = json.loads(self.sfn.send_task_success.call_args.kwargs['output'])
         self.assertEqual('RESUBMIT', output['action'])
         self.assertEqual('req-resubmit', output['requestId'])
+
+    def test_authorization_payment_is_recorded_once_while_started(self):
+        created = self._create()
+        application_id = created['id']
+        payment = {
+            'transactionId': 'txn-1',
+            'paidAt': '2026-06-01T00:00:00+00:00',
+            'amount': '200.00',
+            'paidTypes': ['apit'],
+            'compensatedTypes': [],
+        }
+
+        stored = self.config.application_client.record_authorization_payment(COMPACT, application_id, payment)
+        again = self.config.application_client.record_authorization_payment(COMPACT, application_id, payment)
+
+        self.assertEqual(payment, stored['authorizationPayment'])
+        self.assertEqual('txn-1', again['authorizationPayment']['transactionId'])
+        with self.assertRaises(CCConflictException):
+            self.config.application_client.record_authorization_payment(
+                COMPACT,
+                application_id,
+                {**payment, 'transactionId': 'txn-2'},
+            )
+        other = self._create()
+        self._enter(StateName.STAFF_REVIEW, other['id'])
+        with self.assertRaises(CCConflictException):
+            self.config.application_client.record_authorization_payment(COMPACT, other['id'], payment)
 
     def test_create_rejects_an_invalid_body_and_a_different_compact(self):
         invalid = self._call('POST', _APPLICATIONS, {'compact': COMPACT}, {'types': [], 'isRenewal': False})

@@ -18,9 +18,9 @@ from authorizenet.apicontrollers import (
 )
 from authorizenet.constants import constants
 from common_lambdas.config import config, logger
-from common_lambdas.data_model.schema.compact.jcc_compact import Compact
+from common_lambdas.data_model.schema.compact import Compact
 from common_lambdas.data_model.schema.compact.common import CompactFeeType, PaymentProcessorType, TransactionFeeChargeType
-from common_lambdas.data_model.schema.jurisdiction.jcc_jurisdiction import Jurisdiction
+from common_lambdas.data_model.schema.jurisdiction import Jurisdiction
 from common_lambdas.data_model.schema.transaction import TransactionData
 from common_lambdas.exceptions import (
     CCFailedTransactionException,
@@ -360,28 +360,12 @@ class AuthorizeNetPaymentProcessorClient(PaymentProcessorClient):
         license_type_abbreviation: str,
         user_active_military: bool,
     ) -> dict:
-        # Create a merchantAuthenticationType object with authentication details
-        merchant_auth = apicontractsv1.merchantAuthenticationType()
-        merchant_auth.name = self.api_login_id
-        merchant_auth.transactionKey = self.transaction_key
-
-        # Create the payment data using opaqueData (Accept.js payment nonce)
-        opaque_data = apicontractsv1.opaqueDataType()
-        opaque_data.dataDescriptor = order_information['opaqueData']['dataDescriptor']
-        opaque_data.dataValue = order_information['opaqueData']['dataValue']
-
-        # Add the payment data to a paymentType object
-        payment = apicontractsv1.paymentType()
-        payment.opaqueData = opaque_data
-
-        # Create order information
-        order = apicontractsv1.orderType()
         # We store the LICENSEE ID in the description field, since the ID is a UUID that is 36 characters long
         # and this is the only field that can store that length of data. The description field can hold up to 255
         # characters.
         # We initially debated storing this as a JSON serialized string, but the authorize.net api strips the {} from
         # the object, so we are using this format.
-        order.description = f'LICENSEE#{licensee_id}#'
+        order_description = f'LICENSEE#{licensee_id}#'
 
         line_items = apicontractsv1.ArrayOfLineItem()
         for jurisdiction in selected_jurisdictions:
@@ -439,6 +423,67 @@ class AuthorizeNetPaymentProcessorClient(PaymentProcessorClient):
             transaction_fee_line_item.unitPrice = _calculate_transaction_fee(compact_configuration, 1)
             line_items.lineItem.append(transaction_fee_line_item)
 
+        return self._submit_auth_capture(
+            order_information=order_information,
+            amount=_get_total_privilege_cost(
+                compact=compact_configuration,
+                selected_jurisdictions=selected_jurisdictions,
+                user_active_military=user_active_military,
+                license_type_abbreviation=license_type_abbreviation,
+            ),
+            line_items=line_items,
+            order_description=order_description,
+        )
+
+    def process_prepared_charge(  # noqa: RET503 this branch raises an exception
+        self,
+        order_information: dict,
+        amount: str,
+        line_items: list[dict],
+        order_description: str,
+    ) -> dict:
+        """Charge a card for line items the caller has already priced.
+
+        Privilege purchases keep building their own line items. Application fees use this
+        method so the Authorize.net request, sandbox switch, and response parsing stay here.
+        """
+        sdk_line_items = apicontractsv1.ArrayOfLineItem()
+        for item in line_items:
+            line_item = apicontractsv1.lineItemType()
+            line_item.itemId = item['itemId']
+            line_item.name = item['name']
+            line_item.description = item['description']
+            line_item.quantity = str(item['quantity'])
+            line_item.unitPrice = str(item['unitPrice'])
+            sdk_line_items.lineItem.append(line_item)
+        return self._submit_auth_capture(
+            order_information=order_information,
+            amount=amount,
+            line_items=sdk_line_items,
+            order_description=order_description,
+        )
+
+    def _submit_auth_capture(  # noqa: RET503 this branch raises an exception
+        self,
+        order_information: dict,
+        amount,
+        line_items,
+        order_description: str,
+    ) -> dict:
+        merchant_auth = apicontractsv1.merchantAuthenticationType()
+        merchant_auth.name = self.api_login_id
+        merchant_auth.transactionKey = self.transaction_key
+
+        opaque_data = apicontractsv1.opaqueDataType()
+        opaque_data.dataDescriptor = order_information['opaqueData']['dataDescriptor']
+        opaque_data.dataValue = order_information['opaqueData']['dataValue']
+
+        payment = apicontractsv1.paymentType()
+        payment.opaqueData = opaque_data
+
+        order = apicontractsv1.orderType()
+        order.description = order_description
+
         # Add values for transaction settings
         duplicate_window_setting = apicontractsv1.settingType()
         duplicate_window_setting.settingName = 'duplicateWindow'
@@ -449,12 +494,7 @@ class AuthorizeNetPaymentProcessorClient(PaymentProcessorClient):
         # Create a transactionRequestType object and add the previous objects to it.
         transaction_request = apicontractsv1.transactionRequestType()
         transaction_request.transactionType = 'authCaptureTransaction'
-        transaction_request.amount = _get_total_privilege_cost(
-            compact=compact_configuration,
-            selected_jurisdictions=selected_jurisdictions,
-            user_active_military=user_active_military,
-            license_type_abbreviation=license_type_abbreviation,
-        )
+        transaction_request.amount = amount
         transaction_request.currencyCode = 'USD'
         transaction_request.payment = payment
         transaction_request.transactionSettings = settings
@@ -1002,6 +1042,25 @@ class PurchaseClient:
             selected_jurisdictions=selected_jurisdictions,
             license_type_abbreviation=license_type_abbreviation,
             user_active_military=user_active_military,
+        )
+
+    def process_prepared_charge(
+        self,
+        compact_abbr: str,
+        order_information: dict,
+        amount: str,
+        line_items: list[dict],
+        order_description: str,
+    ) -> dict:
+        """Charge a card for line items the caller has already priced."""
+        if not self.payment_processor_client:
+            self.payment_processor_client = self._get_compact_payment_processor_client(compact_abbr)
+
+        return self.payment_processor_client.process_prepared_charge(
+            order_information=order_information,
+            amount=amount,
+            line_items=line_items,
+            order_description=order_description,
         )
 
     def void_privilege_purchase_transaction(self, compact_abbr: str, order_information: dict) -> dict:

@@ -86,6 +86,13 @@ FULL_APPLICATION = {
     'submitted': '2026-01-02T00:00:00+00:00',
     'completed': None,
     'paymentCompensated': ['apit'],
+    'authorizationPayment': {
+        'transactionId': 'txn-1',
+        'paidAt': '2026-01-02T00:00:00+00:00',
+        'amount': '125.00',
+        'paidTypes': ['tap'],
+        'compensatedTypes': ['apit'],
+    },
     'reviews': [
         {
             'assignmentId': 'assign-1',
@@ -239,6 +246,7 @@ class TestRecordSchemas(TestCase):
         self.assertEqual(FULL_APPLICATION['reviews'], loaded['reviews'])
         self.assertEqual(FULL_APPLICATION['pendingAction'], loaded['pendingAction'])
         self.assertEqual(FULL_APPLICATION['reopenLock'], loaded['reopenLock'])
+        self.assertEqual(FULL_APPLICATION['authorizationPayment'], loaded['authorizationPayment'])
 
         record = ApplicationData.create_new({'compact': COMPACT, 'applicationId': APPLICATION_ID, 'status': 'started'})
         self.assertEqual(APPLICATION_ID, record.applicationId)
@@ -417,6 +425,8 @@ class TestRecordSchemas(TestCase):
         with self.assertRaises(ValidationError):
             PatchApplicationRequestSchema().load({'notASection': {}})
         with self.assertRaises(ValidationError):
+            PatchApplicationRequestSchema().load({'authorizationPayment': {'amount': '200.00'}})
+        with self.assertRaises(ValidationError):
             PatchApplicationReviewsRequestSchema().load({'education': {}})
         review = PatchApplicationReviewsRequestSchema().load(
             {'personalInformation': {'sectionStatus': 'approved', 'notesForApplicant': ' ok '}}
@@ -476,6 +486,7 @@ class TestResponseAndCalculatedStatus(TestCase):
         self.assertTrue(hidden.isdisjoint(response))
         self.assertEqual(APPLICATION_ID, response['id'])
         self.assertEqual('awaiting-applicant', response['status'])
+        self.assertEqual(FULL_APPLICATION['authorizationPayment'], response['authorizationPayment'])
         self.assertEqual('needs-attention', response['personalInformation']['calculatedSectionStatusForApplicant'])
         self.assertIsNone(response['personalInformation']['calculatedSectionStatusForReviewComparison'])
         self.assertEqual('12345', response['personalInformation']['mailingZip'])

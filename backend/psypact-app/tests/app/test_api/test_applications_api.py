@@ -116,6 +116,59 @@ class TestApplicationsApi(TestApi):
             integration=integration,
             model_name='V1PostApplicationSubmissionRequestModel',
         )
+        payment_integration = TestApi.generate_expected_integration_object_for_imported_lambda(
+            api_lambda_stack,
+            lambda_template,
+            api_lambda_stack.application_payment_lambdas.application_payment_handler,
+        )
+        self._assert_method(
+            api_template,
+            api_stack,
+            resource=applications.payment_resource,
+            method='POST',
+            authorizer_id=authorizer_id,
+            integration=payment_integration,
+            model_name='V1PostApplicationPaymentRequestModel',
+        )
+        self._assert_method(
+            api_template,
+            api_stack,
+            resource=applications.configuration_resource,
+            method='GET',
+            authorizer_id=authorizer_id,
+            integration=payment_integration,
+        )
+        configuration = self._method_properties(
+            api_template,
+            applications.configuration_resource,
+            'GET',
+            api_stack,
+        )
+        configuration_model_id = configuration['MethodResponses'][0]['ResponseModels']['application/json']['Ref']
+        configuration_schema = api_template.find_resources(CfnModel.CFN_RESOURCE_TYPE_NAME)[configuration_model_id][
+            'Properties'
+        ]['Schema']
+        self.assertFalse(configuration_schema['additionalProperties'])
+        self.assertEqual(
+            ['applicationFees', 'isSandbox', 'paymentProcessorPublicFields'],
+            configuration_schema['required'],
+        )
+        lambda_template.has_resource_properties(
+            CfnFunction.CFN_RESOURCE_TYPE_NAME,
+            {
+                'Handler': 'post_application_payment.post_application_payment',
+                'Runtime': 'python3.12',
+                'Environment': {
+                    'Variables': {
+                        'APPLICATION_TABLE_NAME': Match.any_value(),
+                        'TRANSACTION_HISTORY_TABLE_NAME': Match.any_value(),
+                        'COMPACT_CONFIGURATION_TABLE_NAME': Match.any_value(),
+                        'APPLICATION_STATE_MACHINE_ARN': Match.any_value(),
+                    }
+                },
+            },
+        )
+        self.assertIn('secretsmanager:GetSecretValue', policies)
 
     def _assert_route(self, template: Template, api_stack, parent, path_part: str) -> None:
         template.has_resource_properties(

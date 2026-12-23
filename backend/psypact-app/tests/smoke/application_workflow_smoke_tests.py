@@ -29,6 +29,12 @@ including create, submit, reviewer assignment, and section reviews, so it has to
 be longer than the short lifetime plus setup. Also set CC_TEST_APPLICATION_TABLE_NAME
 so the scenario can read the application items after reopen. An empty value is
 treated as unset.
+
+Leaving started goes through POST .../payment with a sandbox nonce. The compact
+configuration item must already have paymentProcessorPublicFields. This script
+does not upload those credentials. After payment, the application shows
+authorizationPayment for apit at $200 with a transactionId. Later resubmit,
+transition, override, deactivate, and reopen do not charge again.
 """
 
 import os
@@ -38,6 +44,7 @@ from uuid import uuid4
 
 import boto3
 import requests
+from application_payment import sandbox_opaque_data
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from provider_fixture import PROVIDER_PASSWORD, disposable_provider
@@ -149,6 +156,7 @@ class ApplicationWalk:
         self.base = f'{get_api_base_url()}/v1/compacts/{compact}/provider-users/applications'
         self.staff_base = f'{get_api_base_url()}/v1/compacts/{compact}/staff-users/applications'
         self.application_id = None
+        self.authorization_payment = None
 
     def open(self) -> str:
         """Create the application and wait until it is started. Sections stay empty."""
@@ -169,6 +177,17 @@ class ApplicationWalk:
 
     def submit(self):
         self._transition('SUBMIT', 'applicant', 'staff-review')
+        application = self.fetch()
+        payment = application.get('authorizationPayment') or {}
+        if (
+            payment.get('paidTypes') != ['apit']
+            or payment.get('amount') != '200.00'
+            or not payment.get('transactionId')
+        ):
+            raise SmokeTestFailureException(
+                f'Application {self.application_id} payment receipt was {payment}'
+            )
+        self.authorization_payment = payment
 
     def assign(self, roles: tuple[str, ...], expected_status: str):
         body = {f'{role}ReviewerSub': self.staff[role]['sub'] for role in roles}
@@ -248,7 +267,15 @@ class ApplicationWalk:
     def _transition(self, action: str, role: str, expected_status: str, notes_for_reviewers: str | None = None):
         request_id = str(uuid4())
         if role == 'applicant' and action == 'SUBMIT':
-            self._call('POST', f'/{self.application_id}/submit', role, {'requestId': request_id})
+            self._call(
+                'POST',
+                f'/{self.application_id}/payment',
+                role,
+                {
+                    'requestId': request_id,
+                    'orderInformation': {'opaqueData': sandbox_opaque_data(self.compact)},
+                },
+            )
         elif role == 'applicant' and action == 'RESUBMIT':
             self._call('POST', f'/{self.application_id}/resubmit', role, {'requestId': request_id})
         else:
@@ -296,7 +323,18 @@ class ApplicationWalk:
             raise SmokeTestFailureException(f'{method} {suffix} returned {response.status_code}: {response.text}')
         if not response.content:
             return {}
-        return response.json()
+        body = response.json()
+        if (
+            self.authorization_payment is not None
+            and isinstance(body, dict)
+            and body.get('id') == self.application_id
+            and body.get('pending') is not True
+            and body.get('authorizationPayment') != self.authorization_payment
+        ):
+            raise SmokeTestFailureException(
+                f'Application {self.application_id} authorizationPayment changed to {body.get("authorizationPayment")}'
+            )
+        return body
 
     def _wait_for_status(self, expected_status: str):
         deadline = time.monotonic() + POLL_SECONDS
