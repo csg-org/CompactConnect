@@ -232,8 +232,7 @@ its environment. Sandbox setup differs from pipeline and tag deploys:
 - Sandbox uses local `cdk.context.json` and `cdk deploy 'Sandbox/*'`. It does not push `psypact-test-*` or
   `psypact-prod-*` tags and does not deploy pipeline stacks.
 - Sandbox uses its own StatSig project. Test, beta, and prod share one StatSig project.
-- Create the sandbox StatSig, reCAPTCHA, and payment-processor secrets in the sandbox account before the first
-  `cdk deploy`.
+- Create the sandbox StatSig and reCAPTCHA secrets in the sandbox account before the first `cdk deploy`.
 - Optional sandbox context such as `disable_opensearch_deploy` belongs in local `cdk.context.json`. Pipeline environments
   keep OpenSearch on.
 
@@ -266,12 +265,13 @@ its environment. Sandbox setup differs from pipeline and tag deploys:
    type of authentication you use to login to your account. See the [AWS CLI Configuration Guide](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-quickstart.html).
 7) Complete the [sandbox StatSig Feature Flag Setup](#sandbox-statsig-setup) steps for your sandbox environment.
 8) Complete the [Google reCAPTCHA Setup](#google-recaptcha-setup) steps for your sandbox environment.
-9) Store the payment-processor secret
-   `compact-connect/env/{environment_name}/compact/psypact/credentials/payment-processor` in the sandbox account.
-   See [Uploading Authorize.net API Keys](./docs/onboarding/JURISDICTION_COMPACT_ONBOARDING.md#uploading-authorizenet-api-keys).
-10) Run `cdk bootstrap` to add some base CDK support infrastructure to your AWS account. See
-    [Custom bootstrap stack](#custom-bootstrap-stack) below for optional custom stack deployment.
-11) Run `cdk deploy 'Sandbox/*'` to get the initial backend stack resources deployed.
+9) Run `cdk bootstrap` to add some base CDK support infrastructure to your AWS account. See
+   [Custom bootstrap stack](#custom-bootstrap-stack) below for optional custom stack deployment.
+10) Run `cdk deploy 'Sandbox/*'` to get the initial backend stack resources deployed.
+11) After the backend is deployed, configure compact fees and upload Authorize.net credentials.
+    See [Uploading Authorize.net API Keys](./docs/onboarding/JURISDICTION_COMPACT_ONBOARDING.md#uploading-authorizenet-api-keys).
+    That request creates
+    `compact-connect/env/{environment_name}/compact/psypact/credentials/payment-processor`.
 12)*Optional:* If you have a domain name configured for your sandbox environment, once the backend stacks have
     successfully deployed, you can deploy the frontend UI app as well. See the
     [UI app for details](../compact-connect-ui-app/README.md).

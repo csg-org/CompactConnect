@@ -149,6 +149,18 @@ class TestSandboxWithoutOpenSearch(TstSandbox):
         self.assertIsNone(stage.search_api_stack)
         self.assertIsNone(stage.ia_source_data_stack)
 
+        persistent_template = Template.from_stack(stage.persistent_stack)
+        frontend_config_values = [
+            resource['Properties']['Value']
+            for resource in persistent_template.find_resources('AWS::SSM::Parameter').values()
+            if resource['Properties'].get('Name') == '/app/psypact/deployment/persistent-stack/frontend_app_configuration'
+        ]
+        self.assertEqual(len(frontend_config_values), 1)
+        frontend_config_json = ''.join(
+            part if isinstance(part, str) else '' for part in frontend_config_values[0]['Fn::Join'][1]
+        )
+        self.assertIn('"search_api_domain_name": ""', frontend_config_json)
+
         self._check_no_backend_stage_annotations(stage)
         self._check_backend_stage_resource_counts(stage)
         self._inspect_api_stack(stage.api_stack)
