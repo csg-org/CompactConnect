@@ -15,13 +15,6 @@ from common_constructs.frontend_app_config_utility import (
 from constructs import Construct
 
 
-def _https_origin(domain_name: str) -> str:
-    """Return an https origin, or an empty string when the domain is unset."""
-    if not domain_name:
-        return ''
-    return f'{HTTPS_PREFIX}{domain_name}'
-
-
 class CompactConnectUIBucketDeployment(BucketDeployment):
     def __init__(
         self,
@@ -85,7 +78,7 @@ class CompactConnectUIBucketDeployment(BucketDeployment):
                                 'VUE_APP_API_USER_ROOT_SW': f'{HTTPS_PREFIX}{persistent_stack_app_config_values_socialwork.api_domain_name}',
                                 'VUE_APP_API_STATE_ROOT_PSYPACT': f'{HTTPS_PREFIX}{persistent_stack_app_config_values_psypact.api_domain_name}',
                                 'VUE_APP_API_LICENSE_ROOT_PSYPACT': f'{HTTPS_PREFIX}{persistent_stack_app_config_values_psypact.api_domain_name}',
-                                'VUE_APP_API_SEARCH_ROOT_PSYPACT': _https_origin(persistent_stack_app_config_values_psypact.search_api_domain_name),
+                                'VUE_APP_API_SEARCH_ROOT_PSYPACT': f'{HTTPS_PREFIX}{persistent_stack_app_config_values_psypact.search_api_domain_name}',
                                 'VUE_APP_API_USER_ROOT_PSYPACT': f'{HTTPS_PREFIX}{persistent_stack_app_config_values_psypact.api_domain_name}',
                                 'VUE_APP_COGNITO_REGION': 'us-east-1',
                                 'VUE_APP_COGNITO_AUTH_DOMAIN_STAFF': f'{HTTPS_PREFIX}{persistent_stack_app_config_values.staff_cognito_domain}',

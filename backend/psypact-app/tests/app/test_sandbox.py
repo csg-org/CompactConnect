@@ -153,7 +153,8 @@ class TestSandboxWithoutOpenSearch(TstSandbox):
         frontend_config_values = [
             resource['Properties']['Value']
             for resource in persistent_template.find_resources('AWS::SSM::Parameter').values()
-            if resource['Properties'].get('Name') == '/app/psypact/deployment/persistent-stack/frontend_app_configuration'
+            if resource['Properties'].get('Name')
+            == '/app/psypact/deployment/persistent-stack/frontend_app_configuration'
         ]
         self.assertEqual(len(frontend_config_values), 1)
         frontend_config_json = ''.join(
