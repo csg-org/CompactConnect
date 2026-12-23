@@ -6,6 +6,7 @@
 
 # Cursor
 .cursorignore
+.cursor/skills/
 
 # Kiro
 .kiro

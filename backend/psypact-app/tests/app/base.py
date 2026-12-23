@@ -549,8 +549,10 @@ class TstAppABC(ABC):
         self._check_no_stack_annotations(stage.managed_login_stack)
         self._check_no_stack_annotations(stage.persistent_stack)
         self._check_no_stack_annotations(stage.provider_users_stack)
-        self._check_no_stack_annotations(stage.search_api_stack)
-        self._check_no_stack_annotations(stage.search_persistent_stack)
+        if stage.search_api_stack is not None:
+            self._check_no_stack_annotations(stage.search_api_stack)
+        if stage.search_persistent_stack is not None:
+            self._check_no_stack_annotations(stage.search_persistent_stack)
         self._check_no_stack_annotations(stage.application_workflow_stack)
         self._check_no_stack_annotations(stage.transaction_monitoring_stack)
         # These are only present if a hosted zone is configured

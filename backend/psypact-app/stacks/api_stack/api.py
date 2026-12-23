@@ -20,7 +20,7 @@ class LicenseApi(CCApi):
         persistent_stack: ps.PersistentStack,
         provider_users_stack: ProviderUsersStack,
         api_lambda_stack: ApiLambdaStack,
-        search_persistent_stack: sps.SearchPersistentStack,
+        search_persistent_stack: sps.SearchPersistentStack | None,
         **kwargs,
     ):
         super().__init__(

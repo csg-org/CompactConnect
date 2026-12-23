@@ -18,7 +18,7 @@ class PublicLookupApi:
         resource: Resource,
         api_model: ApiModel,
         api_lambda_stack: ApiLambdaStack,
-        search_persistent_stack: sps.SearchPersistentStack,
+        search_persistent_stack: sps.SearchPersistentStack | None,
     ):
         super().__init__()
 
@@ -34,7 +34,8 @@ class PublicLookupApi:
             'licenseType'
         ).add_resource('{licenseType}')
 
-        self._add_public_query_providers(search_persistent_stack=search_persistent_stack)
+        if search_persistent_stack is not None:
+            self._add_public_query_providers(search_persistent_stack=search_persistent_stack)
         self._add_public_get_provider(
             api_lambda_stack=api_lambda_stack,
         )

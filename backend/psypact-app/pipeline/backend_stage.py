@@ -39,15 +39,21 @@ class BackendStage(Stage):
 
         environment = Environment(account=environment_context['account_id'], region=environment_context['region'])
 
-        # VPC Stack - provides networking infrastructure for OpenSearch and Lambda functions
-        self.vpc_stack = VpcStack(
-            self,
-            'VpcStack',
-            env=environment,
-            environment_context=environment_context,
-            standard_tags=standard_tags,
-            environment_name=environment_name,
-        )
+        # Missing context keeps OpenSearch on so test, beta, and prod synth stay unchanged.
+        deploy_opensearch = self.node.try_get_context('disable_opensearch_deploy') is not True
+        snapshot_identifier = environment_context.get('ia_source_snapshot_id')
+
+        # VPC Stack - provides networking infrastructure for OpenSearch, the optional RDS source, and VPC Lambdas
+        self.vpc_stack = None
+        if deploy_opensearch or snapshot_identifier:
+            self.vpc_stack = VpcStack(
+                self,
+                'VpcStack',
+                env=environment,
+                environment_context=environment_context,
+                standard_tags=standard_tags,
+                environment_name=environment_name,
+            )
 
         self.persistent_stack = PersistentStack(
             self,
@@ -119,16 +125,18 @@ class BackendStage(Stage):
         )
 
         # Search Persistent Stack - OpenSearch Domain (created before ApiStack for public search wiring)
-        self.search_persistent_stack = SearchPersistentStack(
-            self,
-            'SearchPersistentStack',
-            env=environment,
-            environment_context=environment_context,
-            standard_tags=standard_tags,
-            environment_name=environment_name,
-            vpc_stack=self.vpc_stack,
-            persistent_stack=self.persistent_stack,
-        )
+        self.search_persistent_stack = None
+        if deploy_opensearch:
+            self.search_persistent_stack = SearchPersistentStack(
+                self,
+                'SearchPersistentStack',
+                env=environment,
+                environment_context=environment_context,
+                standard_tags=standard_tags,
+                environment_name=environment_name,
+                vpc_stack=self.vpc_stack,
+                persistent_stack=self.persistent_stack,
+            )
 
         self.api_stack = ApiStack(
             self,
@@ -174,21 +182,22 @@ class BackendStage(Stage):
             standard_tags=standard_tags,
         )
 
-        self.search_api_stack = SearchApiStack(
-            self,
-            'SearchAPIStack',
-            env=environment,
-            environment_context=environment_context,
-            standard_tags=standard_tags,
-            environment_name=environment_name,
-            persistent_stack=self.persistent_stack,
-            search_persistent_stack=self.search_persistent_stack,
-        )
+        self.search_api_stack = None
+        if deploy_opensearch:
+            self.search_api_stack = SearchApiStack(
+                self,
+                'SearchAPIStack',
+                env=environment,
+                environment_context=environment_context,
+                standard_tags=standard_tags,
+                environment_name=environment_name,
+                persistent_stack=self.persistent_stack,
+                search_persistent_stack=self.search_persistent_stack,
+            )
 
         # Opt in per environment by setting ia_source_snapshot_id to a snapshot already copied
         # into that account. The id is an SSM context value, not a committed snapshot name.
         self.ia_source_data_stack = None
-        snapshot_identifier = environment_context.get('ia_source_snapshot_id')
         if snapshot_identifier:
             self.ia_source_data_stack = IaSourceDataStack(
                 self,

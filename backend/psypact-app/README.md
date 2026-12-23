@@ -15,6 +15,7 @@ This is an [AWS-CDK](https://aws.amazon.com/cdk/) based project for the backend 
 - **[Tests](#tests)**
 - **[Applications](#applications)**
 - **[Deployment](#deployment)**
+- **[StatSig Feature Flag Setup](#statsig-feature-flag-setup)**
 - **[Google reCAPTCHA Setup](#google-recaptcha-setup)**
 - **[Decommissioning](#decommissioning)**
 - **[More Info](#more-info)**
@@ -226,7 +227,15 @@ This increase ensures that your Lambda functions can scale appropriately during 
 
 ### First deploy to a Sandbox environment
 The very first deploy to a new environment (like your personal sandbox account) requires a few steps to fully set up
-its environment:
+its environment. Sandbox setup differs from pipeline and tag deploys:
+
+- Sandbox uses local `cdk.context.json` and `cdk deploy 'Sandbox/*'`. It does not push `psypact-test-*` or
+  `psypact-prod-*` tags and does not deploy pipeline stacks.
+- Sandbox uses its own StatSig project. Test, beta, and prod share one StatSig project.
+- Create the sandbox StatSig and reCAPTCHA secrets in the sandbox account before the first `cdk deploy`.
+- Optional sandbox context such as `disable_opensearch_deploy` belongs in local `cdk.context.json`. Pipeline environments
+  keep OpenSearch on.
+
 1) *Optional:* Create a new Route53 HostedZone in your AWS sandbox account for the DNS domain name you want to use for
    your app. See [About Route53 Hosted Zones](#about-route53-hosted-zones) for more. Note: Without this step, you will
    not be able to log in to the UI hosted in CloudFront. The Oauth2 authentication process requires a predictable
@@ -250,14 +259,20 @@ its environment:
    [these instructions](https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-identifiers.html#FindAccountId)),
    and domain name, if you set one up. **If you opted not to create a HostedZone, remove the `domain_name` field.**
    The key under `environments` must match the value you put under `environment_name`.
+   To skip the OpenSearch domain, staff search API, and public provider query route, set `"disable_opensearch_deploy": true`
+   at the top level of `cdk.context.json`. Omit the key, or set it to `false`, to deploy OpenSearch.
 6) Configure your aws cli to authenticate against your own account. There are several ways to do this based on the
    type of authentication you use to login to your account. See the [AWS CLI Configuration Guide](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-quickstart.html).
-7) Complete the [StatSig Feature Flag Setup](#statsig-feature-flag-setup) steps for your sandbox environment.
+7) Complete the [sandbox StatSig Feature Flag Setup](#sandbox-statsig-setup) steps for your sandbox environment.
 8) Complete the [Google reCAPTCHA Setup](#google-recaptcha-setup) steps for your sandbox environment.
 9) Run `cdk bootstrap` to add some base CDK support infrastructure to your AWS account. See
    [Custom bootstrap stack](#custom-bootstrap-stack) below for optional custom stack deployment.
 10) Run `cdk deploy 'Sandbox/*'` to get the initial backend stack resources deployed.
-11)*Optional:* If you have a domain name configured for your sandbox environment, once the backend stacks have
+11) After the backend is deployed, configure compact fees and upload Authorize.net credentials.
+    See [Uploading Authorize.net API Keys](./docs/onboarding/JURISDICTION_COMPACT_ONBOARDING.md#uploading-authorizenet-api-keys).
+    That request creates
+    `compact-connect/env/{environment_name}/compact/psypact/credentials/payment-processor`.
+12)*Optional:* If you have a domain name configured for your sandbox environment, once the backend stacks have
     successfully deployed, you can deploy the frontend UI app as well. See the
     [UI app for details](../compact-connect-ui-app/README.md).
 
@@ -481,24 +496,40 @@ aws ssm get-parameter \
 ## StatSig Feature Flag Setup
 [Back to top](#compact-connect---backend-developer-documentation)
 
-The feature flag system uses StatSig to manage feature flags across different environments. Follow these steps to set up StatSig for your environment:
+The feature flag system uses StatSig to manage feature flags across environments. Test, beta, and prod share one
+StatSig project. Each of those environments stores its own AWS secret. Sandbox uses a separate StatSig project.
+
+The app maps environment names to StatSig tiers:
+
+- `test` uses `development`
+- `beta` uses `staging`
+- `prod` uses `production`
+- Any other environment name, including a sandbox name, uses `development`
+
+The first deploy of an environment adds `{environment}-rule` to each shared gate. Later deploys leave those rules
+unchanged.
+
+### Test, beta, and prod StatSig setup
 
 1. **Create a StatSig Account**
-   - Visit [StatSig](https://www.statsig.com/) and create an account
-   - Set up your project and organization
+   - Visit [StatSig](https://console.statsig.com/) and create an account
+   - Create one project for this compact
+   - Use that project for test, beta, and prod
 
 2. **Generate API Keys**
-   - Navigate to the [API Keys section](https://docs.statsig.com/guides/first-feature/#step-4---create-a-new-client-api-key) of the StatSig console
-   - You'll need to create three types of API keys:
-     - **Server Secret Key**: Used for server-side feature flag evaluation
-     - **Client API Key**: Used for client-side feature flag evaluation (optional for this backend setup)
-     - **Console API Key**: Used for programmatic management of feature flags via the Console API
+   - Navigate to the [API Keys section](https://console.statsig.com/) of the StatSig console
+   - Create one Console API key for the project
+   - Create a distinct Server Secret Key for each of test, beta, and prod
+   - A Client API Key is optional for this backend setup
 
 3. **Store Credentials in AWS Secrets Manager**
-   - For each environment (test, beta, prod), create a secret in AWS Secrets Manager with the following naming pattern:
+   - For each environment (test, beta, prod), create a secret in that environment account with the following naming
+     pattern:
      ```
      compact-connect/env/{environment_name}/statsig/credentials
      ```
+   - Put the same project `consoleKey` in each of those secrets
+   - Put that environment's `serverKey` in the matching secret
    - The secret value should be a JSON object with the following structure:
      ```json
      {
@@ -506,12 +537,30 @@ The feature flag system uses StatSig to manage feature flags across different en
        "consoleKey": "<your_console_api_key>"
      }
      ```
-   - You can create the secret for each environment account by logging into the respective environment account and using the AWS CLI:
+   - You can create the secret for each environment account by logging into the respective environment account and
+     using the AWS CLI:
      ```bash
      aws secretsmanager create-secret \
        --name "compact-connect/env/{test | beta | prod}/statsig/credentials" \
        --secret-string '{"serverKey": "<your_server_secret_key>", "consoleKey": "<your_console_api_key>"}'
      ```
+
+### Sandbox StatSig setup
+
+Sandbox evaluates flags in the StatSig `development` tier, the same tier as test. A sandbox that reuses the test,
+beta, and prod project can read the test `development` rules. Deploy also uses the project-wide Console API key, so a
+shared project would update the shared gates.
+
+1. Create a separate StatSig project for the sandbox.
+2. Generate that project's Console API key and Server Secret Key.
+3. Store them in the sandbox account:
+   ```
+   compact-connect/env/{sandbox_environment_name}/statsig/credentials
+   ```
+4. Use the same JSON shape as test, beta, and prod.
+5. Do not copy test, beta, or prod StatSig keys into the sandbox secret.
+
+
 
 ## Google reCAPTCHA Setup
 [Back to top](#compact-connect---backend-developer-documentation)

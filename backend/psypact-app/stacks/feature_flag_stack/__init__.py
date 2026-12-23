@@ -116,7 +116,7 @@ class FeatureFlagStack(AppStack):
             lambda_dir='feature-flag',
             handler='manage_feature_flag',
             log_retention=RetentionDays.ONE_MONTH,
-            environment={'ENVIRONMENT_NAME': environment_name},
+            environment={**self.common_env_vars, 'ENVIRONMENT_NAME': environment_name},
             timeout=Duration.minutes(5),
             memory_size=256,
         )
