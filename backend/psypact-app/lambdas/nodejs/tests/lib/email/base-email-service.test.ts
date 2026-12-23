@@ -1,7 +1,7 @@
 import { mockClient } from 'aws-sdk-client-mock';
 import 'aws-sdk-client-mock-jest';
 import { Logger } from '@aws-lambda-powertools/logger';
-import { SESv2Client } from '@aws-sdk/client-sesv2';
+import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 import { S3Client } from '@aws-sdk/client-s3';
 import { BaseEmailService } from '../../../lib/email/base-email-service';
 import { describe, it, beforeEach, jest, expect } from '@jest/globals';
@@ -22,6 +22,15 @@ class TestEmailService extends BaseEmailService {
 
         // Return the template for inspection
         return JSON.stringify(template);
+    }
+
+    public sendTestEmail(): Promise<string | undefined> {
+        return this.sendEmail({
+            htmlContent: '<p>Test</p>',
+            subject: 'Test',
+            recipients: ['user@example.com'],
+            errorMessage: 'Unable to send test email'
+        });
     }
 }
 
@@ -150,5 +159,46 @@ describe('BaseEmailService email masking', () => {
             'u***@example.com',
             'a***@state.gov'
         ]);
+    });
+});
+
+describe('BaseEmailService From display name', () => {
+    let emailService: TestEmailService;
+    let mockSESClient: ReturnType<typeof mockClient>;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockSESClient = mockClient(SESv2Client);
+        mockSESClient.on(SendEmailCommand).resolves({ MessageId: 'message-id' });
+
+        process.env.FROM_ADDRESS = 'noreply@example.org';
+        process.env.UI_BASE_PATH_URL = 'https://app.test.compactconnect.org';
+        delete process.env.FROM_DISPLAY_NAME;
+
+        emailService = new TestEmailService({
+            logger: new Logger({ serviceName: 'test' }),
+            sesClient: asSESClient(mockSESClient),
+            s3Client: asS3Client(mockClient(S3Client)),
+            compactConfigurationClient: {} as any,
+            jurisdictionClient: {} as any
+        });
+    });
+
+    it('uses Psypact when FROM_DISPLAY_NAME is unset', async () => {
+        await emailService.sendTestEmail();
+
+        expect(mockSESClient).toHaveReceivedCommandWith(SendEmailCommand, {
+            FromEmailAddress: 'Psypact <noreply@example.org>'
+        });
+    });
+
+    it('uses FROM_DISPLAY_NAME when it is set', async () => {
+        process.env.FROM_DISPLAY_NAME = 'Psypact Test';
+
+        await emailService.sendTestEmail();
+
+        expect(mockSESClient).toHaveReceivedCommandWith(SendEmailCommand, {
+            FromEmailAddress: 'Psypact Test <noreply@example.org>'
+        });
     });
 });

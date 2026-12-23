@@ -104,7 +104,7 @@ export abstract class BaseEmailService {
                     }
                 },
                 // We're required by the IAM policy to use this display name
-                FromEmailAddress: `CompactConnect <${environmentVariableService.getFromAddress()}>`,
+                FromEmailAddress: `${environmentVariableService.getFromDisplayName()} <${environmentVariableService.getFromAddress()}>`,
             });
 
             return (await this.sesClient.send(command)).MessageId;
@@ -135,7 +135,7 @@ export abstract class BaseEmailService {
 
             // Create the email message
             const message = {
-                from: `CompactConnect <${environmentVariableService.getFromAddress()}>`,
+                from: `${environmentVariableService.getFromDisplayName()} <${environmentVariableService.getFromAddress()}>`,
                 to: recipients,
                 subject: subject,
                 html: htmlContent,
@@ -210,7 +210,7 @@ export abstract class BaseEmailService {
                 'props': {
                     'width': null,
                     'height': 100,
-                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/compact-connect-logo-final.png`,
+                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/psypact-logo.png`,
                     'alt': '',
                     'linkHref': null,
                     'contentAlignment': 'middle'
@@ -313,7 +313,7 @@ export abstract class BaseEmailService {
                 'props': {
                     'width': null,
                     'height': 100,
-                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/compact-connect-logo-final.png`,
+                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/psypact-logo.png`,
                     'alt': '',
                     'linkHref': null,
                     'contentAlignment': 'middle'
@@ -373,7 +373,7 @@ export abstract class BaseEmailService {
                 'props': {
                     'width': null,
                     'height': 100,
-                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/compact-connect-logo-final.png`,
+                    'url': `${BaseEmailService.getEmailImageBaseUrl()}/psypact-logo.png`,
                     'alt': '',
                     'linkHref': null,
                     'contentAlignment': 'middle'

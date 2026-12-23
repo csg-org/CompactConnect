@@ -144,7 +144,7 @@ describe('EmailNotificationService', () => {
                             }
                         }
                     },
-                    FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                    FromEmailAddress: 'Psypact <noreply@example.org>'
                 }
             );
         });
@@ -178,7 +178,7 @@ describe('EmailNotificationService', () => {
                             }
                         }
                     },
-                    FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                    FromEmailAddress: 'Psypact <noreply@example.org>'
                 }
             );
         });
@@ -228,7 +228,7 @@ describe('EmailNotificationService', () => {
                             Body: {
                                 Html: {
                                     Charset: 'UTF-8',
-                                    Data: expect.stringContaining('src=\"https://app.test.compactconnect.org/img/email/compact-connect-logo-final.png\"')
+                                    Data: expect.stringContaining('src=\"https://app.test.compactconnect.org/img/email/psypact-logo.png\"')
                                 }
                             },
                             Subject: {
@@ -237,7 +237,7 @@ describe('EmailNotificationService', () => {
                             }
                         }
                     },
-                    FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                    FromEmailAddress: 'Psypact <noreply@example.org>'
                 }
             );
         });
@@ -273,7 +273,7 @@ describe('EmailNotificationService', () => {
                             }
                         }
                     },
-                    FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                    FromEmailAddress: 'Psypact <noreply@example.org>'
                 }
             );
         });
@@ -321,7 +321,7 @@ describe('EmailNotificationService', () => {
                             }
                         }
                     },
-                    FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                    FromEmailAddress: 'Psypact <noreply@example.org>'
                 }
             );
         });
@@ -388,7 +388,7 @@ describe('EmailNotificationService', () => {
 
             // Verify email was sent with correct parameters
             expect(MOCK_TRANSPORT.sendMail).toHaveBeenCalledWith({
-                from: 'CompactConnect <noreply@example.org>',
+                from: 'Psypact <noreply@example.org>',
                 to: ['summary@example.com'],
                 subject: 'Weekly Report for Audiology and Speech Language Pathology',
                 html: expect.any(String),
@@ -518,7 +518,7 @@ describe('EmailNotificationService', () => {
 
             // Verify email was sent with correct parameters
             expect(MOCK_TRANSPORT.sendMail).toHaveBeenCalledWith({
-                from: 'CompactConnect <noreply@example.org>',
+                from: 'Psypact <noreply@example.org>',
                 to: ['oh-summary@example.com'],
                 subject: 'Ohio Weekly Report for Audiology and Speech Language Pathology',
                 html: expect.any(String),
@@ -630,7 +630,7 @@ describe('EmailNotificationService', () => {
                             }
                         }
                     },
-                    FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                    FromEmailAddress: 'Psypact <noreply@example.org>'
                 }
             );
         });
@@ -658,7 +658,7 @@ describe('EmailNotificationService', () => {
                             Subject: expect.any(Object)
                         }
                     },
-                    FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                    FromEmailAddress: 'Psypact <noreply@example.org>'
                 }
             );
         });
@@ -686,7 +686,7 @@ describe('EmailNotificationService', () => {
                             Subject: expect.any(Object)
                         }
                     },
-                    FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                    FromEmailAddress: 'Psypact <noreply@example.org>'
                 }
             );
         });
@@ -749,7 +749,7 @@ describe('EmailNotificationService', () => {
                             }
                         }
                     },
-                    FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                    FromEmailAddress: 'Psypact <noreply@example.org>'
                 }
             );
         });
@@ -808,7 +808,7 @@ describe('EmailNotificationService', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
 
             // Get the actual HTML content for detailed validation
@@ -851,7 +851,7 @@ describe('EmailNotificationService', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
 
             // Get the actual HTML content for detailed validation
@@ -897,7 +897,7 @@ describe('EmailNotificationService', () => {
                         }
                     }
                 },
-                FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                FromEmailAddress: 'Psypact <noreply@example.org>'
             });
 
             // Get the actual HTML content for detailed validation
@@ -916,7 +916,7 @@ describe('EmailNotificationService', () => {
 
             // Verify security warning text (HTML encoded)
             expect(htmlContent).toContain('<strong>If you did not request this, your password has likely been compromised and you should reset your password immediately</strong>');
-            expect(htmlContent).toContain('https://app.test.compactconnect.org/Dashboard?bypass=login-practitioner');
+            expect(htmlContent).toContain('https://app.test.compactconnect.org/Dashboard?bypass=login-practitioner-psypact');
             expect(htmlContent).toContain('Select \'Forgot your password?\' and follow the instructions');
         });
 
@@ -950,7 +950,7 @@ describe('EmailNotificationService', () => {
             const htmlContent = emailCall.args[0].input.Content?.Simple?.Body?.Html?.Data;
 
             // Verify reset password URL is present
-            const expectedResetUrl = 'https://app.test.compactconnect.org/Dashboard?bypass=login-practitioner';
+            const expectedResetUrl = 'https://app.test.compactconnect.org/Dashboard?bypass=login-practitioner-psypact';
 
             expect(htmlContent).toContain(expectedResetUrl);
         });
@@ -993,7 +993,7 @@ describe('EmailNotificationService', () => {
                             }
                         }
                     },
-                    FromEmailAddress: 'CompactConnect <noreply@example.org>'
+                    FromEmailAddress: 'Psypact <noreply@example.org>'
                 }
             );
 
@@ -1111,7 +1111,7 @@ describe('EmailNotificationService', () => {
                             },
                         },
                     },
-                    FromEmailAddress: 'CompactConnect <noreply@example.org>',
+                    FromEmailAddress: 'Psypact <noreply@example.org>',
                 }
             );
 

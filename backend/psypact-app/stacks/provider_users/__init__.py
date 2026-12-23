@@ -6,6 +6,7 @@ from common_constructs.security_profile import SecurityProfile
 from common_constructs.stack import AppStack
 from constructs import Construct
 
+from stacks.email_display_name import psypact_email_display_name
 from stacks.persistent_stack import PersistentStack
 from stacks.provider_users.provider_users import ProviderUsers
 
@@ -44,6 +45,7 @@ class ProviderUsersStack(AppStack):
             ses_identity_arn = persistent_stack.user_email_notifications.email_identity.email_identity_arn
             user_pool_email_settings = UserPoolEmail.with_ses(
                 from_email=notification_from_email,
+                from_name=psypact_email_display_name(environment_name),
                 ses_verified_domain=persistent_stack.hosted_zone.zone_name,
                 configuration_set_name=persistent_stack.user_email_notifications.config_set.configuration_set_name,
             )

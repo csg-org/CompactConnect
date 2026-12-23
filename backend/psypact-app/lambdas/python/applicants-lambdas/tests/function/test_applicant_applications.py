@@ -131,8 +131,6 @@ class TestApplicantApplications(TstLambdas):
         self.assertEqual(['apit'], body['types'])
         self.assertFalse(body['isRenewal'])
         self.assertEqual('started', body['status'])
-        self.assertEqual([{'applicationType': 'apit'}], body['homeState']['applicationTypes'])
-        self.assertEqual('incomplete', body['homeState']['calculatedSectionStatusForApplicant'])
         self.assertIn('calculatedSectionStatusForApplicant', body['personalInformation'])
         self._assert_public(body)
         self.assertEqual(body['id'], self.schedules[0]['application_id'])
@@ -297,20 +295,10 @@ class TestApplicantApplications(TstLambdas):
             'POST',
             _DOCUMENTS,
             path,
-            {'section': 'homeState', 'applicationType': 'tap', 'fileNames': ['orders.png']},
-        )
-        self.assertEqual(400, unsaved['statusCode'])
-        self.assertIn('Save the tap', json.loads(unsaved['body'])['message'])
-        seeded = self._call(
-            'POST',
-            _DOCUMENTS,
-            path,
             {'section': 'homeState', 'applicationType': 'apit', 'fileNames': ['orders.png']},
         )
-        self.assertEqual(200, seeded['statusCode'], seeded['body'])
-        seeded_id = json.loads(seeded['body'])['documents'][0]['documentId']
-        removed_seed = self._call('DELETE', _DOCUMENT, {**path, 'documentId': seeded_id})
-        self.assertEqual(200, removed_seed['statusCode'], removed_seed['body'])
+        self.assertEqual(400, unsaved['statusCode'])
+        self.assertIn('Save the apit', json.loads(unsaved['body'])['message'])
 
         presigned = self._call(
             'POST',

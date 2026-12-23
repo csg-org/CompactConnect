@@ -4,6 +4,7 @@ export class EnvironmentVariablesService {
     private readonly dataEventTableNameVariable = 'DATA_EVENT_TABLE_NAME';
     private readonly uiBasePathUrlVariable = 'UI_BASE_PATH_URL';
     private readonly fromAddressVariable = 'FROM_ADDRESS';
+    private readonly fromDisplayNameVariable = 'FROM_DISPLAY_NAME';
     private readonly debugVariable = 'DEBUG';
     private readonly transactionReportsBucketNameVariable = 'TRANSACTION_REPORTS_BUCKET_NAME';
     private readonly userPoolTypeVariable = 'USER_POOL_TYPE';
@@ -35,6 +36,10 @@ export class EnvironmentVariablesService {
 
     public getFromAddress() {
         return this.getEnvVar(this.fromAddressVariable);
+    }
+
+    public getFromDisplayName() {
+        return this.getEnvVar(this.fromDisplayNameVariable) || 'Psypact';
     }
 
     public getTransactionReportsBucketName() {

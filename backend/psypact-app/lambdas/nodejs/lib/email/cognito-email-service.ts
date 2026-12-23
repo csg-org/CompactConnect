@@ -68,11 +68,11 @@ export class CognitoEmailService extends BaseEmailService {
         let loginUrl: string;
 
         if (userPoolType === 'provider') {
-            loginUrl = `${environmentVariableService.getUiBasePathUrl()}/Dashboard?bypass=login-practitioner`;
+            loginUrl = `${environmentVariableService.getUiBasePathUrl()}/Dashboard?bypass=login-practitioner-psypact`;
 
             loginText = `This temporary password is valid for 24 hours. Please [sign in](${loginUrl}) within the next 24 hours and change your password when prompted.`;
         } else {
-            loginUrl = `${environmentVariableService.getUiBasePathUrl()}/Dashboard?bypass=login-staff`;
+            loginUrl = `${environmentVariableService.getUiBasePathUrl()}/Dashboard?bypass=login-staff-psypact`;
 
             loginText = `Please immediately [sign in](${loginUrl}) and change your password when prompted.`;
         }
