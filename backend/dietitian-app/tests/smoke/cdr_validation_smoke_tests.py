@@ -18,6 +18,9 @@ Cases:
   invalid_mismatch_two  An invalid id, first name and birthday    -> INVALID / ID_INVALID_AND_DETAILS_MISMATCH
                         differ                                       (givenName, dateOfBirth)
   valid                 A valid id whose details match (control)  -> VALID, and no email is sent
+  many_licenses         60 licenses uploaded together, none with  -> INVALID / ID_NOT_UPLOADED for each, in one
+                        an rdCredId                                  email that lists the first 50 and attaches a
+                                                                     CSV of all 60
 
 Requirements:
   - the environment has `cdr_validation_endpoint` configured, the `compact-connect/env/<env>/cdr/token` secret
@@ -25,6 +28,10 @@ Requirements:
   - the Secrets Manager secret `compact-connect/smoke-tests/<ENVIRONMENT_NAME>/cdr-test-practitioners` exists (see
     config.py and README.md for its shape). It holds real practitioners' ids, names and birthdays, so it is kept in
     AWS and never in a file. The ids must really return the matching results from the CDR service.
+
+The many_licenses case is the only one that sends CDR no requests and that uploads many licenses, so it takes a little
+longer. It needs the listener to batch all 60 together (it waits up to 60 seconds to fill a batch). If it does not,
+you get two smaller emails and no CSV: run the case again.
 
 For the duration of the run the test jurisdiction's operations team emails are set to the address you pass in; the
 original list is put back at the end, even if a case fails.
@@ -215,6 +222,51 @@ CASES = [
 ]
 
 
+# The email lists this many licenses before it attaches a CSV of all of them (MAX_TABLE_ROWS in the email service), so
+# a case needs more than this to get the CSV
+EMAIL_TABLE_ROWS = 50
+MANY_LICENSES = 60
+MANY_LICENSES_CASE = 'many_licenses'
+MANY_LICENSES_EMAIL_SUBJECT = f'Licenses uploaded without a credential ID ({MANY_LICENSES} licenses)'
+
+
+# Stands for the one email the many_licenses case sends, in the list of cases that passed
+MANY_LICENSES_EMAIL_CASE = CdrCase(
+    MANY_LICENSES_CASE,
+    f'{MANY_LICENSES} licenses uploaded together',
+    'INVALID',
+    'ID_NOT_UPLOADED',
+    [],
+    MANY_LICENSES_EMAIL_SUBJECT,
+    '',
+)
+ALL_CASE_NAMES = [case.name for case in CASES] + [MANY_LICENSES_CASE]
+
+
+def _many_licenses_cases() -> list[CdrCase]:
+    """
+    One case for each license of the many_licenses case. None of them has an rdCredId, so each fails validation as
+    ID_NOT_UPLOADED without a request to CDR, and the people are made up.
+    """
+    return [
+        CdrCase(
+            f'many_{number:02d}',
+            'one of many licenses uploaded together, without an rdCredId',
+            'INVALID',
+            'ID_NOT_UPLOADED',
+            [],
+            None,
+            f'999-99-92{number:02d}',
+            lambda number=number: {
+                'givenName': f'CdrSmokeMany{number:02d}',
+                'familyName': 'CdrSmokeTest',
+                'dateOfBirth': '1980-01-31',
+            },
+        )
+        for number in range(MANY_LICENSES)
+    ]
+
+
 def _jurisdiction_config_key() -> dict:
     return {'pk': f'{TEST_COMPACT}#CONFIGURATION', 'sk': f'{TEST_COMPACT}#JURISDICTION#{TEST_JURISDICTION}'}
 
@@ -345,6 +397,61 @@ def run_case(case: CdrCase, *, client_id: str, client_secret: str, staff_headers
             _clean_up_case(case, upload, provider_id, staff_headers=staff_headers, staff_email=staff_email)
 
 
+def run_many_licenses_case(*, client_id: str, client_secret: str, staff_headers: dict, staff_email: str):
+    """Upload MANY_LICENSES licenses in one request, and check that every one of them was validated."""
+    logger.info(
+        f'--- {MANY_LICENSES_CASE}: {MANY_LICENSES} licenses uploaded together without an rdCredId (the email should '
+        f'list {EMAIL_TABLE_ROWS} and attach a CSV)'
+    )
+    cases = _many_licenses_cases()
+    uploads = {case.name: case.build_upload() for case in cases}
+    provider_ids: dict[str, str | None] = {}
+    started = datetime.now(UTC)
+    upload_accepted = False
+    try:
+        license_overrides = [
+            {
+                'licenseType': TEST_LICENSE_TYPE,
+                'licenseNumber': _license_number(case),
+                'ssn': case.ssn,
+                'licenseStatus': 'active',
+                'compactEligibility': 'eligible',
+                **uploads[case.name],
+            }
+            for case in cases
+        ]
+        upload_license_record(
+            client_id=client_id,
+            client_secret=client_secret,
+            compact=TEST_COMPACT,
+            jurisdiction=TEST_JURISDICTION,
+            data_overrides=license_overrides[0],
+            more_data_overrides=license_overrides[1:],
+        )
+        upload_accepted = True
+        for case in cases:
+            provider_ids[case.name] = _find_case_provider(
+                case, uploads[case.name], staff_headers=staff_headers, staff_email=staff_email
+            )
+            if provider_ids[case.name] is None:
+                raise SmokeTestFailureException(
+                    f'[{case.name}] the uploaded license never appeared as its own provider'
+                )
+        for case in cases:
+            _check_result(case, _wait_for_validation(provider_ids[case.name], started))
+        logger.info(f'✅ [{MANY_LICENSES_CASE}] all {MANY_LICENSES} licenses stored INVALID ID_NOT_UPLOADED')
+    finally:
+        if upload_accepted:
+            for case in cases:
+                _clean_up_case(
+                    case,
+                    uploads[case.name],
+                    provider_ids.get(case.name),
+                    staff_headers=staff_headers,
+                    staff_email=staff_email,
+                )
+
+
 def _clean_up_case(case: CdrCase, upload: dict, provider_id: str | None, *, staff_headers: dict, staff_email: str):
     """Remove what this case created, even when it failed part way (e.g. before its provider was found)."""
     try:
@@ -369,8 +476,9 @@ def _clean_up_case(case: CdrCase, upload: dict, provider_id: str | None, *, staf
 
 def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = None):
     cases = [case for case in CASES if not case_names or case.name in case_names]
-    if not cases:
-        raise SmokeTestFailureException(f'No cases selected. Choose from: {[case.name for case in CASES]}')
+    run_many_licenses = not case_names or MANY_LICENSES_CASE in case_names
+    if not cases and not run_many_licenses:
+        raise SmokeTestFailureException(f'No cases selected. Choose from: {ALL_CASE_NAMES}')
 
     # Fail before changing anything if a selected case lacks its configuration
     for case in cases:
@@ -410,6 +518,21 @@ def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = No
             except Exception as e:  # noqa: BLE001 keep going so one bad case doesn't hide the rest
                 logger.error(f'❌ [{case.name}] {e}')
                 failed[case.name] = str(e)
+
+        if run_many_licenses:
+            # Last, so its licenses cannot be batched with another case's, and the email lists only these
+            cases_started = True
+            try:
+                run_many_licenses_case(
+                    client_id=client_id,
+                    client_secret=client_credentials['client_secret'],
+                    staff_headers=staff_headers,
+                    staff_email=staff_email,
+                )
+                passed.append(MANY_LICENSES_EMAIL_CASE)
+            except Exception as e:  # noqa: BLE001
+                logger.error(f'❌ [{MANY_LICENSES_CASE}] {e}')
+                failed[MANY_LICENSES_CASE] = str(e)
     finally:
         if cases_started:
             # Also when a case failed or timed out: its license may still be on its way to the state's email
@@ -437,7 +560,7 @@ def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = No
         else:
             logger.info('Restored the original operations team emails and removed the test client and user')
 
-    logger.info(f'{len(passed)} of {len(cases)} cases stored the expected result')
+    logger.info(f'{len(passed)} of {len(cases) + run_many_licenses} cases stored the expected result')
     expected_emails = [case for case in passed if case.expected_email_subject]
     if expected_emails:
         logger.info(f'Now check the inbox for {email}. Expect one email per line, from the state operations team:')
@@ -448,6 +571,13 @@ def run_cdr_validation_smoke_tests(email: str, case_names: list[str] | None = No
         for case in expected_emails:
             if case.expected_mismatched_fields:
                 logger.info(f'  [{case.name}] should name the mismatched field: {case.expected_mismatched_fields}')
+        if MANY_LICENSES_EMAIL_CASE in expected_emails:
+            logger.info(
+                f'  [{MANY_LICENSES_CASE}] should list {EMAIL_TABLE_ROWS} licenses, say that only the first '
+                f'{EMAIL_TABLE_ROWS} of {MANY_LICENSES} are listed, and attach a CSV with all {MANY_LICENSES} '
+                f'(one header row and {MANY_LICENSES} rows, with the license type). If there are two smaller emails '
+                f'and no CSV, the listener did not batch the licenses together: run this case again.'
+            )
     problems = []
     if failed:
         problems.append(f'Failed cases: {failed}')
@@ -465,8 +595,6 @@ if __name__ == '__main__':
         default=None,
         help='address that receives the notification emails (default: CC_TEST_SMOKE_TEST_NOTIFICATION_EMAIL)',
     )
-    parser.add_argument(
-        '--cases', nargs='*', choices=[case.name for case in CASES], help='run only these cases (default: all)'
-    )
+    parser.add_argument('--cases', nargs='*', choices=ALL_CASE_NAMES, help='run only these cases (default: all)')
     args = parser.parse_args()
     run_cdr_validation_smoke_tests(args.email or config.smoke_test_notification_email, args.cases)

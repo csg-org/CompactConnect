@@ -309,7 +309,12 @@ def get_provider_user_records(compact: str, provider_id: str) -> ProviderUserRec
 
 
 def upload_license_record(
-    client_id: str, client_secret: str, compact: str, jurisdiction: str, data_overrides: dict = None
+    client_id: str,
+    client_secret: str,
+    compact: str,
+    jurisdiction: str,
+    data_overrides: dict = None,
+    more_data_overrides: list[dict] | None = None,
 ):
     """Upload a license record using the API with default test data that can be overridden.
 
@@ -322,6 +327,8 @@ def upload_license_record(
     :param compact: The compact abbreviation
     :param jurisdiction: The jurisdiction abbreviation
     :param data_overrides: Dict of fields to override in the default license data
+    :param more_data_overrides: To upload more licenses in the same request (the API takes up to 100): one dict of
+        overrides to the default license data for each
     :return: The API response JSON
     """
     # Default test license data
@@ -345,11 +352,12 @@ def upload_license_record(
         'phoneNumber': '+15551234567',
     }
 
-    # Apply any overrides
+    # Apply any overrides. Each extra license starts from the defaults, not from the first license's overrides
+    defaults = dict(default_license_data)
     if data_overrides:
         default_license_data.update(data_overrides)
 
-    post_body = [default_license_data]
+    post_body = [default_license_data] + [{**defaults, **overrides} for overrides in more_data_overrides or []]
 
     logger.info(
         f'Uploading license record for {jurisdiction} with status "{default_license_data.get("licenseStatus")}"'

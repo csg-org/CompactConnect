@@ -188,3 +188,5 @@ python tests/smoke/cdr_validation_smoke_tests.py --email you@example.com --cases
 ```
 
 The state's operations team emails are pointed at your address for the run and restored afterwards. Restoring waits 30 seconds after the last case so the emails still go to your address, and the run fails if any cleanup step fails. The script checks the stored results itself; check the inbox yourself for the emails.
+
+The `many_licenses` case uploads 60 made-up licenses together without an `rdCredId`. It needs no practitioner details and makes no request to CDR. The email for it should list the first 50 licenses, say that only the first 50 of the 60 are listed, and attach a CSV of all 60 (with their license types). It relies on the listener batching all 60 together, so if you get two smaller emails and no CSV, run `--cases many_licenses` again.
