@@ -144,6 +144,26 @@ class LicenseData(CCDataClass):
     def firstUploadDate(self) -> datetime | None:
         return self._data.get('firstUploadDate')
 
+    @property
+    def rdCredId(self) -> str | None:
+        return self._data.get('rdCredId')
+
+    @property
+    def alternateValidationPath(self) -> bool | None:
+        return self._data.get('alternateValidationPath')
+
+    @property
+    def cdrValidationStatus(self) -> str | None:
+        return self._data.get('cdrValidationStatus')
+
+    @property
+    def cdrValidationReason(self) -> str | None:
+        return self._data.get('cdrValidationReason')
+
+    @property
+    def cdrValidationMismatchedFields(self) -> list[str]:
+        return self._data.get('cdrValidationMismatchedFields', [])
+
 
 class LicenseUpdateData(CCDataClass):
     """

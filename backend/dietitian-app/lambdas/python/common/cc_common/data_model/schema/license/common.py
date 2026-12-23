@@ -1,5 +1,5 @@
 # ruff: noqa: N801, N815, ARG002  invalid-name unused-argument
-from marshmallow.fields import Date, Email, String
+from marshmallow.fields import Boolean, Date, Email, String
 from marshmallow.validate import Length
 
 from cc_common.data_model.schema.base_record import ForgivingSchema
@@ -41,3 +41,7 @@ class LicenseCommonSchema(ForgivingSchema, ValidatesLicenseTypeMixin):
     emailAddress = Email(required=False, allow_none=False)
     phoneNumber = ITUTE164PhoneNumber(required=False, allow_none=False)
     licenseStatusName = String(required=False, allow_none=False, validate=Length(1, 100))
+    # Registered Dietitian credential id, validated against the external CDR service on relevant license updates
+    rdCredId = String(required=False, allow_none=False, validate=Length(1, 100))
+    # When true, the state validates this credential outside of CDR, so the CDR check is skipped
+    alternateValidationPath = Boolean(required=False, allow_none=False)

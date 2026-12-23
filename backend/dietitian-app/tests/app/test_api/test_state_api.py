@@ -380,6 +380,42 @@ class TestStateApi(TestApi):
             overwrite_snapshot=False,
         )
 
+    def test_post_licenses_request_model_accepts_the_cdr_validation_fields(self):
+        """
+        The request model does not allow properties it does not list, so a license uploaded with an rdCredId or
+        alternateValidationPath is rejected by API Gateway unless both are listed.
+        """
+        state_api_stack = self.app.sandbox_backend_stage.state_api_stack
+        state_api_stack_template = Template.from_stack(state_api_stack)
+        request_model_logical_id_capture = Capture()
+
+        state_api_stack_template.has_resource_properties(
+            type=CfnMethod.CFN_RESOURCE_TYPE_NAME,
+            props={
+                'HttpMethod': 'POST',
+                'RequestModels': {'application/json': {'Ref': request_model_logical_id_capture}},
+                'Integration': TestApi.generate_expected_integration_object(
+                    state_api_stack.get_logical_id(
+                        state_api_stack.api.v1_api.post_licenses.post_license_handler.node.default_child,
+                    ),
+                ),
+            },
+        )
+        request_model = TestApi.get_resource_properties_by_logical_id(
+            request_model_logical_id_capture.as_string(),
+            state_api_stack_template.find_resources(CfnModel.CFN_RESOURCE_TYPE_NAME),
+        )
+
+        license_schema = request_model['Schema']['items']
+        self.assertFalse(license_schema['additionalProperties'])
+        self.assertEqual(
+            {'type': 'string', 'minLength': 1, 'maxLength': 100},
+            {key: value for key, value in license_schema['properties']['rdCredId'].items() if key != 'description'},
+        )
+        self.assertEqual('boolean', license_schema['properties']['alternateValidationPath']['type'])
+        # rdCredId is not required, so a state can upload a license without one and be told it was not validated
+        self.assertNotIn('rdCredId', license_schema['required'])
+
     def test_synth_generates_bulk_upload_url_endpoint(self):
         """Test that the GET /licenses/bulk-upload endpoint is configured correctly."""
         state_api_stack = self.app.sandbox_backend_stage.state_api_stack

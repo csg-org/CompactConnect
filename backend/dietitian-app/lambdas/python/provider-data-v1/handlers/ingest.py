@@ -7,6 +7,7 @@ from cc_common.config import config, logger, metrics
 from cc_common.data_model.provider_record_util import ProviderRecordType, ProviderRecordUtility
 from cc_common.data_model.schema import LicenseRecordSchema
 from cc_common.data_model.schema.common import ActiveInactiveStatus, UpdateCategory
+from cc_common.data_model.schema.data_event.api import CdrValidationTrigger
 from cc_common.data_model.schema.license import LicenseData
 from cc_common.data_model.schema.license.ingest import LicenseIngestSchema
 from cc_common.data_model.schema.license.record import SYSTEM_OWNED_LICENSE_FIELDS, LicenseUpdateRecordSchema
@@ -27,6 +28,13 @@ license_update_schema = LicenseUpdateRecordSchema()
 #   - the system-owned fields are copied from the existing record onto the new one before this comparison
 #     runs, so they cannot differ here.
 NON_LICENSE_DATA_KEYS = SYSTEM_OWNED_LICENSE_FIELDS | {'dateOfUpdate', 'licenseStatus', 'compactEligibility'}
+
+# License fields the external CDR service compares against (plus the fields that control whether it is consulted).
+# A license upload that changes none of these, and is not an issuance, renewal or SSN correction, cannot change the
+# outcome of a validation, so it does not trigger one.
+CDR_VALIDATION_RELEVANT_KEYS = frozenset(
+    {'givenName', 'familyName', 'dateOfBirth', 'rdCredId', 'alternateValidationPath'}
+)
 
 # Custom metrics tracking how often states rely on the previousSSN last-resort correction feature, split by
 # whether the correction fully migrated the practitioner (old provider had no other licenses), only partially
@@ -158,6 +166,7 @@ def ingest_license_message(message: dict):
 
             # Start preparing our db transactions
             data_events = []
+            ssn_correction = previous_provider_id is not None and previous_provider_id != provider_id
 
             license_record_schema = LicenseRecordSchema()
             dumped_license = license_record_schema.dumps(license_ingest_message)
@@ -235,6 +244,26 @@ def ingest_license_message(message: dict):
                 # set the firstUploadDate to the current time for license upload date GSI tracking
                 posted_license_record['firstUploadDate'] = config.current_standard_datetime
 
+            cdr_trigger = _get_cdr_validation_trigger(
+                existing_license=existing_license,
+                new_license=posted_license_record,
+                ssn_correction=ssn_correction,
+            )
+            if cdr_trigger is not None:
+                logger.info('Requesting CDR validation of license', trigger=cdr_trigger.value)
+                data_events.append(
+                    config.event_bus_client.generate_cdr_validation_requested_event(
+                        source='org.compactconnect.provider-data',
+                        compact=compact,
+                        jurisdiction=posted_license_record['jurisdiction'],
+                        provider_id=provider_id,
+                        license_type_abbreviation=config.license_type_abbreviations[compact][
+                            posted_license_record['licenseType']
+                        ],
+                        trigger=cdr_trigger,
+                    )
+                )
+
             # write the record to the table to reflect the latest values from the upload
             license_data = LicenseData.create_new(deepcopy(posted_license_record))
             dynamo_transactions.append(
@@ -285,6 +314,30 @@ def ingest_license_message(message: dict):
             with EventBatchWriter(config.events_client) as event_writer:
                 for event in data_events:
                     event_writer.put_event(Entry=event)
+
+
+def _get_cdr_validation_trigger(
+    *, existing_license: dict | None, new_license: dict, ssn_correction: bool
+) -> CdrValidationTrigger | None:
+    """
+    Determine whether this license upload requires the license to be validated against the external CDR service,
+    and if so, why. Returns None when nothing that could change the validation outcome was uploaded and the license
+    already has a validation result.
+    """
+    if ssn_correction:
+        return CdrValidationTrigger.SSN_CORRECTION
+    if existing_license is None:
+        return CdrValidationTrigger.ISSUANCE
+    if new_license['dateOfExpiration'] > existing_license['dateOfExpiration']:
+        return CdrValidationTrigger.RENEWAL
+    if any(new_license.get(key) != existing_license.get(key) for key in CDR_VALIDATION_RELEVANT_KEYS):
+        return CdrValidationTrigger.LICENSE_UPDATE
+    if not existing_license.get('cdrValidationStatus'):
+        # Nothing about this upload changes the outcome, but the license has never been validated. That is the case
+        # for a license uploaded before validation existed, and for one whose request was lost (e.g. the event bus
+        # was unavailable after the upload was committed, so a retry sees an upload that changes nothing).
+        return CdrValidationTrigger.LICENSE_UPDATE
+    return None
 
 
 def _process_license_update(*, existing_license: dict, new_license: dict, dynamo_transactions: list, data_events: list):

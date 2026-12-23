@@ -12,6 +12,7 @@
         "account_id": "222233334444",
         "region": "us-east-1",
         "domain_name": "beta.dietitian.compactconnect.org",
+        "cdr_validation_endpoint": "https://cdr.example.com/validate",
         "ui_domain_name_override": "app.beta.compactconnect.org",
         "backup_enabled": false,
         "notifications": {

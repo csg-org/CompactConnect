@@ -119,6 +119,54 @@ class _Config:
     def smoke_test_notification_email(self):
         return os.environ['CC_TEST_SMOKE_TEST_NOTIFICATION_EMAIL']
 
+    @property
+    def cdr_test_practitioners_secret_name(self) -> str:
+        """
+        The Secrets Manager secret holding the real CDR practitioners the CDR validation smoke tests use.
+
+        They are real people, so their names and birthdays are kept in the AWS account rather than in
+        smoke_tests_env.json. The secret is JSON of this shape:
+            {
+              "notFoundId": "an id CDR has no record of",
+              "invalid": {"rdCredId": "...", "givenName": "...", "familyName": "...", "dateOfBirth": "YYYY-MM-DD"},
+              "valid": {"rdCredId": "...", "givenName": "...", "familyName": "...", "dateOfBirth": "YYYY-MM-DD"}
+            }
+        "invalid" is an id CDR reports as not valid, "valid" one it reports as valid. The name and birthday are what
+        CDR holds for that id.
+        """
+        return os.environ.get(
+            'CC_TEST_CDR_PRACTITIONERS_SECRET_NAME',
+            f'compact-connect/smoke-tests/{self.environment_name}/cdr-test-practitioners',
+        )
+
+    @cached_property
+    def _cdr_test_practitioners(self) -> dict:
+        # Read once per run; never written to disk or logged
+        client = boto3.client('secretsmanager')
+        try:
+            secret = client.get_secret_value(SecretId=self.cdr_test_practitioners_secret_name)
+        except client.exceptions.ResourceNotFoundException as e:
+            raise RuntimeError(
+                f'Secret {self.cdr_test_practitioners_secret_name} not found. See the CDR section of '
+                f'tests/smoke/README.md for how to create it.'
+            ) from e
+        return json.loads(secret['SecretString'])
+
+    @property
+    def cdr_id_not_found(self) -> str:
+        """A credential id the CDR service has no record of"""
+        return self._cdr_test_practitioners['notFoundId']
+
+    @property
+    def cdr_invalid_credential(self) -> dict:
+        """A credential id CDR knows (CredStatus N), with the name and birthday CDR holds for it"""
+        return dict(self._cdr_test_practitioners['invalid'])
+
+    @property
+    def cdr_valid_credential(self) -> dict:
+        """A credential id CDR knows (CredStatus Y), with the name and birthday CDR holds for it"""
+        return dict(self._cdr_test_practitioners['valid'])
+
     @cached_property
     def cognito_client(self):
         return boto3.client('cognito-idp')

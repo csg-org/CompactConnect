@@ -757,9 +757,15 @@ class TestPatchLicenseInvestigationClose(TstFunction):
 
         self.assertEqual(expected_license['investigations'], license_obj['investigations'])
 
-        # Verify event was published with correct details (should be called twice: creation + closure)
-        self.assertEqual(2, mock_publish_event.call_count)
-        call_args = mock_publish_event.call_args[1]
+        # Verify events were published: creation + closure, then the CDR validation request the closure triggers
+        self.assertEqual(3, mock_publish_event.call_count)
+        cdr_call_args = mock_publish_event.call_args[1]
+        self.assertEqual('license.cdrValidationRequested', cdr_call_args['detail_type'])
+        self.assertEqual('investigationClosed', cdr_call_args['detail']['trigger'])
+        self.assertEqual(
+            test_license_record.licenseTypeAbbreviation, cdr_call_args['detail']['licenseTypeAbbreviation']
+        )
+        call_args = mock_publish_event.call_args_list[1][1]
 
         expected_event_args = {
             'source': 'org.compactconnect.provider-data',
@@ -1213,11 +1219,13 @@ class TestMultipleSimultaneousLicenseInvestigations(TstFunction):
         ]
         self.assertEqual(0, len(closing_update_records))
 
-        # Verify that investigation closed event WAS published (should be 3 calls: 2 creation + 1 closure)
-        self.assertEqual(3, mock_publish_event.call_count)
+        # Verify that investigation closed event WAS published
+        # (should be 4 calls: 2 creation + 1 closure + 1 CDR validation request triggered by the closure)
+        self.assertEqual(4, mock_publish_event.call_count)
         call_types = [call[1]['detail_type'] for call in mock_publish_event.call_args_list]
         self.assertEqual(2, call_types.count('license.investigation'))
         self.assertEqual(1, call_types.count('license.investigationClosed'))
+        self.assertEqual(1, call_types.count('license.cdrValidationRequested'))
 
         # Now close the first investigation
         close_first_event = self.test_data_generator.generate_test_api_event(
@@ -1280,8 +1288,10 @@ class TestMultipleSimultaneousLicenseInvestigations(TstFunction):
         ]
         self.assertEqual(1, len(closing_update_records))
 
-        # Verify that investigation closed events were published (should be 4 calls total: 2 creation + 2 closure)
-        self.assertEqual(4, mock_publish_event.call_count)
+        # Verify that investigation closed events were published
+        # (should be 6 calls total: 2 creation + 2 closure + 2 CDR validation requests, one per closure)
+        self.assertEqual(6, mock_publish_event.call_count)
         call_types = [call[1]['detail_type'] for call in mock_publish_event.call_args_list]
         self.assertEqual(2, call_types.count('license.investigation'))
         self.assertEqual(2, call_types.count('license.investigationClosed'))
+        self.assertEqual(2, call_types.count('license.cdrValidationRequested'))

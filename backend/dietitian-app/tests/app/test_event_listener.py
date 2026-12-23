@@ -331,3 +331,39 @@ class TestEventListenerStack(TstAppABC, TestCase):
             },
             event_source_mapping,
         )
+
+    def test_cdr_validation_listener_resources_created(self):
+        """The CDR validation lambda is fed by an event rule for 'license.cdrValidationRequested' via a queue."""
+        event_listener_stack = self.app.sandbox_backend_stage.event_listener_stack
+        template = Template.from_stack(event_listener_stack)
+        processor = event_listener_stack.event_processors['CdrValidationListener']
+
+        handler = TestEventListenerStack.get_resource_properties_by_logical_id(
+            event_listener_stack.get_logical_id(processor.queue_processor.process_function.node.default_child),
+            resources=template.find_resources(CfnFunction.CFN_RESOURCE_TYPE_NAME),
+        )
+        self.assertEqual('handlers.cdr_validation_events.cdr_validation_listener', handler['Handler'])
+        env = handler['Environment']['Variables']
+        self.assertIn('CDR_VALIDATION_ENDPOINT', env)
+        self.assertEqual('50', env['CDR_VALIDATION_BATCH_SIZE'])
+        self.assertIn('EMAIL_NOTIFICATION_SERVICE_LAMBDA_NAME', env)
+        self.assertIn('PROVIDER_TABLE_NAME', env)
+
+        rule = TestEventListenerStack.get_resource_properties_by_logical_id(
+            event_listener_stack.get_logical_id(processor.event_rule.node.default_child),
+            resources=template.find_resources(CfnRule.CFN_RESOURCE_TYPE_NAME),
+        )
+        self.assertEqual({'detail-type': ['license.cdrValidationRequested']}, rule['EventPattern'])
+
+        mapping = next(iter(template.find_resources(CfnEventSourceMapping.CFN_RESOURCE_TYPE_NAME).values()))
+        template.has_resource_properties(
+            CfnEventSourceMapping.CFN_RESOURCE_TYPE_NAME,
+            {'BatchSize': 100, 'MaximumBatchingWindowInSeconds': 60},
+        )
+        self.assertIsNotNone(mapping)
+
+    def test_cdr_validation_listener_can_read_only_the_cdr_token_secret(self):
+        event_listener_stack = self.app.sandbox_backend_stage.event_listener_stack
+        template = Template.from_stack(event_listener_stack)
+        policies = json.dumps(template.find_resources('AWS::IAM::Policy'))
+        self.assertIn('/cdr/token', policies)

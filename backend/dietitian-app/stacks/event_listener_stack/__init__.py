@@ -4,6 +4,7 @@ import os
 
 from aws_cdk import Duration
 from aws_cdk.aws_events import EventBus
+from aws_cdk.aws_secretsmanager import Secret
 from cdk_nag import NagSuppressions
 from common_constructs.python_function import PythonFunction
 from common_constructs.queue_event_listener import QueueEventListener
@@ -50,6 +51,7 @@ class EventListenerStack(AppStack):
         self._add_license_encumbrance_listener(persistent_stack, data_event_bus)
         self._add_lifting_license_encumbrance_listener(persistent_stack, data_event_bus)
         self._add_license_deactivation_listener(persistent_stack, data_event_bus)
+        self._add_cdr_validation_listener(persistent_stack, data_event_bus)
 
     def _add_license_encumbrance_listener(self, persistent_stack: ps.PersistentStack, data_event_bus: EventBus):
         """Add the license encumbrance listener lambda, queues, and event rules."""
@@ -201,4 +203,81 @@ class EventListenerStack(AppStack):
             alarm_topic=persistent_stack.alarm_topic,
             query_definition_name_prefix=DIETITIAN_QUERY_DEFINITION_PREFIX,
             grant_sqs_consume_on_execution_role=True,
+        )
+
+    def _add_cdr_validation_listener(self, persistent_stack: ps.PersistentStack, data_event_bus: EventBus):
+        """
+        Add the CDR validation listener lambda, queues, and event rules.
+
+        The lambda checks the credential id on uploaded licenses against the external CDR API, and emails the
+        uploading state when a license fails validation.
+
+        The listener is deployed in every environment on purpose. If the endpoint or token has not been set up in
+        an environment, its alarms fire so the missing setup is noticed rather than validation quietly not running.
+        """
+        construct_id_prefix = 'CdrValidationListener'
+        cdr_validation_handler = PythonFunction(
+            self,
+            f'{construct_id_prefix}Handler',
+            description='CDR credential validation listener handler',
+            lambda_dir='data-events',
+            index=os.path.join('handlers', 'cdr_validation_events.py'),
+            handler='cdr_validation_listener',
+            # A lookup request can take up to 3 attempts of 35 seconds each plus backoff, so about 2 minutes, and a
+            # batch of 100 events can need several requests one after another. If the lambda is cut off part way,
+            # work already done (and emailed) is repeated, so leave room.
+            timeout=Duration.minutes(10),
+            environment={
+                'PROVIDER_TABLE_NAME': persistent_stack.provider_table.table_name,
+                'EMAIL_NOTIFICATION_SERVICE_LAMBDA_NAME': persistent_stack.email_notification_service_lambda.function_name,  # noqa: E501 line-too-long
+                # The endpoint is environment specific. If it is not configured the lambda cannot validate anything,
+                # and its batches fail and alarm.
+                'CDR_VALIDATION_ENDPOINT': self.environment_context.get('cdr_validation_endpoint', ''),
+                'CDR_VALIDATION_BATCH_SIZE': str(self.environment_context.get('cdr_validation_batch_size', 50)),
+                **self.common_env_vars,
+            },
+            alarm_topic=persistent_stack.alarm_topic,
+        )
+
+        persistent_stack.provider_table.grant_read_write_data(cdr_validation_handler)
+        persistent_stack.email_notification_service_lambda.grant_invoke(cdr_validation_handler)
+        # The token is managed outside of CDK, following the same naming pattern as the payment processor secrets
+        cdr_token_secret = Secret.from_secret_name_v2(
+            self, 'CdrTokenSecret', f'compact-connect/env/{self.environment_name}/cdr/token'
+        )
+        cdr_token_secret.grant_read(cdr_validation_handler)
+
+        NagSuppressions.add_resource_suppressions_by_path(
+            self,
+            f'{cdr_validation_handler.role.node.path}/DefaultPolicy/Resource',
+            suppressions=[
+                {
+                    'id': 'AwsSolutions-IAM5',
+                    'reason': """
+                    This policy contains wild-carded actions and resources but they are scoped to the
+                    specific actions, KMS key, Table, Email Service Lambda and Secret that this lambda specifically
+                    needs access to.
+                    """,
+                },
+            ],
+        )
+
+        self.event_processors[construct_id_prefix] = QueueEventListener(
+            self,
+            construct_id=construct_id_prefix,
+            data_event_bus=data_event_bus,
+            listener_function=cdr_validation_handler,
+            listener_detail_type='license.cdrValidationRequested',
+            encryption_key=persistent_stack.shared_encryption_key,
+            alarm_topic=persistent_stack.alarm_topic,
+            query_definition_name_prefix=DIETITIAN_QUERY_DEFINITION_PREFIX,
+            grant_sqs_consume_on_execution_role=True,
+            # Wait longer and take bigger batches than the other listeners: a batch is looked up with one request per
+            # chunk of ids, and one email per state per failure type, so bigger batches mean fewer of each. A bulk
+            # upload fans out into many events in a short time.
+            batch_size=100,
+            max_batching_window=Duration.seconds(60),
+            # AWS recommends at least 6 times the function timeout, so a batch is not handed out again while it is
+            # still being processed
+            visibility_timeout=Duration.minutes(60),
         )

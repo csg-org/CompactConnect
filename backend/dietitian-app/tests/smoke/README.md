@@ -162,3 +162,31 @@ When adding new smoke tests:
 - Check `smoke_common.py` for shared utilities and helper functions
 - Review `config.py` to understand how environment variables are loaded
 
+
+## CDR credential validation smoke tests
+
+`cdr_validation_smoke_tests.py` uploads a license for each CDR validation outcome (id not uploaded, not found, not valid, valid but details differ, not valid and details differ, plus a valid control), checks the result stored on the license record, and sends each failure email to an address you choose.
+
+It needs the CDR endpoint and token configured, and a Secrets Manager secret holding the CDR test practitioners.
+
+The practitioners are real people, so their ids, names and birthdays live only in AWS Secrets Manager in the sandbox account, never in `smoke_tests_env.json` or anywhere in the repo. The script reads the secret `compact-connect/smoke-tests/<ENVIRONMENT_NAME>/cdr-test-practitioners` (override the name with `CC_TEST_CDR_PRACTITIONERS_SECRET_NAME`). Create it in the AWS console as plaintext JSON:
+
+```json
+{
+  "notFoundId": "an id CDR has no record of",
+  "invalid": {"rdCredId": "...", "givenName": "...", "familyName": "...", "dateOfBirth": "YYYY-MM-DD"},
+  "valid": {"rdCredId": "...", "givenName": "...", "familyName": "...", "dateOfBirth": "YYYY-MM-DD"}
+}
+```
+
+`invalid` is an id CDR reports as not valid and `valid` one it reports as valid. The name and birthday must be what CDR holds for that id. Your AWS credentials need `secretsmanager:GetSecretValue` on the secret. The license upload and the test provider records created from these details are deleted at the end of each case.
+
+```bash
+# from backend/dietitian-app
+python tests/smoke/cdr_validation_smoke_tests.py --email you@example.com
+python tests/smoke/cdr_validation_smoke_tests.py --email you@example.com --cases not_found invalid
+```
+
+The state's operations team emails are pointed at your address for the run and restored afterwards. The original list is only put back 30 seconds after the last case, which is usually enough for the emails to be sent to your address. It is a fixed wait, not a check that they were sent: if the listener or email service is running slowly an email can still go to the state's real contacts, so use a state that is only used for testing. The run fails, and says what to do by hand, if the original emails cannot be restored, the app client or staff user cannot be deleted, or a case's provider records cannot be deleted. Ctrl+C during the wait still restores and cleans up. The script checks the stored results itself; check the inbox yourself for the emails.
+
+The `many_licenses` case uploads 60 made-up licenses together without an `rdCredId`. It needs no practitioner details and makes no request to CDR. The email for it should list the first 50 licenses, say that only the first 50 of the 60 are listed, and attach a CSV of all 60 (with their license types). It relies on the listener batching all 60 together, so if you get two smaller emails and no CSV, run `--cases many_licenses` again.

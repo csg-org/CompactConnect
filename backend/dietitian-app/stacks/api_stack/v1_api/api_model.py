@@ -1468,6 +1468,8 @@ class ApiModel:
             'emailAddress': JsonSchema(type=JsonSchemaType.STRING, format='email', min_length=5, max_length=100),
             'phoneNumber': JsonSchema(type=JsonSchemaType.STRING, pattern=cc_api.PHONE_NUMBER_FORMAT),
             'suffix': JsonSchema(type=JsonSchemaType.STRING, min_length=1, max_length=100),
+            'rdCredId': JsonSchema(type=JsonSchemaType.STRING, min_length=1, max_length=100),
+            'alternateValidationPath': JsonSchema(type=JsonSchemaType.BOOLEAN),
         }
 
     @property

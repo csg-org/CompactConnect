@@ -3,8 +3,8 @@ from datetime import date
 from urllib.parse import quote
 
 from marshmallow import ValidationError, post_dump, post_load, pre_dump, pre_load, validates_schema
-from marshmallow.fields import UUID, AwareDateTime, Date, Email, List, Nested, String
-from marshmallow.validate import Length
+from marshmallow.fields import UUID, AwareDateTime, Boolean, Date, Email, List, Nested, String
+from marshmallow.validate import Length, OneOf
 
 from cc_common.config import config
 from cc_common.data_model.schema.base_record import (
@@ -52,6 +52,10 @@ SYSTEM_OWNED_LICENSE_FIELDS = frozenset(
         'encumberedStatus',
         'investigationStatus',
         'firstUploadDate',
+        'cdrValidationStatus',
+        'cdrValidationReason',
+        'cdrValidationMismatchedFields',
+        'cdrValidationDate',
     }
 )
 
@@ -87,6 +91,14 @@ class LicenseRecordSchema(BaseRecordSchema, LicenseCommonSchema):
     encumberedStatus = LicenseEncumberedStatusField(required=False, allow_none=False)
     # optional field for setting investigation status
     investigationStatus = InvestigationStatusField(required=False, allow_none=False)
+    # CDR validation results, written by the validation handler rather than the uploading state
+    cdrValidationStatus = String(
+        required=False, allow_none=False, validate=OneOf(['VALID', 'INVALID', 'NOT_VALIDATED'])
+    )
+    cdrValidationReason = String(required=False, allow_none=False, validate=Length(1, 100))
+    # License fields (givenName, familyName, dateOfBirth) that did not match the CDR record
+    cdrValidationMismatchedFields = List(String(), required=False, allow_none=False)
+    cdrValidationDate = AwareDateTime(required=False, allow_none=False)
 
     # Persisted values
     jurisdictionUploadedLicenseStatus = ActiveInactive(required=True, allow_none=False)
@@ -195,6 +207,8 @@ class LicenseUpdateRecordPreviousSchema(ForgivingSchema):
 
     npi = NationalProviderIdentifier(required=False, allow_none=False)
     licenseNumber = String(required=False, allow_none=False, validate=Length(1, 100))
+    rdCredId = String(required=False, allow_none=False, validate=Length(1, 100))
+    alternateValidationPath = Boolean(required=False, allow_none=False)
     ssnLastFour = String(required=True, allow_none=False)
     givenName = String(required=True, allow_none=False, validate=Length(1, 100))
     middleName = String(required=False, allow_none=False, validate=Length(1, 100))

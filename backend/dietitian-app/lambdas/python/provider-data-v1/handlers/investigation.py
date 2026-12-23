@@ -7,6 +7,7 @@ from cc_common.data_model.schema.common import (
     CCPermissionsAction,
     InvestigationAgainstEnum,
 )
+from cc_common.data_model.schema.data_event.api import CdrValidationTrigger
 from cc_common.data_model.schema.investigation import InvestigationData
 from cc_common.data_model.schema.investigation.api import (
     InvestigationPatchRequestSchema,
@@ -276,6 +277,16 @@ def handle_license_investigation_close(event: dict) -> dict:
         investigation_against=InvestigationAgainstEnum.LICENSE,
         investigation_id=investigation_id,
         adverse_action_id=resulting_encumbrance_id,
+    )
+
+    # The license's standing changed, so re-validate it against the external CDR service
+    config.event_bus_client.try_publish_cdr_validation_requested_event(
+        source='org.compactconnect.provider-data',
+        compact=compact,
+        jurisdiction=jurisdiction,
+        provider_id=provider_id,
+        license_type_abbreviation=license_type_abbr,
+        trigger=CdrValidationTrigger.INVESTIGATION_CLOSED,
     )
 
     return {'message': 'OK'}

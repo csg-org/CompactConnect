@@ -1,6 +1,6 @@
 # ruff: noqa: N801, N815, ARG002  invalid-name unused-argument
 from marshmallow import ValidationError, pre_load, validates_schema
-from marshmallow.fields import UUID, AwareDateTime, Date, String
+from marshmallow.fields import UUID, AwareDateTime, Boolean, Date, String
 from marshmallow.validate import Length
 
 from cc_common.data_model.schema.base_record import ForgivingSchema
@@ -31,6 +31,8 @@ class LicenseIngestSchema(LicenseCommonSchema):
     previousProviderId = UUID(required=False, allow_none=False)
     npi = NationalProviderIdentifier(required=False, allow_none=False)
     licenseNumber = String(required=False, allow_none=False, validate=Length(1, 100))
+    rdCredId = String(required=False, allow_none=False, validate=Length(1, 100))
+    alternateValidationPath = Boolean(required=False, allow_none=False)
     # This is used to calculate the actual 'licenseStatus' used by the system in addition
     # to the expiration date of the license.
     jurisdictionUploadedLicenseStatus = ActiveInactive(required=True, allow_none=False)

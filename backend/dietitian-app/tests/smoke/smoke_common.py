@@ -309,7 +309,12 @@ def get_provider_user_records(compact: str, provider_id: str) -> ProviderUserRec
 
 
 def upload_license_record(
-    client_id: str, client_secret: str, compact: str, jurisdiction: str, data_overrides: dict = None
+    client_id: str,
+    client_secret: str,
+    compact: str,
+    jurisdiction: str,
+    data_overrides: dict = None,
+    more_data_overrides: list[dict] | None = None,
 ):
     """Upload a license record using the API with default test data that can be overridden.
 
@@ -322,6 +327,8 @@ def upload_license_record(
     :param compact: The compact abbreviation
     :param jurisdiction: The jurisdiction abbreviation
     :param data_overrides: Dict of fields to override in the default license data
+    :param more_data_overrides: To upload more licenses in the same request (the API takes up to 100): one dict of
+        overrides to the default license data for each
     :return: The API response JSON
     """
     # Default test license data
@@ -345,11 +352,12 @@ def upload_license_record(
         'phoneNumber': '+15551234567',
     }
 
-    # Apply any overrides
+    # Apply any overrides. Each extra license starts from the defaults, not from the first license's overrides
+    defaults = dict(default_license_data)
     if data_overrides:
         default_license_data.update(data_overrides)
 
-    post_body = [default_license_data]
+    post_body = [default_license_data] + [{**defaults, **overrides} for overrides in more_data_overrides or []]
 
     logger.info(
         f'Uploading license record for {jurisdiction} with status "{default_license_data.get("licenseStatus")}"'
@@ -374,6 +382,9 @@ def query_provider_by_name(
 ):
     """Query for a provider by name and return the provider ID if found.
 
+    This is the first match. Use query_providers_by_name when more than one provider may have the name, and the
+    caller can tell which of them is theirs.
+
     :param staff_headers: Authentication headers for staff user
     :param compact: The compact abbreviation
     :param given_name: Provider's given name
@@ -383,6 +394,20 @@ def query_provider_by_name(
         dict pick up the new token) and the query retried once. Callers polling this endpoint across long
         waits should pass this so the loop doesn't fail once the token expires.
     :return: The provider ID if found, None otherwise
+    """
+    provider_ids = query_providers_by_name(staff_headers, compact, given_name, family_name, staff_user_email)
+
+    # Return the first provider id in the list (leave it to the smoke tests to uniquely name their test users)
+    return provider_ids[0] if provider_ids else None
+
+
+def query_providers_by_name(
+    staff_headers: dict, compact: str, given_name: str, family_name: str, staff_user_email: str | None = None
+) -> list[str]:
+    """Query for providers by name and return the provider IDs of every match.
+
+    Takes the same arguments as query_provider_by_name.
+    :return: The provider IDs found, which is empty if there are none
     """
     query_body = {'query': {'familyName': family_name, 'givenName': given_name}}
 
@@ -402,14 +427,11 @@ def query_provider_by_name(
 
     if query_response.status_code != 200:
         logger.warning(f'Query failed with status {query_response.status_code}')
-        return None
+        return []
 
-    providers = query_response.json().get('providers', [])
-    if providers:
-        # Return the first provider id in the list (leave it to the smoke tests to uniquely name their test users)
-        return providers[0].get('providerId')
-
-    return None
+    return [
+        provider['providerId'] for provider in query_response.json().get('providers', []) if provider.get('providerId')
+    ]
 
 
 def wait_for_provider_creation(
@@ -574,11 +596,13 @@ def delete_existing_privilege_records(provider_id: str, compact: str, jurisdicti
     )
 
 
-def cleanup_test_provider_records(provider_id: str, compact: str):
+def cleanup_test_provider_records(provider_id: str, compact: str, *, raise_on_error: bool = False):
     """Clean up all test records for a provider.
 
     :param provider_id: The provider's ID
     :param compact: The compact abbreviation
+    :param raise_on_error: Whether to raise if the records could not all be deleted, rather than log a warning, so
+        the caller can report that records were left behind
     """
     try:
         # Query for all provider records
@@ -596,6 +620,8 @@ def cleanup_test_provider_records(provider_id: str, compact: str):
 
     except Exception as e:  # noqa: BLE001
         logger.warning(f'Error during cleanup: {str(e)}')
+        if raise_on_error:
+            raise
 
 
 def create_test_app_client(client_name: str, compact: str, jurisdiction: str):

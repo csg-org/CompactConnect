@@ -1085,6 +1085,16 @@
               "minLength": 1,
               "type": "string"
             },
+            "rdCredId": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string",
+              "description": "The practitioner's Registered Dietitian credential ID, which is validated against the Commission on Dietetic Registration (CDR). The state operations team is emailed about any license whose credential cannot be validated."
+            },
+            "alternateValidationPath": {
+              "type": "boolean",
+              "description": "Set to true if this license's credential is validated by the state through another process. The license is then not checked against CDR, and the state is not emailed about it."
+            },
             "middleName": {
               "maxLength": 100,
               "minLength": 1,
