@@ -2280,10 +2280,12 @@ describe('EmailNotificationServiceLambda', () => {
                 });
                 const html = sentHtml();
 
-                expect(html).toContain('John Doe');
-                expect(html).toContain('provider-123');
-                expect(html).toContain('Dietitian');
+                expect(html).toContain('>John<');
+                expect(html).toContain('>Doe<');
                 expect(html).toContain('alternateValidationPath');
+                // the license type is only in the CSV
+                expect(html).not.toContain('dietitian</td>');
+                expect(html).not.toContain('License type');
             });
 
             it(`should require a jurisdiction for ${template}`, async () => {
@@ -2331,29 +2333,214 @@ describe('EmailNotificationServiceLambda', () => {
             expect(mockSESClient.commandCalls(SendEmailCommand)[0].args[0].input.Content?.Simple?.Subject?.Data)
                 .toBe('Credential IDs not found (2 licenses)');
 
-            expect(html).toContain('John Doe');
-            expect(html).toContain('Jane Smith');
+            expect(html).toContain('>John<');
+            expect(html).toContain('>Doe<');
+            expect(html).toContain('>Jane<');
+            expect(html).toContain('>Smith<');
             expect(html).toContain('RD-111');
             expect(html).toContain('RD-222');
         });
 
-        it('should say which fields did not match, in plain words, for the mismatch emails', async () => {
-            mockJurisdictionWithOperationsEmails(['ops@example.com']);
+        const tableHeaders = (html: string): string[] =>
+            [...html.matchAll(/<th [^>]*>([^<]*)<\/th>/g)].map((match) => match[1]);
 
-            await lambda.handler(buildEvent('cdrValidationDetailsMismatch', [KY_LICENSE]), {} as any);
+        const tableCells = (html: string): string[][] =>
+            [...html.matchAll(/<tr>((?:<td [^>]*>[^<]*<\/td>)+)<\/tr>/g)]
+                .map((row) => [...row[1].matchAll(/<td [^>]*>([^<]*)<\/td>/g)].map((cell) => cell[1]));
 
-            expect(sentHtml()).toContain('does not match: first name, date of birth');
+        ['cdrValidationIdNotUploaded', 'cdrValidationIdNotFound', 'cdrValidationIdInvalid'].forEach((template) => {
+            it(`should list First Name, Last Name, Credential ID and Provider ID for ${template}`, async () => {
+                mockJurisdictionWithOperationsEmails(['ops@example.com']);
+
+                await lambda.handler(buildEvent(template, [OH_LICENSE, KY_LICENSE]), {} as any);
+
+                const html = sentHtml();
+
+                expect(tableHeaders(html)).toEqual(['First Name', 'Last Name', 'Credential ID', 'Provider ID']);
+                expect(tableCells(html)).toEqual([
+                    ['John', 'Doe', 'RD-111', 'provider-123'],
+                    ['Jane', 'Smith', 'RD-222', 'provider-456']
+                ]);
+                // this email says nothing about what did not match
+                expect(html).not.toContain('Discrepancy');
+                expect(html).not.toContain('Credentials Invalid');
+            });
         });
 
-        it('should not mention mismatched fields or credential ids when they do not apply', async () => {
+        it('should show a dash for a credential id that was not uploaded', async () => {
             mockJurisdictionWithOperationsEmails(['ops@example.com']);
 
-            await lambda.handler(buildEvent('cdrValidationIdNotUploaded', [KY_LICENSE]), {} as any);
+            await lambda.handler(
+                buildEvent('cdrValidationIdNotUploaded', [{ ...OH_LICENSE, rdCredId: undefined }]),
+                {} as any
+            );
+
+            expect(tableCells(sentHtml())).toEqual([['John', 'Doe', '\u2014', 'provider-123']]);
+        });
+
+        it('should list First Name, Last Name, Credential ID and Discrepancy for the details mismatch email', async () => {
+            mockJurisdictionWithOperationsEmails(['ops@example.com']);
+
+            await lambda.handler(buildEvent('cdrValidationDetailsMismatch', [
+                KY_LICENSE,
+                { ...OH_LICENSE, mismatchedFields: ['givenName', 'familyName', 'dateOfBirth']}
+            ]), {} as any);
 
             const html = sentHtml();
 
-            expect(html).not.toContain('does not match:');
-            expect(html).not.toContain('RD-222');
+            expect(tableHeaders(html)).toEqual(['First Name', 'Last Name', 'Credential ID', 'Discrepancy']);
+            expect(tableCells(html)).toEqual([
+                ['Jane', 'Smith', 'RD-222', 'First Name, Date of Birth'],
+                ['John', 'Doe', 'RD-111', 'First Name, Last Name, Date of Birth']
+            ]);
+            expect(html).not.toContain('Credentials Invalid');
+            expect(html).not.toContain('provider-456');
+        });
+
+        it('should say the credential is invalid first, in the discrepancy of the invalid and mismatch email', async () => {
+            mockJurisdictionWithOperationsEmails(['ops@example.com']);
+
+            await lambda.handler(buildEvent('cdrValidationIdInvalidAndDetailsMismatch', [
+                KY_LICENSE,
+                { ...OH_LICENSE, mismatchedFields: ['familyName']}
+            ]), {} as any);
+
+            expect(tableHeaders(sentHtml())).toEqual(['First Name', 'Last Name', 'Credential ID', 'Discrepancy']);
+            expect(tableCells(sentHtml())).toEqual([
+                ['Jane', 'Smith', 'RD-222', 'Credentials Invalid, First Name, Date of Birth'],
+                ['John', 'Doe', 'RD-111', 'Credentials Invalid, Last Name']
+            ]);
+        });
+
+        it('should escape what came from the upload so it cannot change the email', async () => {
+            mockJurisdictionWithOperationsEmails(['ops@example.com']);
+
+            await lambda.handler(buildEvent('cdrValidationIdNotFound', [{
+                ...OH_LICENSE,
+                providerFirstName: '<script>alert(1)</script>',
+                providerLastName: 'O\'Brien & "Sons"',
+                rdCredId: '<img src=x>'
+            }]), {} as any);
+
+            const html = sentHtml();
+
+            expect(html).not.toContain('<script>alert(1)</script>');
+            expect(html).not.toContain('<img src=x>');
+            expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+            expect(html).toContain('O&#39;Brien &amp; &quot;Sons&quot;');
+        });
+
+        describe('when there are a lot of licenses', () => {
+            const licenseNumber = (index: number) => ({
+                providerFirstName: `First${index}`,
+                providerLastName: `Last${index}`,
+                providerId: `provider-${index}`,
+                licenseType: 'dietitian',
+                rdCredId: `RD-${index}`,
+                mismatchedFields: ['familyName']
+            });
+
+            // The parts of the raw message that was sent: each one's headers, and its body decoded
+            const sentParts = (): { headers: string; body: string }[] => {
+                const raw = Buffer.from(
+                    mockSESClient.commandCalls(SendEmailCommand)[0].args[0].input.Content?.Raw?.Data as Uint8Array
+                ).toString('utf8');
+                const boundary = /boundary="([^"]+)"/.exec(raw)?.[1] as string;
+
+                return raw.split(`--${boundary}`).slice(1, -1).map((part) => {
+                    const [headers, ...rest] = part.trim().split('\r\n\r\n');
+                    const body = rest.join('\r\n\r\n');
+
+                    if (/Content-Transfer-Encoding: base64/i.test(headers)) {
+                        return { headers, body: Buffer.from(body.replace(/\r\n/g, ''), 'base64').toString('utf8') };
+                    }
+                    return {
+                        headers,
+                        body: body.replace(/=\r\n/g, '').replace(/=([0-9A-F]{2})/g, (_, hex) =>
+                            String.fromCharCode(parseInt(hex, 16)))
+                    };
+                });
+            };
+
+            const attachmentOf = (): { filename: string; csv: string } => {
+                const parts = sentParts();
+
+                expect(parts).toHaveLength(2);
+                const attachment = parts[1];
+
+                expect(attachment.headers).toContain('Content-Type: text/csv');
+                return {
+                    filename: /filename="?([^"\r\n;]+)"?/.exec(attachment.headers)?.[1] as string,
+                    csv: attachment.body
+                };
+            };
+
+            const sentRawHtml = (): string => sentParts()[0].body;
+
+            it('should send only a table when there are 50 licenses', async () => {
+                mockJurisdictionWithOperationsEmails(['ops@example.com']);
+
+                await lambda.handler(
+                    buildEvent('cdrValidationIdNotFound', Array.from({ length: 50 }, (_, i) => licenseNumber(i))),
+                    {} as any
+                );
+
+                const html = sentHtml();
+
+                expect(tableCells(html)).toHaveLength(50);
+                expect(html).not.toContain('attached CSV');
+            });
+
+            it('should list the first 50 and attach a CSV of all of them when there are more', async () => {
+                mockJurisdictionWithOperationsEmails(['ops@example.com']);
+
+                await lambda.handler(
+                    buildEvent('cdrValidationDetailsMismatch', Array.from({ length: 51 }, (_, i) => licenseNumber(i))),
+                    {} as any
+                );
+
+                const { filename, csv } = attachmentOf();
+                const lines = csv.split('\r\n');
+
+                expect(filename).toMatch(/^diet-oh-cdrValidationDetailsMismatch-\d{4}-\d{2}-\d{2}\.csv$/);
+                expect(lines[0]).toBe(
+                    '\uFEFF"First Name","Last Name","Credential ID","Provider ID","License type","Discrepancy"'
+                );
+                expect(lines).toHaveLength(52);
+                expect(lines[51]).toBe('"First50","Last50","RD-50","provider-50","dietitian","Last Name"');
+                expect(sentRawHtml()).toContain('Only the first 50 of the 51 licenses are listed above');
+            });
+
+            it('should have the license type, but no discrepancy, in the CSV of the id emails', async () => {
+                mockJurisdictionWithOperationsEmails(['ops@example.com']);
+
+                await lambda.handler(
+                    buildEvent('cdrValidationIdInvalid', Array.from({ length: 51 }, (_, i) => licenseNumber(i))),
+                    {} as any
+                );
+
+                const lines = attachmentOf().csv.split('\r\n');
+
+                expect(lines[0]).toBe('\uFEFF"First Name","Last Name","Credential ID","Provider ID","License type"');
+                expect(lines[1]).toBe('"First0","Last0","RD-0","provider-0","dietitian"');
+            });
+
+            it('should stop a value from an upload from running as a formula in a spreadsheet', async () => {
+                mockJurisdictionWithOperationsEmails(['ops@example.com']);
+                const licenses = Array.from({ length: 51 }, (_, i) => licenseNumber(i));
+
+                licenses[0] = {
+                    ...licenses[0],
+                    providerFirstName: '=HYPERLINK("http://example.com")',
+                    providerLastName: 'Smith, "Jr"'
+                };
+
+                await lambda.handler(buildEvent('cdrValidationIdNotFound', licenses), {} as any);
+
+                expect(attachmentOf().csv.split('\r\n')[1]).toBe(
+                    '"\'=HYPERLINK(""http://example.com"")","Smith, ""Jr""","RD-0","provider-0","dietitian"'
+                );
+            });
         });
 
         it('should not send an email when the state configuration is missing', async () => {
