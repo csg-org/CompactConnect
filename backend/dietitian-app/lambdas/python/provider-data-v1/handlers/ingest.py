@@ -10,10 +10,14 @@ from cc_common.data_model.schema.common import ActiveInactiveStatus, UpdateCateg
 from cc_common.data_model.schema.data_event.api import CdrValidationTrigger
 from cc_common.data_model.schema.license import LicenseData
 from cc_common.data_model.schema.license.ingest import LicenseIngestSchema
-from cc_common.data_model.schema.license.record import SYSTEM_OWNED_LICENSE_FIELDS, LicenseUpdateRecordSchema
+from cc_common.data_model.schema.license.record import (
+    CDR_VALIDATION_RESULT_FIELDS,
+    SYSTEM_OWNED_LICENSE_FIELDS,
+    LicenseUpdateRecordSchema,
+)
 from cc_common.data_model.schema.provider import ProviderData
 from cc_common.event_batch_writer import EventBatchWriter
-from cc_common.exceptions import CCNotFoundException
+from cc_common.exceptions import CCInternalException, CCNotFoundException
 from cc_common.utils import sqs_handler
 
 license_schema = LicenseIngestSchema()
@@ -251,6 +255,10 @@ def ingest_license_message(message: dict):
             )
             if cdr_trigger is not None:
                 logger.info('Requesting CDR validation of license', trigger=cdr_trigger.value)
+                # Drop the old result in the same write. A license with no result is validated on its next upload even
+                # if nothing changed, so a request that is lost after the write (including on retry) is made again.
+                for field in CDR_VALIDATION_RESULT_FIELDS:
+                    posted_license_record.pop(field, None)
                 data_events.append(
                     config.event_bus_client.generate_cdr_validation_requested_event(
                         source='org.compactconnect.provider-data',
@@ -314,6 +322,9 @@ def ingest_license_message(message: dict):
             with EventBatchWriter(config.events_client) as event_writer:
                 for event in data_events:
                     event_writer.put_event(Entry=event)
+            if cdr_trigger is not None and event_writer.failed_entry_count > 0:
+                # Retry the message, which will request the validation again
+                raise CCInternalException('Failed to publish license events, including a CDR validation request')
 
 
 def _get_cdr_validation_trigger(

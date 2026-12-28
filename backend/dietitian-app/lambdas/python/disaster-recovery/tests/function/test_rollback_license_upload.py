@@ -522,6 +522,24 @@ class TestRollbackLicenseUpload(TstFunction):
                 provider_id=self.provider_id,
             )
 
+    def test_cdr_validation_result_is_removed_from_a_reverted_license(self):
+        from handlers.rollback_license_upload import rollback_license_upload
+
+        _, _, updated_license = self._when_provider_had_license_updated_from_upload()
+        record = updated_license.serialize_to_database_record()
+        self.config.provider_table.update_item(
+            Key={'pk': record['pk'], 'sk': record['sk']},
+            UpdateExpression='SET cdrValidationStatus = :status, cdrValidationReason = :reason',
+            ExpressionAttributeValues={':status': 'INVALID', ':reason': 'DETAILS_MISMATCH'},
+        )
+
+        result = rollback_license_upload(self._generate_test_event(), Mock())
+
+        self.assertEqual(1, result['providersReverted'])
+        item = self.config.provider_table.get_item(Key={'pk': record['pk'], 'sk': record['sk']})['Item']
+        self.assertNotIn('cdrValidationStatus', item)
+        self.assertNotIn('cdrValidationReason', item)
+
     def test_provider_license_record_reset_to_prior_values_when_upload_reverted(self):
         """Test that license record is reset to values before upload."""
         from handlers.rollback_license_upload import rollback_license_upload

@@ -71,25 +71,28 @@ ID_NOT_UPLOADED_OUTCOME = CdrValidationOutcome(
 ID_NOT_FOUND_OUTCOME = CdrValidationOutcome(status=CdrValidationStatus.INVALID, reason=CdrValidationReason.ID_NOT_FOUND)
 
 
-# Letters that Unicode does not decompose into a base letter plus an accent, so stripping accents leaves them alone
-# and they would otherwise be discarded as punctuation. Mapped to the plain letters they are commonly written as.
+# Letters that Unicode does not decompose into a base letter plus an accent, so stripping accents leaves them alone.
+# Mapped to the plain letters they are commonly written as.
 _UNDECOMPOSABLE_LETTERS = str.maketrans(
     {'ð': 'd', 'đ': 'd', 'þ': 'th', 'ø': 'o', 'ł': 'l', 'æ': 'ae', 'œ': 'oe', 'ı': 'i'}
 )
+# Characters Unicode counts as letters that are used as apostrophes
+_APOSTROPHE_LETTERS = frozenset('\u02b9\u02bb\u02bc\u02bd')
 
 
 def normalize_name(value: str | None) -> str:
     """
-    Reduce a name to a form that is safe to compare: accents removed, case folded, punctuation treated as a
-    separator and whitespace collapsed. 'Björk', ' BJORK ' and 'bjork' are all the same name.
+    Reduce a name to a form that is safe to compare: accents removed, case folded, and everything that is not a
+    letter or digit dropped. "O'Brien" and 'OBrien', or 'Mary-Jane', 'Mary Jane' and 'MaryJane', are the same name.
     """
     if not value:
         return ''
     decomposed = unicodedata.normalize('NFKD', str(value))
     without_accents = ''.join(char for char in decomposed if not unicodedata.combining(char))
     folded = without_accents.casefold().translate(_UNDECOMPOSABLE_LETTERS)
-    # Anything that is not a letter or digit in any script (spaces, hyphens, apostrophes, ...) separates words
-    return ' '.join(''.join(char if char.isalnum() else ' ' for char in folded).split())
+    # Spaces, hyphens, apostrophes and periods are written differently from one system to the next, so none of them
+    # count. The letters some systems use as apostrophes (such as the Hawaiian okina) do not count either.
+    return ''.join(char for char in folded if char.isalnum() and char not in _APOSTROPHE_LETTERS)
 
 
 def _parse_date(value: str | date | None) -> date | None:

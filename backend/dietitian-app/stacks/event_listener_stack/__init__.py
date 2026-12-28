@@ -277,6 +277,9 @@ class EventListenerStack(AppStack):
             # upload fans out into many events in a short time.
             batch_size=100,
             max_batching_window=Duration.seconds(60),
+            # Alarm on a single dead-lettered message. A missing endpoint or a CDR outage does not raise a lambda error,
+            # so this is how it is noticed.
+            dlq_count_alarm_threshold=0,
             # AWS recommends at least 6 times the function timeout, so a batch is not handed out again while it is
             # still being processed
             visibility_timeout=Duration.minutes(60),

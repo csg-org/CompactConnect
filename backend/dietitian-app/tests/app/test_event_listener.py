@@ -362,6 +362,15 @@ class TestEventListenerStack(TstAppABC, TestCase):
         )
         self.assertIsNotNone(mapping)
 
+        dlq_alarm = TestEventListenerStack.get_resource_properties_by_logical_id(
+            event_listener_stack.get_logical_id(
+                processor.queue_processor.dlq.node.find_child('DLQMessagesAlarm').node.default_child
+            ),
+            resources=template.find_resources('AWS::CloudWatch::Alarm'),
+        )
+        self.assertEqual(0, dlq_alarm['Threshold'])
+        self.assertEqual('GreaterThanThreshold', dlq_alarm['ComparisonOperator'])
+
     def test_cdr_validation_listener_can_read_only_the_cdr_token_secret(self):
         event_listener_stack = self.app.sandbox_backend_stage.event_listener_stack
         template = Template.from_stack(event_listener_stack)

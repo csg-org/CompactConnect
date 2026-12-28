@@ -42,11 +42,27 @@ def _evaluate(practitioners, **overrides):
 
 
 class TestNormalizeName(TstLambdas):
-    def test_ignores_case_accents_punctuation_and_spacing(self):
-        self.assertEqual('bjork gudmundsdottir', normalize_name('  BJÖRK   Guðmundsdóttir '))
-        self.assertEqual(normalize_name('Mary-Ann'), normalize_name('mary ann'))
-        self.assertEqual(normalize_name("O'Neil"), normalize_name('O Neil'))
+    def test_ignores_case_accents_and_spacing(self):
+        self.assertEqual('bjorkgudmundsdottir', normalize_name('  BJÖRK   Guðmundsdóttir '))
         self.assertEqual(normalize_name('Björk'), normalize_name('Bjork'))
+
+    def test_ignores_punctuation_and_word_breaks(self):
+        for first, second in (
+            ("O'Brien", 'OBrien'),
+            ('O\u2019Brien', 'O Brien'),
+            ('Kaʻawa', "Ka'awa"),
+            ('Kaʼawa', 'Kaawa'),
+            ('Mary-Jane', 'MaryJane'),
+            ('Mary\u2013Jane', 'Mary Jane'),
+            ('De La Cruz', 'DeLaCruz'),
+            ('St. John', 'St John'),
+            ('Smith, Jr.', 'Smith Jr'),
+        ):
+            self.assertEqual(normalize_name(first), normalize_name(second), f'{first} / {second}')
+
+    def test_different_names_stay_different(self):
+        for first, second in (('Garcia-Lopez', 'Garcia'), ('Mary A', 'Mary'), ('Smith Jr', 'Smith')):
+            self.assertNotEqual(normalize_name(first), normalize_name(second), f'{first} / {second}')
 
     def test_letters_without_a_unicode_decomposition_are_transliterated(self):
         self.assertEqual(normalize_name('Gudmundsdottir'), normalize_name('Guðmundsdóttir'))

@@ -227,6 +227,7 @@ class TestIngest(TstFunction):
 
     @patch('handlers.ingest.EventBatchWriter', autospec=True)
     def test_existing_provider_deactivation(self, mock_event_writer):
+        mock_event_writer.return_value.__enter__.return_value.failed_entry_count = 0
         from handlers.ingest import ingest_license_message
 
         provider_id = self._with_ingested_license()
@@ -1437,6 +1438,7 @@ class TestIngestCdrValidationTriggers(TstFunction):
 
     @patch('handlers.ingest.EventBatchWriter', autospec=True)
     def test_new_license_requests_validation_with_license_identity_only(self, mock_event_writer):
+        mock_event_writer.return_value.__enter__.return_value.failed_entry_count = 0
         self._upload()
 
         entries = [
@@ -1461,6 +1463,7 @@ class TestIngestCdrValidationTriggers(TstFunction):
 
     @patch('handlers.ingest.EventBatchWriter', autospec=True)
     def test_renewal_requests_validation(self, mock_event_writer):
+        mock_event_writer.return_value.__enter__.return_value.failed_entry_count = 0
         self._upload()
         self._upload(dateOfExpiration='2030-04-04')
 
@@ -1468,6 +1471,7 @@ class TestIngestCdrValidationTriggers(TstFunction):
 
     @patch('handlers.ingest.EventBatchWriter', autospec=True)
     def test_name_and_birthday_changes_request_validation(self, mock_event_writer):
+        mock_event_writer.return_value.__enter__.return_value.failed_entry_count = 0
         self._upload()
         self._upload(givenName='Sigur')
         self._upload(givenName='Sigur', familyName='Rós')
@@ -1479,6 +1483,7 @@ class TestIngestCdrValidationTriggers(TstFunction):
 
     @patch('handlers.ingest.EventBatchWriter', autospec=True)
     def test_cdr_fields_changes_request_validation(self, mock_event_writer):
+        mock_event_writer.return_value.__enter__.return_value.failed_entry_count = 0
         self._upload()
         self._upload(rdCredId='RD-123')
         self._upload(rdCredId='RD-456')
@@ -1493,6 +1498,7 @@ class TestIngestCdrValidationTriggers(TstFunction):
 
     @patch('handlers.ingest.EventBatchWriter', autospec=True)
     def test_changes_the_cdr_service_does_not_compare_do_not_request_validation(self, mock_event_writer):
+        mock_event_writer.return_value.__enter__.return_value.failed_entry_count = 0
         self._upload()
         self._store_validation_result()
         self._upload(homeAddressStreet1='456 B St.', middleName='Q', licenseNumber='NEW-123')
@@ -1503,6 +1509,7 @@ class TestIngestCdrValidationTriggers(TstFunction):
 
     @patch('handlers.ingest.EventBatchWriter', autospec=True)
     def test_a_license_that_was_never_validated_requests_validation_even_if_nothing_changed(self, mock_event_writer):
+        mock_event_writer.return_value.__enter__.return_value.failed_entry_count = 0
         # e.g. the request for the first upload was lost, or the license was uploaded before validation existed
         self._upload()
         self._upload()
@@ -1534,3 +1541,44 @@ class TestIngestCdrValidationTriggers(TstFunction):
         self.assertIsNone(
             _get_cdr_validation_trigger(existing_license=existing, new_license=dict(existing), ssn_correction=False)
         )
+
+    def _get_stored_license(self) -> dict:
+        return self._provider_table.get_item(
+            Key={'pk': f'diet#PROVIDER#{DEFAULT_PROVIDER_ID}', 'sk': 'diet#PROVIDER#license/oh/diet#'}
+        )['Item']
+
+    @patch('handlers.ingest.EventBatchWriter', autospec=True)
+    def test_requesting_validation_clears_the_old_result(self, mock_event_writer):
+        mock_event_writer.return_value.__enter__.return_value.failed_entry_count = 0
+        self._upload()
+        self._store_validation_result()
+        self._upload(rdCredId='RD-123')
+
+        self.assertNotIn('cdrValidationStatus', self._get_stored_license())
+        # so if that request was lost, the same upload asks again
+        self._upload(rdCredId='RD-123')
+        self.assertEqual(['issuance', 'licenseUpdate', 'licenseUpdate'], self._cdr_triggers(mock_event_writer))
+
+    def test_a_rejected_validation_request_fails_the_message_so_it_is_retried(self):
+        from handlers.ingest import ingest_license_message
+
+        with open('../common/tests/resources/dynamo/provider-ssn.json') as f:
+            self._ssn_table.put_item(Item=json.load(f))
+        with open('../common/tests/resources/ingest/event-bridge-message.json') as f:
+            message = json.load(f)
+        event = {'Records': [{'messageId': '123', 'body': json.dumps(message)}]}
+
+        rejected = {'FailedEntryCount': 1, 'Entries': [{'ErrorCode': 'ThrottlingException'}]}
+        with patch('handlers.ingest.config.events_client.put_events', return_value=rejected):
+            result = ingest_license_message(event, self.mock_context)
+
+        self.assertEqual({'batchItemFailures': [{'itemIdentifier': '123'}]}, result)
+
+    @patch('handlers.ingest.EventBatchWriter', autospec=True)
+    def test_whitespace_around_the_credential_id_is_trimmed(self, mock_event_writer):  # noqa: ARG002
+        mock_event_writer.return_value.__enter__.return_value.failed_entry_count = 0
+        self._upload(rdCredId=' RD-123\t')
+        self.assertEqual('RD-123', self._get_stored_license()['rdCredId'])
+
+        self._upload(rdCredId='   ')
+        self.assertNotIn('rdCredId', self._get_stored_license())

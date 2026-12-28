@@ -34,6 +34,17 @@ from cc_common.data_model.schema.investigation.record import InvestigationDetail
 from cc_common.data_model.schema.license.common import LicenseCommonSchema
 from cc_common.data_model.update_tier_enum import UpdateTierEnum
 
+# The outcome of validating a license against the external CDR service. It describes the data that was validated, so
+# it is removed when that data needs validating again.
+CDR_VALIDATION_RESULT_FIELDS = frozenset(
+    {
+        'cdrValidationStatus',
+        'cdrValidationReason',
+        'cdrValidationMismatchedFields',
+        'cdrValidationDate',
+    }
+)
+
 # Fields on a license record that CompactConnect owns rather than the uploading state. They are set by
 # actions taken within the system (board encumbrances, investigations), and there is no way for a state
 # to express them in a license upload.
@@ -47,16 +58,15 @@ from cc_common.data_model.update_tier_enum import UpdateTierEnum
 # Any future field of this kind must be added here, or a routine re-upload will silently drop it. Note
 # that a field must also be declared on LicenseRecordSchema below to survive at all: this schema excludes
 # undeclared attributes when a record is loaded.
-SYSTEM_OWNED_LICENSE_FIELDS = frozenset(
-    {
-        'encumberedStatus',
-        'investigationStatus',
-        'firstUploadDate',
-        'cdrValidationStatus',
-        'cdrValidationReason',
-        'cdrValidationMismatchedFields',
-        'cdrValidationDate',
-    }
+SYSTEM_OWNED_LICENSE_FIELDS = (
+    frozenset(
+        {
+            'encumberedStatus',
+            'investigationStatus',
+            'firstUploadDate',
+        }
+    )
+    | CDR_VALIDATION_RESULT_FIELDS
 )
 
 
