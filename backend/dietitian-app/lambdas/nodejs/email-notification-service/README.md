@@ -31,3 +31,34 @@ send the email to, and correspond to email lists defined in the compact/jurisdic
 The `specificEmails` field is used to send the email to a specific list of email addresses, and is only used when
 `recipientType` is set to `SPECIFIC`. The `templateVariables` field is used to hydrate the email template with dynamic content.
 if needed.
+
+## CDR credential validation emails
+
+When a license uploaded by a state fails validation against the external CDR credential service, the state's
+operations team is emailed. There is one template for each way validation can fail:
+
+| Template | The license failed because |
+| --- | --- |
+| `cdrValidationIdNotUploaded` | no credential ID (`rdCredId`) was uploaded |
+| `cdrValidationIdNotFound` | CDR has no practitioner for the credential ID |
+| `cdrValidationIdInvalid` | CDR found the credential ID, but the credential is not valid |
+| `cdrValidationDetailsMismatch` | the credential is valid, but its name or birthday does not match the license |
+| `cdrValidationIdInvalidAndDetailsMismatch` | the credential is not valid, and its name or birthday does not match the license |
+
+All five take `jurisdiction` (the state that uploaded the licenses) and are sent to that state's
+`jurisdictionOperationsTeamEmails`. Each email lists every affected license, so `templateVariables` is:
+
+```
+{
+  licenses: [                       // at least one
+    {
+      providerFirstName: string;
+      providerLastName: string;
+      providerId: string;
+      licenseType: string;
+      rdCredId?: string;            // the uploaded credential ID, when there is one
+      mismatchedFields?: string[];  // any of givenName, familyName, dateOfBirth
+    }
+  ]
+}
+```

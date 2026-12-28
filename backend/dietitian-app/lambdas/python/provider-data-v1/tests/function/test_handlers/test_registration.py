@@ -162,9 +162,7 @@ class TestProviderRegistration(TstFunction):
         response = register_provider(self._get_test_event(), self.mock_context)
         self.assertEqual(400, response['statusCode'])
         self.assertEqual(
-            {
-                'message': 'Registration is not currently available for the Dietitian compact.'
-            },
+            {'message': 'Registration is not currently available for the Dietitian compact.'},
             json.loads(response['body']),
         )
 

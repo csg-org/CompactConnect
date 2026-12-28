@@ -1,6 +1,6 @@
 import json
 from datetime import datetime
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 from tests import TstLambdas
@@ -13,6 +13,11 @@ class TestInvestigationEventBusClient(TstLambdas):
 
         self.mock_events_client = MagicMock(name='events-client')
         config.events_client = self.mock_events_client
+        # TstLambdas swaps in a fresh config for every test class, but the event bus client module keeps the
+        # config that was current when it was first imported, so point it at the one used here.
+        config_patcher = patch('cc_common.event_bus_client.config', config)
+        config_patcher.start()
+        self.addCleanup(config_patcher.stop)
 
         self.client = EventBusClient()
 

@@ -13,6 +13,7 @@ from cc_common.data_model.schema.common import (
     CCPermissionsAction,
     EncumbranceType,
 )
+from cc_common.data_model.schema.data_event.api import CdrValidationTrigger
 from cc_common.exceptions import CCInvalidRequestException
 from cc_common.license_util import LicenseUtility
 from cc_common.utils import api_handler, authorize_state_level_only_action, to_uuid
@@ -317,6 +318,16 @@ def handle_license_encumbrance_lifting(event: dict) -> dict:
             jurisdiction=jurisdiction,
             license_type_abbreviation=license_type_abbreviation,
             effective_date=lift_date,
+        )
+
+        # The license's standing changed, so re-validate it against the external CDR service
+        config.event_bus_client.try_publish_cdr_validation_requested_event(
+            source='org.compactconnect.provider-data',
+            compact=compact,
+            jurisdiction=jurisdiction,
+            provider_id=provider_id,
+            license_type_abbreviation=license_type_abbreviation,
+            trigger=CdrValidationTrigger.ENCUMBRANCE_LIFTED,
         )
 
     return {'message': 'OK'}

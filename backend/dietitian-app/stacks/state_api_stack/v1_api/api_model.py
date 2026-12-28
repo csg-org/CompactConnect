@@ -227,6 +227,19 @@ class ApiModel:
         return {
             'npi': JsonSchema(type=JsonSchemaType.STRING, pattern='^[0-9]{10}$'),
             'licenseNumber': JsonSchema(type=JsonSchemaType.STRING, min_length=1, max_length=100),
+            'rdCredId': JsonSchema(
+                type=JsonSchemaType.STRING,
+                min_length=1,
+                max_length=100,
+                description="The practitioner's Registered Dietitian credential ID, which is validated against the "
+                'Commission on Dietetic Registration (CDR). The state operations team is emailed about any license '
+                'whose credential cannot be validated.',
+            ),
+            'alternateValidationPath': JsonSchema(
+                type=JsonSchemaType.BOOLEAN,
+                description="Set to true if this license's credential is validated by the state through another "
+                'process. The license is then not checked against CDR, and the state is not emailed about it.',
+            ),
             'givenName': JsonSchema(type=JsonSchemaType.STRING, min_length=1, max_length=100),
             'middleName': JsonSchema(type=JsonSchemaType.STRING, min_length=1, max_length=100),
             'familyName': JsonSchema(type=JsonSchemaType.STRING, min_length=1, max_length=100),

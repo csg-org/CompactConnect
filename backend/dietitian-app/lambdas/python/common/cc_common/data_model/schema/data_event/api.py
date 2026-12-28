@@ -1,4 +1,6 @@
 # ruff: noqa: N801, N815  invalid-name
+from enum import StrEnum
+
 from cc_common.data_model.schema.base_record import ForgivingSchema
 from cc_common.data_model.schema.fields import (
     Compact,
@@ -107,3 +109,26 @@ class HomeJurisdictionChangeEventDetailSchema(ForgivingSchema):
     previousHomeJurisdiction = String(required=True, allow_none=True)
     newHomeJurisdiction = String(required=True, allow_none=False)
     eventTime = AwareDateTime(required=True, allow_none=False)
+
+
+class CdrValidationTrigger(StrEnum):
+    """The update types that require a license to be (re)validated against the external CDR service."""
+
+    ISSUANCE = 'issuance'
+    RENEWAL = 'renewal'
+    LICENSE_UPDATE = 'licenseUpdate'
+    PRIVILEGE_PURCHASE = 'privilegePurchase'
+    SSN_CORRECTION = 'ssnCorrection'
+    ENCUMBRANCE_LIFTED = 'encumbranceLifted'
+    INVESTIGATION_CLOSED = 'investigationClosed'
+
+
+class CdrValidationRequestedEventDetailSchema(DataEventDetailBaseSchema):
+    """
+    Identifies the license to validate. The validation handler reads the current license record, so the event
+    deliberately carries no license data (which would go stale, and could include PII).
+    """
+
+    providerId = UUID(required=True, allow_none=False)
+    licenseTypeAbbreviation = String(required=True, allow_none=False)
+    trigger = String(required=True, allow_none=False, validate=OneOf([t.value for t in CdrValidationTrigger]))

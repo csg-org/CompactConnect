@@ -10,7 +10,7 @@ from cc_common.config import config, logger
 from cc_common.data_model.provider_record_util import ProviderRecordUtility, ProviderUserRecords
 from cc_common.data_model.schema.common import LICENSE_UPLOAD_UPDATE_CATEGORIES, UpdateCategory
 from cc_common.data_model.schema.license import LicenseData
-from cc_common.data_model.schema.license.record import LicenseRecordSchema
+from cc_common.data_model.schema.license.record import CDR_VALIDATION_RESULT_FIELDS, LicenseRecordSchema
 from cc_common.data_model.schema.privilege import PrivilegeData
 from cc_common.data_model.schema.provider import ProviderData
 from cc_common.data_model.update_tier_enum import UpdateTierEnum
@@ -876,6 +876,9 @@ def _build_and_execute_revert_transactions(
             # License existed before - revert to previous state
             reverted_license_data = license_record.to_dict()
             reverted_license_data.update(earliest_update_in_window.previous)
+            # The CDR result was computed from the data being removed. Without it, the next upload validates again.
+            for field in CDR_VALIDATION_RESULT_FIELDS:
+                reverted_license_data.pop(field, None)
 
             reverted_license = LicenseData.create_new(reverted_license_data)
             serialized_reverted_license = reverted_license.serialize_to_database_record()

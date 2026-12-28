@@ -336,6 +336,14 @@
                       "maxLength": 100,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "rdCredId": {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "alternateValidationPath": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -473,6 +481,14 @@
                       "maxLength": 100,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "rdCredId": {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "alternateValidationPath": {
+                      "type": "boolean"
                     }
                   },
                   "type": "object"
@@ -842,6 +858,14 @@
             "maxLength": 100,
             "minLength": 1,
             "type": "string"
+          },
+          "rdCredId": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "alternateValidationPath": {
+            "type": "boolean"
           }
         },
         "required": [

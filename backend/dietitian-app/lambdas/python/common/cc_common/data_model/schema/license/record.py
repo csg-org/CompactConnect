@@ -3,8 +3,8 @@ from datetime import date
 from urllib.parse import quote
 
 from marshmallow import ValidationError, post_dump, post_load, pre_dump, pre_load, validates_schema
-from marshmallow.fields import UUID, AwareDateTime, Date, Email, List, Nested, String
-from marshmallow.validate import Length
+from marshmallow.fields import UUID, AwareDateTime, Boolean, Date, Email, List, Nested, String
+from marshmallow.validate import Length, OneOf
 
 from cc_common.config import config
 from cc_common.data_model.schema.base_record import (
@@ -34,6 +34,17 @@ from cc_common.data_model.schema.investigation.record import InvestigationDetail
 from cc_common.data_model.schema.license.common import LicenseCommonSchema
 from cc_common.data_model.update_tier_enum import UpdateTierEnum
 
+# The outcome of validating a license against the external CDR service. It describes the data that was validated, so
+# it is removed when that data needs validating again.
+CDR_VALIDATION_RESULT_FIELDS = frozenset(
+    {
+        'cdrValidationStatus',
+        'cdrValidationReason',
+        'cdrValidationMismatchedFields',
+        'cdrValidationDate',
+    }
+)
+
 # Fields on a license record that CompactConnect owns rather than the uploading state. They are set by
 # actions taken within the system (board encumbrances, investigations), and there is no way for a state
 # to express them in a license upload.
@@ -47,12 +58,15 @@ from cc_common.data_model.update_tier_enum import UpdateTierEnum
 # Any future field of this kind must be added here, or a routine re-upload will silently drop it. Note
 # that a field must also be declared on LicenseRecordSchema below to survive at all: this schema excludes
 # undeclared attributes when a record is loaded.
-SYSTEM_OWNED_LICENSE_FIELDS = frozenset(
-    {
-        'encumberedStatus',
-        'investigationStatus',
-        'firstUploadDate',
-    }
+SYSTEM_OWNED_LICENSE_FIELDS = (
+    frozenset(
+        {
+            'encumberedStatus',
+            'investigationStatus',
+            'firstUploadDate',
+        }
+    )
+    | CDR_VALIDATION_RESULT_FIELDS
 )
 
 
@@ -87,6 +101,14 @@ class LicenseRecordSchema(BaseRecordSchema, LicenseCommonSchema):
     encumberedStatus = LicenseEncumberedStatusField(required=False, allow_none=False)
     # optional field for setting investigation status
     investigationStatus = InvestigationStatusField(required=False, allow_none=False)
+    # CDR validation results, written by the validation handler rather than the uploading state
+    cdrValidationStatus = String(
+        required=False, allow_none=False, validate=OneOf(['VALID', 'INVALID', 'NOT_VALIDATED'])
+    )
+    cdrValidationReason = String(required=False, allow_none=False, validate=Length(1, 100))
+    # License fields (givenName, familyName, dateOfBirth) that did not match the CDR record
+    cdrValidationMismatchedFields = List(String(), required=False, allow_none=False)
+    cdrValidationDate = AwareDateTime(required=False, allow_none=False)
 
     # Persisted values
     jurisdictionUploadedLicenseStatus = ActiveInactive(required=True, allow_none=False)
@@ -195,6 +217,8 @@ class LicenseUpdateRecordPreviousSchema(ForgivingSchema):
 
     npi = NationalProviderIdentifier(required=False, allow_none=False)
     licenseNumber = String(required=False, allow_none=False, validate=Length(1, 100))
+    rdCredId = String(required=False, allow_none=False, validate=Length(1, 100))
+    alternateValidationPath = Boolean(required=False, allow_none=False)
     ssnLastFour = String(required=True, allow_none=False)
     givenName = String(required=True, allow_none=False, validate=Length(1, 100))
     middleName = String(required=False, allow_none=False, validate=Length(1, 100))

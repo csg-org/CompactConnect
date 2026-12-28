@@ -38,6 +38,31 @@ class InvestigationNotificationTemplateVariables:
 
 
 @dataclass
+class CdrValidationFailedLicense:
+    """
+    A license that failed validation against the external CDR credential service, as listed in a state's email.
+    """
+
+    provider_first_name: str
+    provider_last_name: str
+    provider_id: UUID
+    license_type: str
+    rd_cred_id: str | None = None
+    # License field names (givenName, familyName, dateOfBirth) that did not match CDR
+    mismatched_fields: tuple[str, ...] = ()
+
+
+# The email template to use for each way a license can fail CDR validation, keyed by CdrValidationReason value
+CDR_VALIDATION_EMAIL_TEMPLATES = {
+    'ID_NOT_UPLOADED': 'cdrValidationIdNotUploaded',
+    'ID_NOT_FOUND': 'cdrValidationIdNotFound',
+    'ID_INVALID': 'cdrValidationIdInvalid',
+    'DETAILS_MISMATCH': 'cdrValidationDetailsMismatch',
+    'ID_INVALID_AND_DETAILS_MISMATCH': 'cdrValidationIdInvalidAndDetailsMismatch',
+}
+
+
+@dataclass
 class PrivilegeExpirationReminderTemplateVariables:
     """
     Template variables for privilege expiration reminder emails.
@@ -672,6 +697,55 @@ class EmailServiceClient:
             },
         }
 
+        return self._invoke_lambda(payload)
+
+    def send_cdr_validation_failure_email(
+        self,
+        *,
+        compact: str,
+        jurisdiction: str,
+        reason: str,
+        licenses: list[CdrValidationFailedLicense],
+    ) -> dict[str, str]:
+        """
+        Tell a state that licenses it uploaded could not be validated against the external CDR credential service.
+        One email lists every license that failed in the same way.
+
+        :param compact: Compact name
+        :param jurisdiction: The state that uploaded the licenses, which is the state to notify
+        :param reason: How the licenses failed validation (a CdrValidationReason value), which selects the template
+        :param licenses: The licenses that failed in this way. Must not be empty.
+        :return: Response from the email notification service
+        """
+        if not licenses:
+            raise ValueError('At least one license must be provided for CDR validation notifications')
+        try:
+            template = CDR_VALIDATION_EMAIL_TEMPLATES[str(reason)]
+        except KeyError as e:
+            raise ValueError(f'No CDR validation email template for reason {reason}') from e
+
+        payload = {
+            'compact': compact,
+            'jurisdiction': jurisdiction,
+            'template': template,
+            'recipientType': 'JURISDICTION_OPERATIONS_TEAM',
+            'templateVariables': {
+                'licenses': [
+                    {
+                        'providerFirstName': license_.provider_first_name,
+                        'providerLastName': license_.provider_last_name,
+                        'providerId': str(license_.provider_id),
+                        'licenseType': license_.license_type,
+                        # optional values are left out rather than sent as null
+                        **({'rdCredId': license_.rd_cred_id} if license_.rd_cred_id else {}),
+                        **(
+                            {'mismatchedFields': list(license_.mismatched_fields)} if license_.mismatched_fields else {}
+                        ),
+                    }
+                    for license_ in licenses
+                ],
+            },
+        }
         return self._invoke_lambda(payload)
 
     def send_license_investigation_state_notification_email(

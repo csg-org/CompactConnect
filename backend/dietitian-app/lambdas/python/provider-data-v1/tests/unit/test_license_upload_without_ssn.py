@@ -189,6 +189,7 @@ class TestResolveLicenseWithoutSsn(TstLambdas):
 
         self.assertIn('matches with record 1', context.exception.message)
 
+
 @patch('license_upload_without_ssn.metrics')
 @patch('license_upload_without_ssn.config')
 class TestResolutionMetrics(TstLambdas):

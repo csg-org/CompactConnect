@@ -6894,6 +6894,14 @@
                   "minLength": 1,
                   "type": "string"
                 },
+                "rdCredId": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "alternateValidationPath": {
+                  "type": "boolean"
+                },
                 "dateOfIssuance": {
                   "pattern": "^[12]{1}[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
                   "type": "string",
@@ -7106,6 +7114,14 @@
                             "minLength": 1,
                             "type": "string"
                           },
+                          "rdCredId": {
+                            "maxLength": 100,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "alternateValidationPath": {
+                            "type": "boolean"
+                          },
                           "dateOfIssuance": {
                             "pattern": "^[12]{1}[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
                             "type": "string",
@@ -7285,6 +7301,14 @@
                             "maxLength": 100,
                             "minLength": 1,
                             "type": "string"
+                          },
+                          "rdCredId": {
+                            "maxLength": 100,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "alternateValidationPath": {
+                            "type": "boolean"
                           },
                           "dateOfIssuance": {
                             "pattern": "^[12]{1}[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",

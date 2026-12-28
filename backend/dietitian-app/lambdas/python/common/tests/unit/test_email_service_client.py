@@ -300,3 +300,111 @@ class TestEmailServiceClient(TstLambdas):
                 }
             ),
         )
+
+    def test_cdr_validation_failure_email_should_invoke_lambda_client_with_expected_parameters(self):
+        from uuid import UUID
+
+        from cc_common.email_service_client import CdrValidationFailedLicense
+
+        mock_lambda_client = MagicMock()
+        test_model = self._generate_test_model(mock_lambda_client)
+
+        test_model.send_cdr_validation_failure_email(
+            compact=TEST_COMPACT,
+            jurisdiction=TEST_JURISDICTION,
+            reason='DETAILS_MISMATCH',
+            licenses=[
+                CdrValidationFailedLicense(
+                    provider_first_name='John',
+                    provider_last_name='Doe',
+                    provider_id=UUID('89a6377e-c3a5-40e5-bca5-317ec854c570'),
+                    license_type='dietitian',
+                    rd_cred_id='RD-111',
+                    mismatched_fields=('givenName', 'dateOfBirth'),
+                ),
+                # optional values that were not provided are left out of the payload entirely
+                CdrValidationFailedLicense(
+                    provider_first_name='Jane',
+                    provider_last_name='Smith',
+                    provider_id=UUID('0f6d1a3c-5b3e-4c35-9c52-a1f0b9d3c111'),
+                    license_type='dietitian',
+                ),
+            ],
+        )
+
+        mock_lambda_client.invoke.assert_called_once_with(
+            FunctionName='test-lambda-name',
+            InvocationType='RequestResponse',
+            Payload=json.dumps(
+                {
+                    'compact': TEST_COMPACT,
+                    'jurisdiction': TEST_JURISDICTION,
+                    'template': 'cdrValidationDetailsMismatch',
+                    'recipientType': 'JURISDICTION_OPERATIONS_TEAM',
+                    'templateVariables': {
+                        'licenses': [
+                            {
+                                'providerFirstName': 'John',
+                                'providerLastName': 'Doe',
+                                'providerId': '89a6377e-c3a5-40e5-bca5-317ec854c570',
+                                'licenseType': 'dietitian',
+                                'rdCredId': 'RD-111',
+                                'mismatchedFields': ['givenName', 'dateOfBirth'],
+                            },
+                            {
+                                'providerFirstName': 'Jane',
+                                'providerLastName': 'Smith',
+                                'providerId': '0f6d1a3c-5b3e-4c35-9c52-a1f0b9d3c111',
+                                'licenseType': 'dietitian',
+                            },
+                        ],
+                    },
+                }
+            ),
+        )
+
+    def test_cdr_validation_failure_email_has_a_template_for_every_failure_reason(self):
+        from uuid import uuid4
+
+        from cc_common.cdr_validation import CdrValidationReason
+        from cc_common.email_service_client import CDR_VALIDATION_EMAIL_TEMPLATES, CdrValidationFailedLicense
+
+        self.assertEqual({reason.value for reason in CdrValidationReason}, set(CDR_VALIDATION_EMAIL_TEMPLATES))
+        # five reasons, five different emails
+        self.assertEqual(5, len(set(CDR_VALIDATION_EMAIL_TEMPLATES.values())))
+
+        license_ = CdrValidationFailedLicense('John', 'Doe', uuid4(), 'dietitian')
+        for reason, template in CDR_VALIDATION_EMAIL_TEMPLATES.items():
+            with self.subTest(reason):
+                mock_lambda_client = MagicMock()
+                test_model = self._generate_test_model(mock_lambda_client)
+
+                # the enum member itself is accepted as well as its value
+                test_model.send_cdr_validation_failure_email(
+                    compact=TEST_COMPACT,
+                    jurisdiction=TEST_JURISDICTION,
+                    reason=CdrValidationReason(reason),
+                    licenses=[license_],
+                )
+
+                payload = json.loads(mock_lambda_client.invoke.call_args.kwargs['Payload'])
+                self.assertEqual(template, payload['template'])
+
+    def test_cdr_validation_failure_email_rejects_unusable_requests_without_invoking_the_lambda(self):
+        from uuid import uuid4
+
+        from cc_common.email_service_client import CdrValidationFailedLicense
+
+        mock_lambda_client = MagicMock()
+        test_model = self._generate_test_model(mock_lambda_client)
+        license_ = CdrValidationFailedLicense('John', 'Doe', uuid4(), 'dietitian')
+
+        with self.assertRaises(ValueError):
+            test_model.send_cdr_validation_failure_email(
+                compact=TEST_COMPACT, jurisdiction=TEST_JURISDICTION, reason='ID_NOT_FOUND', licenses=[]
+            )
+        with self.assertRaises(ValueError):
+            test_model.send_cdr_validation_failure_email(
+                compact=TEST_COMPACT, jurisdiction=TEST_JURISDICTION, reason='SOMETHING_ELSE', licenses=[license_]
+            )
+        mock_lambda_client.invoke.assert_not_called()

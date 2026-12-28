@@ -4,9 +4,11 @@ from uuid import UUID
 
 from marshmallow import ValidationError
 
-from cc_common.config import config
+from cc_common.config import config, logger
 from cc_common.data_model.schema.common import InvestigationAgainstEnum
 from cc_common.data_model.schema.data_event.api import (
+    CdrValidationRequestedEventDetailSchema,
+    CdrValidationTrigger,
     EncumbranceEventDetailSchema,
     HomeJurisdictionChangeEventDetailSchema,
     InvestigationEventDetailSchema,
@@ -20,6 +22,7 @@ from cc_common.data_model.schema.data_event.api import (
 )
 from cc_common.event_batch_writer import EventBatchWriter
 from cc_common.event_state_client import EventType
+from cc_common.exceptions import CCInternalException
 from cc_common.utils import ResponseEncoder
 
 
@@ -40,9 +43,14 @@ class EventBusClient:
         detail: dict,
         detail_type: str,
         event_batch_writer: EventBatchWriter | None = None,
+        raise_on_failed_entries: bool = False,
     ):
         """
         Publish event to the event bus, with event dateTime added
+
+        :param raise_on_failed_entries: PutEvents can succeed as a call while rejecting the entry itself (e.g. when
+            throttled). When set, a rejected entry raises rather than passing silently. An event batch writer
+            always checks this itself.
         """
         event_entry = {
             'Source': source,
@@ -55,7 +63,9 @@ class EventBusClient:
             event_batch_writer.put_event(Entry=event_entry)
         else:
             # If no event batch writer is provided, we'll use the default event bus client
-            config.events_client.put_events(Entries=[event_entry])
+            response = config.events_client.put_events(Entries=[event_entry])
+            if raise_on_failed_entries and response.get('FailedEntryCount', 0):
+                raise CCInternalException(f'Event bus rejected the {detail_type} event')
 
     def generate_license_deactivation_event(
         self, source: str, compact: str, jurisdiction: str, provider_id: UUID, license_type: str
@@ -88,6 +98,108 @@ class EventBusClient:
             'Detail': json.dumps(loaded_detail, cls=ResponseEncoder),
             'EventBusName': config.event_bus_name,
         }
+
+    @staticmethod
+    def _build_cdr_validation_requested_detail(
+        *,
+        compact: str,
+        jurisdiction: str,
+        provider_id: UUID,
+        license_type_abbreviation: str,
+        trigger: CdrValidationTrigger,
+    ) -> dict:
+        schema = CdrValidationRequestedEventDetailSchema()
+        loaded_detail = schema.load(
+            {
+                'eventTime': config.current_standard_datetime.isoformat(),
+                'compact': compact,
+                'jurisdiction': jurisdiction,
+                'providerId': str(provider_id),
+                'licenseTypeAbbreviation': license_type_abbreviation,
+                'trigger': CdrValidationTrigger(trigger).value,
+            }
+        )
+        return schema.dump(loaded_detail)
+
+    def generate_cdr_validation_requested_event(
+        self,
+        source: str,
+        compact: str,
+        jurisdiction: str,
+        provider_id: UUID,
+        license_type_abbreviation: str,
+        trigger: CdrValidationTrigger,
+    ) -> dict:
+        """
+        Generate a CDR validation requested event entry for use with batch writers.
+
+        :param source: The source of the event
+        :param compact: The compact abbreviation
+        :param jurisdiction: The jurisdiction of the license to validate
+        :param provider_id: The provider's unique identifier
+        :param license_type_abbreviation: The abbreviation of the license type to validate
+        :param trigger: The update type that requires the license to be validated
+        :returns: Event entry dict that can be used with EventBatchWriter
+        """
+        detail = self._build_cdr_validation_requested_detail(
+            compact=compact,
+            jurisdiction=jurisdiction,
+            provider_id=provider_id,
+            license_type_abbreviation=license_type_abbreviation,
+            trigger=trigger,
+        )
+        return {
+            'Source': source,
+            'DetailType': EventType.CDR_VALIDATION_REQUESTED.value,
+            'Detail': json.dumps(detail, cls=ResponseEncoder),
+            'EventBusName': config.event_bus_name,
+        }
+
+    def publish_cdr_validation_requested_event(
+        self,
+        source: str,
+        compact: str,
+        jurisdiction: str,
+        provider_id: UUID,
+        license_type_abbreviation: str,
+        trigger: CdrValidationTrigger,
+        event_batch_writer: EventBatchWriter | None = None,
+    ):
+        """Publish an event requesting that a license be validated against the external CDR service."""
+        detail = self._build_cdr_validation_requested_detail(
+            compact=compact,
+            jurisdiction=jurisdiction,
+            provider_id=provider_id,
+            license_type_abbreviation=license_type_abbreviation,
+            trigger=trigger,
+        )
+        self._publish_event(
+            source=source,
+            detail_type=EventType.CDR_VALIDATION_REQUESTED.value,
+            detail=detail,
+            event_batch_writer=event_batch_writer,
+            raise_on_failed_entries=True,
+        )
+
+    def try_publish_cdr_validation_requested_event(self, **kwargs) -> bool:
+        """
+        Request CDR validation of a license on a path where the validation must not get in the way of what the caller
+        just did (a purchase, a lifted encumbrance, ...). The action has already been committed, so a failure here
+        cannot be retried by failing the request: it is logged and False is returned. The next thing that changes the
+        license requests validation again.
+        """
+        try:
+            self.publish_cdr_validation_requested_event(**kwargs)
+        except Exception as e:  # noqa: BLE001 broad-exception-caught
+            logger.error(
+                'Failed to request CDR validation of license',
+                compact=kwargs.get('compact'),
+                jurisdiction=kwargs.get('jurisdiction'),
+                trigger=str(kwargs.get('trigger')),
+                exc_info=e,
+            )
+            return False
+        return True
 
     def publish_privilege_purchase_event(
         self,

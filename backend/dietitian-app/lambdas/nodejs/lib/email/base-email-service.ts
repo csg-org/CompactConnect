@@ -422,6 +422,37 @@ export abstract class BaseEmailService {
         report['root']['data']['childrenIds'].push(blockId);
     }
 
+    /**
+     * Inserts a block of raw HTML, such as a table. The HTML is rendered exactly as given, so the caller must escape
+     * anything that did not come from this code (e.g. names from an upload).
+     */
+    protected insertHtml(report: TReaderDocument, contents: string, styleOverrides: Record<string, unknown> = {}) {
+        const blockId = `block-${crypto.randomUUID()}`;
+
+        report[blockId] = {
+            'type': 'Html',
+            'data': {
+                'style': {
+                    'fontSize': 14,
+                    'color': '#09122B',
+                    'textAlign': 'left',
+                    'padding': {
+                        'top': 0,
+                        'bottom': 0,
+                        'right': 40,
+                        'left': 40
+                    },
+                    ...styleOverrides
+                },
+                'props': {
+                    'contents': contents
+                }
+            }
+        };
+
+        report['root']['data']['childrenIds'].push(blockId);
+    }
+
     protected insertTuple(report: TReaderDocument, keyText: string, valueText: string) {
         const containerBlockId = `block-${crypto.randomUUID()}`;
         const keyBlockId = `block-${crypto.randomUUID()}`;

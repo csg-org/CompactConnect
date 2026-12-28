@@ -414,6 +414,50 @@ class TestPostPurchasePrivileges(TstFunction):
 
     @patch('handlers.privileges.PurchaseClient')
     @patch('handlers.privileges.config.event_bus_client', autospec=True)
+    def test_post_purchase_privileges_requests_cdr_validation_of_home_state_license(
+        self,
+        mock_event_bus,
+        mock_purchase_client_constructor,
+    ):
+        from cc_common.data_model.schema.data_event.api import CdrValidationTrigger
+        from handlers.privileges import post_purchase_privileges
+
+        self._when_purchase_client_successfully_processes_request(mock_purchase_client_constructor)
+
+        event = self._when_testing_provider_user_event_with_custom_claims()
+        event['body'] = _generate_test_request_body()
+
+        post_purchase_privileges(event, self.mock_context)
+        mock_event_bus.try_publish_cdr_validation_requested_event.assert_called_once_with(
+            source='org.compactconnect.purchases',
+            compact='diet',
+            jurisdiction='oh',
+            provider_id='89a6377e-c3a5-40e5-bca5-317ec854c570',
+            license_type_abbreviation='diet',
+            trigger=CdrValidationTrigger.PRIVILEGE_PURCHASE,
+        )
+
+    @patch('handlers.privileges.PurchaseClient')
+    @patch('handlers.privileges.config.event_bus_client', autospec=True)
+    def test_post_purchase_privileges_does_not_request_cdr_validation_when_purchase_fails(
+        self,
+        mock_event_bus,
+        mock_purchase_client_constructor,
+    ):
+        from handlers.privileges import post_purchase_privileges
+
+        mock_purchase_client_constructor.return_value.process_charge_for_licensee_privileges.side_effect = (
+            CCFailedTransactionException('declined')
+        )
+
+        event = self._when_testing_provider_user_event_with_custom_claims()
+        event['body'] = _generate_test_request_body()
+
+        post_purchase_privileges(event, self.mock_context)
+        mock_event_bus.try_publish_cdr_validation_requested_event.assert_not_called()
+
+    @patch('handlers.privileges.PurchaseClient')
+    @patch('handlers.privileges.config.event_bus_client', autospec=True)
     def test_post_purchase_privileges_kicks_off_privilege_issued_event(
         self,
         mock_event_bus,
