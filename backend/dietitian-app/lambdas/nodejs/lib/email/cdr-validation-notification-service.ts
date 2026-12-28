@@ -38,7 +38,7 @@ const NO_VALUE = '\u2014';
 
 // An email lists at most this many licenses. When there are more, the email lists the first of them and attaches a
 // CSV file of all of them, so a large upload does not make an email too long to read (or for mail clients to show).
-const MAX_TABLE_ROWS = 50;
+const MAX_TABLE_ROWS = 10;
 
 const REMEDIATION_TEXT = 'To correct this, please upload the license again with the correct Registered Dietitian ' +
     'credential ID (rdCredId). If this license is validated through another process, upload it with ' +
@@ -192,7 +192,7 @@ export class CdrValidationNotificationService extends BaseEmailService {
         const tooManyForTable = licenses.length > MAX_TABLE_ROWS;
         const closingText = (tooManyForTable
             ? `Only the first ${MAX_TABLE_ROWS} of the ${licenses.length} licenses are listed above. ` +
-                'All of them, including their license types, are in the attached CSV file.\n\n'
+                'All of them are in the attached CSV file.\n\n'
             : '') +
             `${REMEDIATION_TEXT}\n\n` +
             `This message was sent because of a license uploaded to the ${compactConfig.compactName} compact.`;

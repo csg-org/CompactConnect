@@ -2477,25 +2477,25 @@ describe('EmailNotificationServiceLambda', () => {
 
             const sentRawHtml = (): string => sentParts()[0].body;
 
-            it('should send only a table when there are 50 licenses', async () => {
+            it('should send only a table when there are 10 licenses', async () => {
                 mockJurisdictionWithOperationsEmails(['ops@example.com']);
 
                 await lambda.handler(
-                    buildEvent('cdrValidationIdNotFound', Array.from({ length: 50 }, (_, i) => licenseNumber(i))),
+                    buildEvent('cdrValidationIdNotFound', Array.from({ length: 10 }, (_, i) => licenseNumber(i))),
                     {} as any
                 );
 
                 const html = sentHtml();
 
-                expect(tableCells(html)).toHaveLength(50);
+                expect(tableCells(html)).toHaveLength(10);
                 expect(html).not.toContain('attached CSV');
             });
 
-            it('should list the first 50 and attach a CSV of all of them when there are more', async () => {
+            it('should list the first 10 and attach a CSV of all of them when there are more', async () => {
                 mockJurisdictionWithOperationsEmails(['ops@example.com']);
 
                 await lambda.handler(
-                    buildEvent('cdrValidationDetailsMismatch', Array.from({ length: 51 }, (_, i) => licenseNumber(i))),
+                    buildEvent('cdrValidationDetailsMismatch', Array.from({ length: 11 }, (_, i) => licenseNumber(i))),
                     {} as any
                 );
 
@@ -2506,16 +2506,16 @@ describe('EmailNotificationServiceLambda', () => {
                 expect(lines[0]).toBe(
                     '\uFEFF"First Name","Last Name","Credential ID","Provider ID","License type","Discrepancy"'
                 );
-                expect(lines).toHaveLength(52);
-                expect(lines[51]).toBe('"First50","Last50","RD-50","provider-50","dietitian","Last Name"');
-                expect(sentRawHtml()).toContain('Only the first 50 of the 51 licenses are listed above');
+                expect(lines).toHaveLength(12);
+                expect(lines[11]).toBe('"First10","Last10","RD-10","provider-10","dietitian","Last Name"');
+                expect(sentRawHtml()).toContain('Only the first 10 of the 11 licenses are listed above');
             });
 
             it('should have the license type, but no discrepancy, in the CSV of the id emails', async () => {
                 mockJurisdictionWithOperationsEmails(['ops@example.com']);
 
                 await lambda.handler(
-                    buildEvent('cdrValidationIdInvalid', Array.from({ length: 51 }, (_, i) => licenseNumber(i))),
+                    buildEvent('cdrValidationIdInvalid', Array.from({ length: 11 }, (_, i) => licenseNumber(i))),
                     {} as any
                 );
 
@@ -2527,7 +2527,7 @@ describe('EmailNotificationServiceLambda', () => {
 
             it('should stop a value from an upload from running as a formula in a spreadsheet', async () => {
                 mockJurisdictionWithOperationsEmails(['ops@example.com']);
-                const licenses = Array.from({ length: 51 }, (_, i) => licenseNumber(i));
+                const licenses = Array.from({ length: 11 }, (_, i) => licenseNumber(i));
 
                 licenses[0] = {
                     ...licenses[0],

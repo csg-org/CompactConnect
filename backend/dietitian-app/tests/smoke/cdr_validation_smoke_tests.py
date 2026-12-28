@@ -19,7 +19,7 @@ Cases:
                         differ                                       (givenName, dateOfBirth)
   valid                 A valid id whose details match (control)  -> VALID, and no email is sent
   many_licenses         60 licenses uploaded together, none with  -> INVALID / ID_NOT_UPLOADED for each, in one
-                        an rdCredId                                  email that lists the first 50 and attaches a
+                        an rdCredId                                  email that lists the first 10 and attaches a
                                                                      CSV of all 60
 
 Requirements:
@@ -31,7 +31,7 @@ Requirements:
 
 The many_licenses case is the only one that sends CDR no requests and that uploads many licenses, so it takes a little
 longer. It needs the listener to batch all 60 together (it waits up to 60 seconds to fill a batch). If it does not,
-you get two smaller emails and no CSV: run the case again.
+you get smaller emails, and the CSV of all 60 may be missing: run the case again.
 
 For the duration of the run the test jurisdiction's operations team emails are set to the address you pass in; the
 original list is put back at the end, even if a case fails.
@@ -224,7 +224,7 @@ CASES = [
 
 # The email lists this many licenses before it attaches a CSV of all of them (MAX_TABLE_ROWS in the email service), so
 # a case needs more than this to get the CSV
-EMAIL_TABLE_ROWS = 50
+EMAIL_TABLE_ROWS = 10
 MANY_LICENSES = 60
 MANY_LICENSES_CASE = 'many_licenses'
 MANY_LICENSES_EMAIL_SUBJECT = f'Licenses uploaded without a credential ID ({MANY_LICENSES} licenses)'
