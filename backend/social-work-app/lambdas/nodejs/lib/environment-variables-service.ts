@@ -6,6 +6,7 @@ export class EnvironmentVariablesService {
     private readonly fromAddressVariable = 'FROM_ADDRESS';
     private readonly debugVariable = 'DEBUG';
     private readonly transactionReportsBucketNameVariable = 'TRANSACTION_REPORTS_BUCKET_NAME';
+    private readonly invoiceReportsBucketNameVariable = 'INVOICE_REPORTS_BUCKET_NAME';
     private readonly userPoolTypeVariable = 'USER_POOL_TYPE';
     private readonly environmentNameVariable = 'ENVIRONMENT_NAME';
 
@@ -39,6 +40,10 @@ export class EnvironmentVariablesService {
 
     public getTransactionReportsBucketName() {
         return this.getEnvVar(this.transactionReportsBucketNameVariable);
+    }
+
+    public getInvoiceReportsBucketName() {
+        return this.getEnvVar(this.invoiceReportsBucketNameVariable);
     }
 
     public getUserPoolType() {

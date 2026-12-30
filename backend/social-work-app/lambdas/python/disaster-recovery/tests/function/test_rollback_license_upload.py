@@ -1511,3 +1511,25 @@ class TestRollbackLicenseUpload(TstFunction):
         skipped_detail = results_data['skippedProviderDetails'][0]
         self.assertEqual(self.provider_id, skipped_detail['providerId'])
         self.assertIn('Manual review required', skipped_detail['reason'])
+
+    def test_rollback_removes_invoice_charges_created_by_the_rolled_back_upload(self):
+        from handlers.rollback_license_upload import rollback_license_upload
+
+        self._when_provider_had_license_created_from_upload()
+        key = {
+            'pk': f'{self.compact}#PROVIDER#{self.provider_id}',
+            'sk': f'{self.compact}#PROVIDER#invoice/{self.license_jurisdiction}/{self.default_upload_datetime.date()}#',
+        }
+        self._provider_table.put_item(
+            Item={
+                **key,
+                'type': 'invoiceCharge',
+                'jurisdiction': self.license_jurisdiction,
+                'createDate': self.default_upload_datetime.isoformat(),
+            }
+        )
+
+        result = rollback_license_upload(self._generate_test_event(), Mock())
+
+        self.assertEqual('COMPLETE', result['rollbackStatus'])
+        self.assertNotIn('Item', self._provider_table.get_item(Key=key))

@@ -81,6 +81,8 @@ Some smoke tests create their own practitioner data via the state API (for examp
    - `CC_TEST_SSN_DYNAMO_TABLE_NAME`: DynamoDB table name for SSN data
    - `CC_TEST_STAFF_USER_INACTIVITY_LAMBDA_NAME`: Function name of the staff user inactivity handler, used by
      `staff_user_inactivity_smoke_tests.py` (found in the `StaffUserInactivityStack`)
+   - `CC_TEST_INVOICE_REPORTER_LAMBDA_NAME` and `CC_TEST_INVOICE_REPORTS_BUCKET_NAME`: used by
+     `invoice_report_smoke_tests.py` (found in the `ReportingStack` and `PersistentStack`)
 
 3. **Important:** Never commit `smoke_tests_env.json` to version control. It contains sensitive credentials and should be in `.gitignore`.
 

@@ -50,6 +50,7 @@ class ProviderTable(Table):
         self.license_gsi_name = 'licenseGSI'
         self.license_upload_date_gsi_name = 'licenseUploadDateGSI'
         self.license_number_gsi_name = 'licenseNumberGSI'
+        self.invoice_month_gsi_name = 'invoiceMonthGSI'
 
         self.add_global_secondary_index(
             index_name=self.provider_fam_giv_mid_index_name,
@@ -95,6 +96,13 @@ class ProviderTable(Table):
                 'providerId',
                 'ssnLastFour',
             ],
+        )
+        # Sparse index of invoice charges by the month they are billed in
+        self.add_global_secondary_index(
+            index_name=self.invoice_month_gsi_name,
+            partition_key=Attribute(name='invoiceMonthGSIPK', type=AttributeType.STRING),
+            sort_key=Attribute(name='invoiceMonthGSISK', type=AttributeType.STRING),
+            projection_type=ProjectionType.ALL,
         )
         # Set up backup plan
         backup_enabled = environment_context['backup_enabled']

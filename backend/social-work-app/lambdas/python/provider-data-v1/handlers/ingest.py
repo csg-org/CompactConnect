@@ -4,6 +4,12 @@ from copy import deepcopy
 
 from boto3.dynamodb.types import TypeSerializer
 from cc_common.config import config, logger
+from cc_common.data_model.invoice_billing import (
+    RENEWAL,
+    billable_charges,
+    build_charge_record,
+    is_qualified,
+)
 from cc_common.data_model.provider_record_util import ProviderRecordType, ProviderRecordUtility, ProviderUserRecords
 from cc_common.data_model.schema import LicenseRecordSchema
 from cc_common.data_model.schema.common import (
@@ -368,13 +374,117 @@ def ingest_license_message(message: dict):
                     dynamo_transactions=dynamo_transactions,
                 )
 
+            previous_license = existing_license_data.to_dict() if existing_license_data is not None else None
+            existing_charges = provider_user_records.get_invoice_charge_records() if provider_user_records else []
+            # Recorded with the license, so a failed write can never leave one without the other
+            for charge_record in _due_invoice_charges(
+                posted_license=posted_license_record,
+                previous_license=previous_license,
+                license_records=known_licenses,
+                existing_charges=existing_charges,
+            ):
+                dynamo_transactions.append(
+                    {
+                        'Put': {
+                            'TableName': config.provider_table_name,
+                            'Item': TypeSerializer().serialize(charge_record)['M'],
+                        }
+                    }
+                )
+
             # Write the records together as a transaction that succeeds or fails as one, to ensure consistency
             config.dynamodb_client.transact_write_items(TransactItems=dynamo_transactions)
+
+            _record_charges_missed_by_concurrent_ingest(
+                posted_license=posted_license_record,
+                previous_license=previous_license,
+            )
 
             # We'll save our events until after the transaction is written, to ensure consistency
             with EventBatchWriter(config.events_client) as event_writer:
                 for event in data_events:
                     event_writer.put_event(Entry=event)
+
+
+def _due_invoice_charges(
+    *,
+    posted_license: dict,
+    previous_license: dict | None,
+    license_records: list[dict],
+    existing_charges: list[dict],
+) -> list[dict]:
+    """
+    The invoice charge records this upload makes due, in any state: an upload can change which state is home.
+
+    :param posted_license: the uploaded license
+    :param previous_license: the same license before this upload, if it existed
+    :param license_records: all of the person's licenses, including the uploaded one
+    :param existing_charges: the charges already recorded for the person
+    """
+    as_of = config.expiration_resolution_date
+    posted_key = (posted_license['jurisdiction'], posted_license['licenseType'], posted_license['licenseScope'])
+    previous_records = [
+        record
+        for record in license_records
+        if (record['jurisdiction'], record['licenseType'], record['licenseScope']) != posted_key
+    ]
+    if previous_license is not None:
+        previous_records.append(previous_license)
+
+    records = []
+    for charge in billable_charges(license_records, existing_charges, as_of, previous_records):
+        if charge['category'] == RENEWAL:
+            trigger = 'renewal'
+        elif previous_license is not None and not is_qualified(previous_license, as_of):
+            trigger = 'eligibilityChange'
+        elif posted_license['licenseScope'] == LicenseScopeEnum.SINGLE_STATE.value:
+            trigger = 'singleStateUpload'
+        else:
+            trigger = 'multiStateUpload'
+
+        today = config.current_standard_datetime.date()
+        logger.info('Recording invoice charge', trigger=trigger, category=charge['category'])
+        records.append(
+            build_charge_record(
+                compact=posted_license['compact'],
+                provider_id=posted_license['providerId'],
+                charge=charge,
+                license_records=license_records,
+                trigger=trigger,
+                privilege_date=today,
+                billing_month=today.strftime('%Y-%m'),
+            )
+        )
+    return records
+
+
+def _record_charges_missed_by_concurrent_ingest(*, posted_license: dict, previous_license: dict | None):
+    """
+    Check again now that the license is saved.
+
+    Two licenses of a pair ingested at the same moment each read the records without the other, so neither
+    records the charge with its own write. Whichever saves last sees both here.
+    """
+    as_of = config.expiration_resolution_date
+    if previous_license is not None and (
+        previous_license['dateOfExpiration'] == posted_license['dateOfExpiration']
+        and is_qualified(previous_license, as_of) == is_qualified(posted_license, as_of)
+    ):
+        # Nothing about this license that a charge depends on has changed
+        return
+
+    provider_user_records = config.data_client.get_provider_user_records(
+        compact=posted_license['compact'],
+        provider_id=posted_license['providerId'],
+        consistent_read=True,
+    )
+    for charge_record in _due_invoice_charges(
+        posted_license=posted_license,
+        previous_license=previous_license,
+        license_records=[record.to_dict() for record in provider_user_records.get_license_records()],
+        existing_charges=provider_user_records.get_invoice_charge_records(),
+    ):
+        config.provider_table.put_item(Item=charge_record)
 
 
 def _check_for_multi_state_single_state_eligibility_validation_error(

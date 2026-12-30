@@ -178,6 +178,16 @@ The system uses the `licenseUploadDateGSI` Global Secondary Index to efficiently
 
 The system queries each month in the time range and collects unique provider IDs.
 
+### Invoice Charges
+
+Reverting a provider also deletes the invoice charges recorded for that state since the start of the rollback window,
+so the corrected upload is billed again. Skipped providers keep their charges.
+
+Rollback does not change an invoice that was already emailed. To find the billing difference, run the invoice reporter
+again for that billing month (`bin/generate_invoice_report.py`) and compare the new zip with the one that was emailed.
+Each run is a separate object, with the UTC run time in its name:
+`compact/{compact}/reports/invoices/{YYYY}/{MM}/invoice-{YYYY-MM}-run-{YYYY-MM-DDTHHMMSSZ}.zip`
+
 ### Event Publishing
 
 For each successfully reverted provider, the system publishes events to the EventBridge event bus:

@@ -17,6 +17,7 @@ pip-compile --no-emit-index-url --upgrade --no-strip-extras lambdas/python/disas
 pip-compile --no-emit-index-url --upgrade --no-strip-extras lambdas/python/provider-data-v1/requirements-dev.in
 pip-compile --no-emit-index-url --upgrade --no-strip-extras lambdas/python/provider-data-v1/requirements.in
 pip-compile --no-emit-index-url --upgrade --no-strip-extras lambdas/python/search/requirements-dev.in
+pip-compile --no-emit-index-url --upgrade --no-strip-extras lambdas/python/reporting/requirements.in
 pip-compile --no-emit-index-url --upgrade --no-strip-extras lambdas/python/search/requirements.in
 pip-compile --no-emit-index-url --upgrade --no-strip-extras lambdas/python/staff-user-pre-token/requirements-dev.in
 pip-compile --no-emit-index-url --upgrade --no-strip-extras lambdas/python/staff-user-pre-token/requirements.in

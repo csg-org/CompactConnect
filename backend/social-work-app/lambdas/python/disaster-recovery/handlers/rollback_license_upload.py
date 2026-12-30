@@ -808,6 +808,15 @@ def _build_and_execute_revert_transactions(
         earliest_provider_update = eligible_provider_updates_in_window[0]
         provider_revert_target = ProviderData.create_new(earliest_provider_update.previous)
 
+    # Invoice charges recorded for this state since the window opened came from the licenses being
+    # rolled back. Later unrelated changes make the provider ineligible below, so none are removed then.
+    for charge in provider_records.get_invoice_charge_records():
+        if (
+            charge['jurisdiction'] == jurisdiction
+            and datetime.fromisoformat(charge['createDate']) >= upload_window_start_datetime
+        ):
+            add_delete(charge['pk'], charge['sk'], update_record=False)
+
     # Check if provider is ineligible for rollback
     if ineligible_updates:
         logger.info(
