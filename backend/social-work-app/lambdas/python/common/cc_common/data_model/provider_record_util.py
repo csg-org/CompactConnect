@@ -32,6 +32,8 @@ class ProviderRecordType(StrEnum):
     LICENSE_UPDATE = 'licenseUpdate'
     ADVERSE_ACTION = 'adverseAction'
     INVESTIGATION = 'investigation'
+    INVOICE_CHARGE = 'invoiceCharge'
+    INGEST_VERSION = 'ingestVersion'
 
 
 # The following update event types are used during events which caused
@@ -255,6 +257,9 @@ class ProviderUserRecords:
         self._provider_records: list[ProviderData] = []
         self._provider_update_records: list[ProviderUpdateData] = []
         self._license_update_records: list[LicenseUpdateData] = []
+        # Invoice charges have no data class; they are kept as stored
+        self._invoice_charge_records: list[dict] = []
+        self._ingest_version: int | None = None
 
         # Convert records once during initialization (skip privilege/privilegeUpdate; no longer stored)
         for record in provider_records:
@@ -271,9 +276,20 @@ class ProviderUserRecords:
                 self._provider_update_records.append(ProviderUpdateData.from_database_record(record))
             elif record_type == ProviderRecordType.LICENSE_UPDATE:
                 self._license_update_records.append(LicenseUpdateData.from_database_record(record))
+            elif record_type == ProviderRecordType.INVOICE_CHARGE:
+                self._invoice_charge_records.append(record)
+            elif record_type == ProviderRecordType.INGEST_VERSION:
+                self._ingest_version = int(record['version'])
             else:
                 # log the warning, but continue with initialization
                 logger.warning('Unrecognized record type found.', record_type=record_type)
+
+    def get_ingest_version(self) -> int | None:
+        """How many license uploads have been saved for this provider, or None if none are counted yet."""
+        return self._ingest_version
+
+    def get_invoice_charge_records(self) -> list[dict]:
+        return list(self._invoice_charge_records)
 
     def get_specific_license_record(
         self, jurisdiction: str, license_abbreviation: str, license_scope: str

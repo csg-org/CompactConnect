@@ -1511,3 +1511,61 @@ class TestRollbackLicenseUpload(TstFunction):
         skipped_detail = results_data['skippedProviderDetails'][0]
         self.assertEqual(self.provider_id, skipped_detail['providerId'])
         self.assertIn('Manual review required', skipped_detail['reason'])
+
+    def _put_invoice_charge(self, jurisdiction, *, uploaded_by, created):
+        key = {
+            'pk': f'{self.compact}#PROVIDER#{self.provider_id}',
+            'sk': f'{self.compact}#PROVIDER#invoice/{jurisdiction}/{uploaded_by}/{created.isoformat()}#',
+        }
+        self._provider_table.put_item(
+            Item={
+                **key,
+                'type': 'invoiceCharge',
+                'jurisdiction': jurisdiction,
+                'uploadJurisdiction': uploaded_by,
+                'createDate': created.isoformat(),
+            }
+        )
+        return key
+
+    def _exists(self, key):
+        return 'Item' in self._provider_table.get_item(Key=key)
+
+    def test_rollback_removes_only_the_invoice_charges_its_uploads_made_due(self):
+        from handlers.rollback_license_upload import rollback_license_upload
+
+        # A license from before the window, so the provider remains after the rollback
+        self._when_provider_had_license_updated_from_upload()
+        in_window = self.default_upload_datetime
+        own_state = self.license_jurisdiction
+        same_state = self._put_invoice_charge(own_state, uploaded_by=own_state, created=in_window)
+        other_state = self._put_invoice_charge('ne', uploaded_by=own_state, created=in_window)
+        caused_elsewhere = self._put_invoice_charge(own_state, uploaded_by='ne', created=in_window)
+        later = self._put_invoice_charge(own_state, uploaded_by=own_state, created=in_window + timedelta(days=30))
+
+        result = rollback_license_upload(self._generate_test_event(), Mock())
+
+        self.assertEqual('COMPLETE', result['rollbackStatus'])
+        self.assertFalse(self._exists(same_state))
+        self.assertFalse(self._exists(other_state))
+        self.assertTrue(self._exists(caused_elsewhere))
+        self.assertTrue(self._exists(later))
+
+    def test_rollback_of_a_new_provider_also_removes_its_bookkeeping_records(self):
+        from handlers.rollback_license_upload import rollback_license_upload
+
+        self._when_provider_had_license_created_from_upload()
+        key = {
+            'pk': f'{self.compact}#PROVIDER#{self.provider_id}',
+            'sk': f'{self.compact}#PROVIDER#ingest-version#',
+        }
+        self._provider_table.put_item(Item={**key, 'type': 'ingestVersion', 'version': 2})
+        # With no license left, a charge has nothing to bill, whichever upload it names
+        orphaned = self._put_invoice_charge('ne', uploaded_by='ne', created=self.default_upload_datetime)
+
+        result = rollback_license_upload(self._generate_test_event(), Mock())
+
+        self.assertEqual('COMPLETE', result['rollbackStatus'])
+        self.assertEqual(1, result['providersReverted'])
+        self.assertFalse(self._exists(key))
+        self.assertFalse(self._exists(orphaned))

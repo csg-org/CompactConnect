@@ -80,6 +80,14 @@ class _Config:
     def staff_user_inactivity_lambda_name(self):
         return os.environ['CC_TEST_STAFF_USER_INACTIVITY_LAMBDA_NAME']
 
+    @property
+    def invoice_reporter_lambda_name(self):
+        return os.environ['CC_TEST_INVOICE_REPORTER_LAMBDA_NAME']
+
+    @property
+    def invoice_reports_bucket_name(self):
+        return os.environ['CC_TEST_INVOICE_REPORTS_BUCKET_NAME']
+
     @cached_property
     def cognito_client(self):
         return boto3.client('cognito-idp')

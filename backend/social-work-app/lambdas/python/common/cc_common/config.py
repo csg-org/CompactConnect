@@ -245,6 +245,18 @@ class _Config:
         return os.environ['LICENSE_GSI_NAME']
 
     @property
+    def invoice_month_index_name(self):
+        return os.environ['INVOICE_MONTH_INDEX_NAME']
+
+    @property
+    def invoice_reports_bucket_name(self):
+        return os.environ['INVOICE_REPORTS_BUCKET_NAME']
+
+    @property
+    def fee_per_license(self):
+        return os.environ.get('FEE_PER_LICENSE', '20')
+
+    @property
     def license_number_gsi_name(self):
         return os.environ['LICENSE_NUMBER_GSI_NAME']
 
