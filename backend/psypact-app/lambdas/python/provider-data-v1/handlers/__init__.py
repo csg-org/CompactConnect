@@ -19,7 +19,7 @@ def get_provider_information(compact: str, provider_id: str, *, is_public_respon
     :return: Provider profile information.
     """
     # Collect all main provider records and privilege update records, which are included in tier one.
-    # install() replaces this singleton with PsypactConfig before the handler runs.
+    # bind_psypact_schemas_and_config() replaces this singleton with PsypactConfig before the handler runs.
     # The local cc_common config still builds ProviderUserRecords, which has no authorizations.
     from common_lambdas.config import config as runtime_config
 

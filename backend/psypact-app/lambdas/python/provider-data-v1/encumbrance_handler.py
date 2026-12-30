@@ -1,7 +1,7 @@
 def encumbrance_handler(*args, **kwargs):
-    from cc_common.runtime import bind_runtime_config, install
+    from cc_common.runtime import bind_psypact_schemas_and_config, bind_runtime_config
 
-    install()
+    bind_psypact_schemas_and_config()
     from handlers import encumbrance as encumbrance
 
     bind_runtime_config(encumbrance)

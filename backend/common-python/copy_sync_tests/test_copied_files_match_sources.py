@@ -33,8 +33,8 @@ from copy_sync_tests.copied_file_text import (
 # Cosmetology. Method-body checks live in test_provider_registration_rules.py.
 WHOLE_FILE_COMPARE_EXCLUSIONS: frozenset[str] = frozenset(
     {
-        'common_lambdas/data_model/jcc_data_client_mixin.py',
-        'common_lambdas/provider_registration.py',
+        'compact-connect/common_lambdas/data_model/jcc_data_client_mixin.py',
+        'compact-connect/common_lambdas/provider_registration.py',
     }
 )
 

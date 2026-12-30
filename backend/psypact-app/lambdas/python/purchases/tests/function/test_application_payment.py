@@ -319,13 +319,13 @@ class TestApplicationPayment(TestCase):
         request_id = self.config.application_transition_service.submit_or_transition.call_args.args[4]
         UUID(request_id)
 
-    def test_entry_installs_runtime_and_calls_the_handler(self):
+    def test_entry_binds_runtime_and_calls_the_handler(self):
         with (
-            patch('cc_common.runtime.install') as install,
+            patch('cc_common.runtime.bind_psypact_schemas_and_config') as bind,
             patch('handlers.application_payment.post_application_payment', return_value={'ok': True}) as handler,
         ):
             from post_application_payment import post_application_payment as entry
 
             self.assertEqual({'ok': True}, entry({}, None))
-        install.assert_called_once()
+        bind.assert_called_once()
         handler.assert_called_once()

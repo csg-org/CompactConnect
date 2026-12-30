@@ -42,13 +42,10 @@ TEST_DIRS = (
 
 
 def _suite_pythonpath(test_dir: str) -> str | None:
-    """PsyPACT common has to come before common-python so this app's cc_common wins."""
+    """Keep lambdas/python/common on sys.path so tests can import cc_common."""
     parts: list[str] = []
     if test_dir != 'lambdas/python/common' and 'python' in test_dir:
         parts.append(str(APP_DIR / 'lambdas/python/common'))
-    common_python = APP_DIR.parent / 'common-python'
-    if common_python.is_dir():
-        parts.append(str(common_python))
     existing = os.environ.get('PYTHONPATH')
     if existing:
         parts.append(existing)

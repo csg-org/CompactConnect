@@ -1,17 +1,12 @@
 import json
 import os
-import sys
-from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock
 
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
-# backend/common-python is the git source of truth. CDK copies common_lambdas into this
-# directory at synth time for the Lambda layer; that copy is gitignored.
-_COMMON_PYTHON = Path(__file__).resolve().parents[5] / 'common-python'
-if _COMMON_PYTHON.is_dir() and str(_COMMON_PYTHON) not in sys.path:
-    sys.path.insert(0, str(_COMMON_PYTHON))
+# common_lambdas comes from the installed common-lambdas package.
+# Keep this directory on sys.path so PSYPACT cc_common is imported from here.
 
 # Copied provider, adverse-action, and compact schemas validate jurisdiction at class
 # creation. Fixtures use ne and ky as well as oh, so this list has to be in place

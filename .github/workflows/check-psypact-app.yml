@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - backend/psypact-app/**
+      - backend/common-python/**
 
 env:
   AWS_REGION : "us-east-1"
@@ -131,11 +132,14 @@ jobs:
         # Runner image ships pip 25.3; Upgrade to 26.2+ for the fixes to CVE-2026-3219 and PYSEC-2026-3721.
         run: pip install --upgrade 'pip>=26.2'
 
+      - name: Build common-lambdas wheel
+        run: "cd backend/psypact-app; bin/prepare_common_lambdas.sh"
+
       - name: Install dependencies
-        run: "cd backend/psypact-app/lambdas/python/purchases; pip install -r requirements.txt"
+        run: "cd backend/psypact-app/lambdas/python/purchases; pip install --find-links ../../../../common-python/dist -r requirements.txt"
 
       - name: Install dev dependencies
-        run: "cd backend/psypact-app/lambdas/python/purchases; pip install -r requirements-dev.txt"
+        run: "cd backend/psypact-app/lambdas/python/purchases; pip install --find-links ../../../../common-python/dist -r requirements-dev.txt"
 
       - name: Lint Code
         run: "cd backend/psypact-app/lambdas/python/purchases; ruff check $(git ls-files '*.py')"
@@ -149,7 +153,8 @@ jobs:
         # compacts and stays out of this job.
         run: |
           cd backend/psypact-app/lambdas/python/purchases
-          PYTHONPATH=../common:../../../../common-python:../../../../common-python/lambdas/purchases \
+          PURCHASES_SHARED=$(python3 -c "from common_lambdas_paths import lambdas_dir; print(lambdas_dir() / 'purchases')")
+          PYTHONPATH=../common:"$PURCHASES_SHARED" \
             pytest tests \
             --cov=handlers.application_fees \
             --cov=handlers.application_payment \

@@ -1,6 +1,7 @@
 [build-system]
 requires = ["setuptools>=61"]
-build-backend = "setuptools.build_meta"
+build-backend = "build_backend"
+backend-path = ["."]
 
 [project]
 name = "common-lambdas"
@@ -12,5 +13,11 @@ dependencies = [
 ]
 
 [tool.setuptools.packages.find]
-where = ["."]
-include = ["common_lambdas*"]
+where = [".assembled"]
+include = ["common_lambdas*", "common_test*", "common_smoke_test*", "common_lambdas_paths*"]
+
+[tool.setuptools.package-dir]
+"" = ".assembled"
+
+[tool.setuptools.package-data]
+common_lambdas_paths = ["lambdas/**/*"]

@@ -10,7 +10,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 JCC_DATA_CLIENT = REPO_ROOT / 'backend/compact-connect/lambdas/python/common/cc_common/data_model/data_client.py'
 COSMO_DATA_CLIENT = REPO_ROOT / 'backend/cosmetology-app/lambdas/python/common/cc_common/data_model/data_client.py'
-DEST = REPO_ROOT / 'backend/common-python/common_lambdas/data_model/jcc_data_client_mixin.py'
+DEST = REPO_ROOT / 'backend/common-python/compact-connect/common_lambdas/data_model/jcc_data_client_mixin.py'
 
 ROOT_METHODS = {
     'update_provider_home_state_jurisdiction',

@@ -1,15 +1,26 @@
 # Common Python
 
-This directory is the only git source of truth for shared Python used by PSYPACT:
+This directory is the git source of truth for shared Python used by PSYPACT.
 
-- `common_lambdas/` — common layer (Cosmetology copies, JCC mixins, PSYPACT wrappers)
-- `lambdas/` — copied lambda packages PSYPACT deploys with `PythonFunction(shared=True)`
-- `lambdas/common/tests/resources/` — Cosmetology (plus JCC military) fixtures so copied lambda tests keep their `../common/tests/resources` paths
+Copied files live in origin directories:
 
-PsyPact is currently the only consumer. Do not commit `common_lambdas` under `psypact-app/lambdas/`. At CDK synth,
-`PythonCommonLayerVersions(include_shared_python=True)` copies `common_lambdas/` into `lambdas/python/common/` so the
-common Lambda layer can bundle it. That copy is gitignored.
+- `cosmetology-app/` — copies from `backend/cosmetology-app`
+- `compact-connect/` — copies from `backend/compact-connect`
 
-PsyPact tests import `common_lambdas` by putting this directory on `sys.path` (the same approach used for `common-cdk`).
+Uncopied shared modules stay at this root, including `common_lambdas/__init__.py` and `common_lambdas/schema/license.py`.
+
+`bin/assemble_runtime.py` merges those trees into the gitignored `.assembled/` directory. Copy-sync tests and `test_no_duplicate_shared_files.py` still read that assembled tree.
+
+## Package build
+
+`bin/build_and_install.sh` assembles `.assembled/`, builds the `common-lambdas` `0.1.0` wheel and sdist into gitignored `dist/`, and installs that wheel. The wheel and sdist contain the assembled runtime layout only:
+
+- import packages `common_lambdas`, `common_test`, and `common_smoke_test`
+- `common_lambdas_paths`, which returns installed `lambdas/` and fixture paths
+- `lambdas/` package data, including `lambdas/common/tests/resources/`
+
+Origin directories stay git source layout. They are not import roots. The build backend assembles before packaging, so `python -m build` and a later sdist produce the same installed files as the local wheel.
+
+PsyPact pins `common-lambdas==0.1.0` and installs that wheel with the other Python dependencies. Until the package is public, install commands pass `--find-links` to `dist/`. Wrappers call `bind_psypact_schemas_and_config()` before importing a shared handler. CDK copies `lambdas/` from the installed package into each Lambda zip, then overlays the PSYPACT directory. The common layer pip-installs `lambdas/python/common/requirements.txt`. While the wheel is local, synth copies it into that layer entry and requirements use `--find-links .`.
 
 Copied-file drift vs Cosmetology/JCC sources is checked by the tests in `copy_sync_tests/` (see that directory's README). Treat those copies like a semantically versioned package: do not change a file unless the change is backwards compatible with existing usages. Each backend project's `bin/run_tests.sh` and CodePipeline synth run the copy-sync suite.

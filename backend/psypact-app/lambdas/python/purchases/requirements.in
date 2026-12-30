@@ -1,4 +1,5 @@
 # common requirements are managed in the common-python requirements.in file
 authorizenet>=1.1.6, <2
+common-lambdas==0.1.0
 # explicitly setting this transitive dependency to pick vulnerability patch
 urllib3>=2.7.0, <3

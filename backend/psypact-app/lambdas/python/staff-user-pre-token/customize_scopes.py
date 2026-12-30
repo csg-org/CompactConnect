@@ -1,7 +1,7 @@
 def customize_scopes(*args, **kwargs):
-    from cc_common.runtime import install
+    from cc_common.runtime import bind_psypact_schemas_and_config
 
-    install()
+    bind_psypact_schemas_and_config()
     from main import customize_scopes as shared
 
     return shared(*args, **kwargs)

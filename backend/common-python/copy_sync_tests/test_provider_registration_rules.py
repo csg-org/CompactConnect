@@ -14,7 +14,7 @@ import unittest
 
 from copy_sync_tests.copied_file_text import REPO_ROOT, function_source, normalize_copied_body
 
-REGISTRATION_RULES = REPO_ROOT / 'backend/common-python/common_lambdas/provider_registration.py'
+REGISTRATION_RULES = REPO_ROOT / 'backend/common-python/compact-connect/common_lambdas/provider_registration.py'
 JCC_REGISTRATION = REPO_ROOT / 'backend/compact-connect/lambdas/python/provider-data-v1/handlers/registration.py'
 
 COPIED_REGISTRATION_FUNCTIONS = frozenset(

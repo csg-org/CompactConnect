@@ -34,11 +34,9 @@ from common_constructs.psypact_python_function import PythonFunction
 
 _APP_ROOT = Path(__file__).resolve().parents[2]
 _COMMON = _APP_ROOT / 'lambdas' / 'python' / 'common'
-_COMMON_PYTHON = _APP_ROOT.parent / 'common-python'
-for _path in (_COMMON_PYTHON, _COMMON):
-    _path_text = str(_path)
-    if _path.is_dir() and _path_text not in sys.path:
-        sys.path.insert(0, _path_text)
+_COMMON_TEXT = str(_COMMON)
+if _COMMON.is_dir() and _COMMON_TEXT not in sys.path:
+    sys.path.insert(0, _COMMON_TEXT)
 
 from cc_common.applicants.application_state import (  # noqa: E402
     ADMIN_OVERRIDE_TARGETS,

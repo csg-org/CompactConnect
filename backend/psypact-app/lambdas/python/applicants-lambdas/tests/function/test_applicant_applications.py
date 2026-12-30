@@ -8,7 +8,7 @@ from cc_common.applicants.application_state import SectionName, StateName
 from cc_common.applicants.application_transition_service import ApplicationTransitionService
 from cc_common.applicants.application_workflow_client import ApplicationWorkflowClient
 from cc_common.applicants.attestation_seed import seed_application_attestations
-from cc_common.runtime import install
+from cc_common.runtime import bind_psypact_schemas_and_config
 from common_lambdas.exceptions import CCConflictException
 from moto import mock_aws
 
@@ -63,7 +63,7 @@ class TestApplicantApplications(TstLambdas):
                 'PROVIDER_USER_BUCKET_NAME': 'provider-users-bucket',
             }
         )
-        install()
+        bind_psypact_schemas_and_config()
         from common_lambdas import config as config_module
 
         self.config = config_module.config

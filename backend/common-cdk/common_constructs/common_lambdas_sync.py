@@ -3,62 +3,54 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+_STAGE_IGNORE = shutil.ignore_patterns('tests', '__pycache__', '*.pyc', '.ruff_cache', '.pytest_cache', 'entries')
+_WHEEL_NAME = 'common_lambdas-0.1.0-py3-none-any.whl'
 
-def default_common_lambdas_source() -> Path:
-    """Return backend/common-python/common_lambdas, resolved from this file's location."""
-    # common_constructs/ -> common-cdk/ -> backend/common-python/common_lambdas
-    return Path(__file__).resolve().parents[2] / 'common-python' / 'common_lambdas'
 
-### NOTE - this will eventually go away once we extract common-python to a pypi package.
-def sync_common_lambdas_into_layer_entry(
-    entry: str | Path,
-    *,
-    source: str | Path | None = None,
-) -> Path | None:
-    """Copy ``common_lambdas`` into a common-lambda entry directory for CDK layer bundling.
+def _wheel_source() -> Path:
+    return Path(__file__).resolve().parents[2] / 'common-python' / 'dist' / _WHEEL_NAME
 
-    ``backend/common-python`` is the only copy in git. PythonLayerVersion can only
-    package files under its ``entry`` path, so PsyPact materializes the package there at
-    synth time (``include_shared_python=True``). The destination is gitignored.
 
-    Returns the destination path when a copy is performed, otherwise ``None``.
-    Skips test fixture directories so unit tests do not mutate fixtures.
+def installed_lambdas_dir() -> Path:
+    """Return the lambdas package-data directory from the installed common-lambdas wheel."""
+    from common_lambdas_paths import lambdas_dir
+
+    return lambdas_dir()
+
+
+def copy_local_common_lambdas_wheel(entry: str | Path) -> Path | None:
+    """Copy the local wheel into a layer entry so bundling can pip-install it with --find-links.
+
+    Layer bundling cannot see a path outside the layer entry. When the package is public,
+    this copy is unnecessary and the pin in requirements.txt is enough.
     """
     entry_path = Path(entry)
     if not entry_path.is_dir():
         return None
     if 'fixtures' in entry_path.resolve().parts:
         return None
+    requirements = entry_path / 'requirements.txt'
+    if not requirements.is_file() or 'common-lambdas' not in requirements.read_text(encoding='utf-8'):
+        return None
 
-    source_path = Path(source) if source is not None else default_common_lambdas_source()
-    if not source_path.is_dir():
-        raise FileNotFoundError(
-            f'Expected shared lambda package at {source_path}. '
-            'Keep common_lambdas in backend/common-python; it is copied into the common layer at synth.'
-        )
+    source = _wheel_source()
+    if not source.is_file():
+        existing = entry_path / _WHEEL_NAME
+        return existing if existing.is_file() else None
 
-    dest = entry_path / 'common_lambdas'
-    if dest.exists():
-        shutil.rmtree(dest)
-    shutil.copytree(
-        source_path,
-        dest,
-        ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '.ruff_cache'),
-    )
+    dest = entry_path / _WHEEL_NAME
+    shutil.copy2(source, dest)
     return dest
 
 
-_STAGE_IGNORE = shutil.ignore_patterns('tests', '__pycache__', '*.pyc', '.ruff_cache', '.pytest_cache', 'entries')
-
-
 def stage_shared_lambda_overlay(lambda_dir: str) -> str:
-    """Build a gitignored Lambda zip root from common-python, then the app directory.
+    """Build a gitignored Lambda zip root from the installed library, then the app directory.
 
-    common-python/lambdas/<lambda_dir> is copied first. The app's lambdas/python/<lambda_dir>
+    Installed lambdas/<lambda_dir> is copied first. The app's lambdas/python/<lambda_dir>
     is copied over it, so an app file replaces the shared file at the same path. Tests are
     left out of the zip. The result is lambdas/python/.shared-stage/<lambda_dir>, which is gitignored.
     """
-    shared_dir = default_common_lambdas_source().parent / 'lambdas' / lambda_dir
+    shared_dir = installed_lambdas_dir() / lambda_dir
     app_dir = Path('lambdas', 'python', lambda_dir)
     dest = Path('lambdas', 'python', '.shared-stage', lambda_dir)
     if dest.exists():

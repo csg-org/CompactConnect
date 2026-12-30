@@ -13,7 +13,6 @@ from aws_cdk.aws_sns import ITopic
 from cdk_nag import NagSuppressions
 from constructs import Construct
 
-from common_constructs.common_lambdas_sync import stage_shared_lambda_overlay
 from common_constructs.python_common_layer_versions import PythonCommonLayerVersions
 
 
@@ -107,10 +106,7 @@ class PythonFunction(CdkPythonFunction):
         # setting its permissions.
 
         if entry is None:
-            if self._common_layer_versions.include_shared_python:
-                entry = stage_shared_lambda_overlay(lambda_dir)
-            else:
-                entry = os.path.join('lambdas', 'python', lambda_dir)
+            entry = os.path.join('lambdas', 'python', lambda_dir)
 
         super().__init__(
             scope,
