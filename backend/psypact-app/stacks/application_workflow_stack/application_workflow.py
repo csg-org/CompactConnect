@@ -34,7 +34,7 @@ from common_constructs.psypact_python_function import PythonFunction
 
 _APP_ROOT = Path(__file__).resolve().parents[2]
 _COMMON = _APP_ROOT / 'lambdas' / 'python' / 'common'
-_COMMON_PYTHON = _APP_ROOT.parent / 'common-python'
+_COMMON_PYTHON = _APP_ROOT.parent / 'common-python' / '.assembled'
 for _path in (_COMMON_PYTHON, _COMMON):
     _path_text = str(_path)
     if _path.is_dir() and _path_text not in sys.path:

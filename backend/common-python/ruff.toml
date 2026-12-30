@@ -27,6 +27,9 @@ exclude = [
     "site-packages",
     "venv",
     "lambdas",
+    "compact-connect/lambdas",
+    "cosmetology-app/lambdas",
+    ".assembled",
 ]
 
 line-length = 120
@@ -88,10 +91,10 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 [lint.per-file-ignores]
 # Copied files keep Cosmetology/JCC import grouping; common_lambdas is first-party here.
-"common_lambdas/data_model/schema/data_event/api.py" = ["I001"]
-"common_lambdas/data_model/schema/purchase/api.py" = ["I001"]
-"common_lambdas/utils.py" = ["I001", "E501"]
-"common_test/test_data_generator.py" = ["I001"]
+"compact-connect/common_lambdas/data_model/schema/data_event/api.py" = ["I001"]
+"compact-connect/common_lambdas/data_model/schema/purchase/api.py" = ["I001"]
+"cosmetology-app/common_lambdas/utils.py" = ["I001", "E501"]
+"cosmetology-app/common_test/test_data_generator.py" = ["I001"]
 
 [format]
 quote-style = "single"

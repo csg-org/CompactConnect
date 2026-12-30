@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest import TestCase
 
 _APP_ROOT = Path(__file__).resolve().parents[2]
-for _path in (_APP_ROOT.parent / 'common-python', _APP_ROOT / 'lambdas' / 'python' / 'common'):
+for _path in (_APP_ROOT.parent / 'common-python' / '.assembled', _APP_ROOT / 'lambdas' / 'python' / 'common'):
     _path_text = str(_path)
     if _path_text not in sys.path:
         sys.path.insert(0, _path_text)

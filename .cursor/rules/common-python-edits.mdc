@@ -30,7 +30,7 @@ A field used by one compact belongs on that subclass.
 
 ## Import `common_lambdas`
 
-`backend/common-python/common_lambdas` is the shared package. A compact app imports it as `common_lambdas`. CDK copies that package into the Lambda layer. The copy is gitignored. The app's install step binds that app's config and response schemas onto `common_lambdas` before a shared handler is imported. It does not copy files.
+Copied files live in `backend/common-python/cosmetology-app/` and `backend/common-python/compact-connect/`. `bin/assemble_runtime.py` merges them into `.assembled/`. A compact app imports the assembled package as `common_lambdas`. CDK copies that package into the Lambda layer. The copy is gitignored. The app's install step binds that app's config and response schemas onto `common_lambdas` before a shared handler is imported. It does not copy files.
 
 An app either owns a copied source or consumes `common_lambdas`.
 

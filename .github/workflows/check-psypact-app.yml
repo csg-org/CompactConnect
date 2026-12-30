@@ -148,8 +148,9 @@ jobs:
         # PsyPACT payment tests run here. The shared privilege-purchase suite targets other
         # compacts and stays out of this job.
         run: |
+          python3 backend/common-python/bin/assemble_runtime.py
           cd backend/psypact-app/lambdas/python/purchases
-          PYTHONPATH=../common:../../../../common-python:../../../../common-python/lambdas/purchases \
+          PYTHONPATH=../common:../../../../common-python/.assembled:../../../../common-python/.assembled/lambdas/purchases \
             pytest tests \
             --cov=handlers.application_fees \
             --cov=handlers.application_payment \

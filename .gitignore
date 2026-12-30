@@ -31,6 +31,9 @@ __pycache__
 .pytest_cache
 .venv
 *.egg-info
+backend/common-python/.assembled/
+backend/common-python/dist/
+backend/common-python/build/
 
 # Pytest/coverage
 .coverage

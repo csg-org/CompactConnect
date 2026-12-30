@@ -659,7 +659,7 @@ domain is first created. It ensures the indices/aliases exist with the correct m
 
 #### Index Mapping
 
-Each OpenSearch document is one license. The document id is `providerId#jurisdiction#licenseType`. Privileges for a license type are stored on that type's home-license document. The mapping is the shared Cosmetology mapping in `backend/common-python/lambdas/search/opensearch_client.py`. It does not add NPI, military affiliations, or attestations.
+Each OpenSearch document is one license. The document id is `providerId#jurisdiction#licenseType`. Privileges for a license type are stored on that type's home-license document. The mapping is the shared Cosmetology mapping in `backend/common-python/cosmetology-app/lambdas/search/opensearch_client.py`. It does not add NPI, military affiliations, or attestations.
 
 The index uses a custom ASCII-folding analyzer for name fields, which allows searching for names with international
 characters using their ASCII equivalents (e.g., searching "Jose" matches "José").

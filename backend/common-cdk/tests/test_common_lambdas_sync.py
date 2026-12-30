@@ -1,4 +1,4 @@
-"""Tests for copying backend/common-python/common_lambdas into the common lambda layer entry."""
+"""Tests for copying the assembled common_lambdas package into the common lambda layer entry."""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory

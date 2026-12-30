@@ -20,7 +20,7 @@ import unittest
 
 from copy_sync_tests.copied_file_text import REPO_ROOT, CopiedFile, comparable_method_sources
 
-DATA_CLIENT_MIXIN = REPO_ROOT / 'backend/common-python/common_lambdas/data_model/jcc_data_client_mixin.py'
+DATA_CLIENT_MIXIN = REPO_ROOT / 'backend/common-python/compact-connect/common_lambdas/data_model/jcc_data_client_mixin.py'
 JCC_DATA_CLIENT = (
     REPO_ROOT / 'backend/compact-connect/lambdas/python/common/cc_common/data_model/data_client.py'
 )

@@ -7,9 +7,9 @@ from unittest.mock import MagicMock
 
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
-# backend/common-python is the git source of truth. CDK copies common_lambdas into this
-# directory at synth time for the Lambda layer; that copy is gitignored.
-_COMMON_PYTHON = Path(__file__).resolve().parents[5] / 'common-python'
+# Origin directories are assembled into backend/common-python/.assembled.
+# CDK copies assembled common_lambdas into this directory at synth time; that copy is gitignored.
+_COMMON_PYTHON = Path(__file__).resolve().parents[5] / 'common-python' / '.assembled'
 if _COMMON_PYTHON.is_dir() and str(_COMMON_PYTHON) not in sys.path:
     sys.path.insert(0, str(_COMMON_PYTHON))
 

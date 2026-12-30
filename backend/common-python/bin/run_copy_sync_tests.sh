@@ -4,5 +4,6 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+python3 bin/assemble_runtime.py
 echo "Running common-python copy-sync tests..."
 python3 -m unittest discover -s copy_sync_tests -t . "$@"

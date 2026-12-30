@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-COMMON_PYTHON = Path(__file__).resolve().parents[3] / 'common-python'
+COMMON_PYTHON = Path(__file__).resolve().parents[3] / 'common-python' / '.assembled'
 
 
 def add_common_python_to_path() -> None:

@@ -9,7 +9,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 
 # The OpenSearch client is the shared Cosmetology module. Keep this directory after the
 # app search directory so the local handlers package, including expiration reminders, wins.
-_SHARED_SEARCH = Path(__file__).resolve().parents[5] / 'common-python' / 'lambdas' / 'search'
+_SHARED_SEARCH = Path(__file__).resolve().parents[5] / 'common-python' / '.assembled' / 'lambdas' / 'search'
 if _SHARED_SEARCH.is_dir() and str(_SHARED_SEARCH) not in sys.path:
     sys.path.append(str(_SHARED_SEARCH))
 

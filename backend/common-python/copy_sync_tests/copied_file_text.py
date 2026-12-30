@@ -22,11 +22,18 @@ _SKIP_DIR_NAMES = frozenset(
         '.venv',
         # This test package is not a copy of Cosmetology/JCC sources.
         'copy_sync_tests',
+        # Generated merge of the origin directories.
+        '.assembled',
+        'dist',
+        'build',
     }
 )
 # Origin notes for fixture trees; not copied source files.
 _SKIP_FILE_NAMES = frozenset({'README.md'})
-_RESOURCE_TREE = COMMON_PYTHON_ROOT / 'lambdas' / 'common' / 'tests' / 'resources'
+_ORIGIN_DIR_NAMES = ('cosmetology-app', 'compact-connect')
+_RESOURCE_TREES = tuple(
+    COMMON_PYTHON_ROOT / origin / 'lambdas' / 'common' / 'tests' / 'resources' for origin in _ORIGIN_DIR_NAMES
+)
 _COSMO_RESOURCE_TREE = (
     REPO_ROOT / 'backend' / 'cosmetology-app' / 'lambdas' / 'python' / 'common' / 'tests' / 'resources'
 )
@@ -136,10 +143,16 @@ def _source_roots_by_dest_prefix(origin_files: list[CopiedFile]) -> dict[Path, s
         except ValueError:
             continue
         parts = dest_rel.parts
+        origin_root = COMMON_PYTHON_ROOT
+        if parts[0] in _ORIGIN_DIR_NAMES:
+            origin_root = COMMON_PYTHON_ROOT / parts[0]
+            parts = parts[1:]
+        if not parts:
+            continue
         if parts[0] == 'lambdas' and len(parts) >= 2:
-            dest_prefix = COMMON_PYTHON_ROOT / 'lambdas' / parts[1]
+            dest_prefix = origin_root / 'lambdas' / parts[1]
         elif parts[0] == 'common_test':
-            dest_prefix = COMMON_PYTHON_ROOT / 'common_test'
+            dest_prefix = origin_root / 'common_test'
         else:
             continue
         try:
@@ -179,16 +192,17 @@ def _uncommented_files_with_unique_source(origin_files: list[CopiedFile]) -> lis
 
 
 def _resource_tree_files() -> list[CopiedFile]:
-    if not _RESOURCE_TREE.is_dir():
-        return []
     copied: list[CopiedFile] = []
-    for dest in _iter_files(_RESOURCE_TREE):
-        rel = dest.relative_to(_RESOURCE_TREE)
-        if rel.as_posix() == 'dynamo/military-affiliation.json':
-            source = _JCC_MILITARY_AFFILIATION
-        else:
-            source = _COSMO_RESOURCE_TREE / rel
-        copied.append(CopiedFile(dest=dest, source=source, kind='whole_file'))
+    for resource_tree in _RESOURCE_TREES:
+        if not resource_tree.is_dir():
+            continue
+        for dest in _iter_files(resource_tree):
+            rel = dest.relative_to(resource_tree)
+            if rel.as_posix() == 'dynamo/military-affiliation.json':
+                source = _JCC_MILITARY_AFFILIATION
+            else:
+                source = _COSMO_RESOURCE_TREE / rel
+            copied.append(CopiedFile(dest=dest, source=source, kind='whole_file'))
     return copied
 
 

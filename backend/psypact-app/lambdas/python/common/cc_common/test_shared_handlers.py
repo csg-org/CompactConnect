@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 def install_shared_handler_fallback(area_dir: Path) -> None:
-    shared = area_dir.parents[3] / 'common-python' / 'lambdas' / area_dir.name
+    shared = area_dir.parents[3] / 'common-python' / '.assembled' / 'lambdas' / area_dir.name
     local_handlers = area_dir / 'handlers'
     shared_handlers = shared / 'handlers'
     if not shared.is_dir():

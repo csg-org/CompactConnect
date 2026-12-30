@@ -6,6 +6,7 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BACKEND / 'common-python'))
+sys.path.insert(0, str(BACKEND / 'common-python' / '.assembled'))
 
 from copy_sync_tests.copied_file_text import (  # noqa: E402
     normalize_copied_body,
@@ -30,7 +31,7 @@ def _comparable_body(path: Path, *, shared: bool) -> str:
 
 def test_psypact_python_does_not_duplicate_common_python():
     app_root = BACKEND / 'psypact-app' / 'lambdas' / 'python'
-    shared_root = BACKEND / 'common-python' / 'lambdas'
+    shared_root = BACKEND / 'common-python' / '.assembled' / 'lambdas'
     duplicates = []
     for path in sorted(app_root.rglob('*.py')):
         if any(part in _SKIP for part in path.parts):
@@ -61,7 +62,7 @@ def _package_body(path: Path) -> str:
 
 def test_cc_common_does_not_duplicate_common_lambdas():
     local_root = BACKEND / 'psypact-app' / 'lambdas' / 'python' / 'common' / 'cc_common'
-    shared_root = BACKEND / 'common-python' / 'common_lambdas'
+    shared_root = BACKEND / 'common-python' / '.assembled' / 'common_lambdas'
     duplicates = []
     for path in sorted(local_root.rglob('*.py')):
         if any(part in {'__pycache__', '.ruff_cache'} for part in path.parts):

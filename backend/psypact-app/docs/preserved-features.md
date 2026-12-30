@@ -16,9 +16,9 @@ Copied from Compact Connect so a practitioner can register, sign in, and maintai
 | Feature | Where it runs | Source |
 | --- | --- | --- |
 | Registration | `backend/psypact-app/lambdas/python/provider-data-v1/handlers/registration.py` | PSYPACT signup from an email, a name, and a reCAPTCHA token. The provider id still comes from the email. Submitted names are written onto `givenName` and `familyName`. Duplicate-signup helpers are copied into `common_lambdas/provider_registration.py` from Compact Connect `handlers/registration.py`. |
-| Profile, email change | `backend/common-python/lambdas/provider-data-v1/handlers/provider_users.py` | `backend/compact-connect/lambdas/python/provider-data-v1/handlers/provider_users.py` |
-| Account recovery | `backend/common-python/lambdas/provider-data-v1/handlers/account_recovery.py` | `backend/compact-connect/lambdas/python/provider-data-v1/handlers/account_recovery.py` |
-| Home-jurisdiction change events | `backend/common-python/lambdas/data-events/handlers/home_jurisdiction_events.py` | `backend/compact-connect/lambdas/python/data-events/handlers/home_jurisdiction_events.py` |
+| Profile, email change | `backend/common-python/compact-connect/lambdas/provider-data-v1/handlers/provider_users.py` | `backend/compact-connect/lambdas/python/provider-data-v1/handlers/provider_users.py` |
+| Account recovery | `backend/common-python/compact-connect/lambdas/provider-data-v1/handlers/account_recovery.py` | `backend/compact-connect/lambdas/python/provider-data-v1/handlers/account_recovery.py` |
+| Home-jurisdiction change events | `backend/common-python/compact-connect/lambdas/data-events/handlers/home_jurisdiction_events.py` | `backend/compact-connect/lambdas/python/data-events/handlers/home_jurisdiction_events.py` |
 | Email delivery | `common_lambdas/email_service_client.py` | `backend/compact-connect/lambdas/python/common/cc_common/email_service_client.py` |
 | Practitioner and military schemas | `common_lambdas/data_model/schema/provider/jcc_provider*.py`, `common_lambdas/data_model/schema/military_affiliation/` | `backend/compact-connect/lambdas/python/common/cc_common/data_model/schema/provider/` and `schema/military_affiliation/` |
 | Document upload limits | `common_lambdas/document_upload.py` | `backend/compact-connect/lambdas/python/common/cc_common/document_upload.py` |
@@ -43,7 +43,7 @@ Practitioners can read the attestation text they agree to.
 
 | Where it runs | Source |
 | --- | --- |
-| `backend/common-python/lambdas/compact-configuration/handlers/attestations.py` | `backend/compact-connect/lambdas/python/compact-configuration/handlers/attestations.py` |
+| `backend/common-python/compact-connect/lambdas/compact-configuration/handlers/attestations.py` | `backend/compact-connect/lambdas/python/compact-configuration/handlers/attestations.py` |
 | `common_lambdas/data_model/schema/attestation/` | `backend/compact-connect/lambdas/python/common/cc_common/data_model/schema/attestation/` |
 | `common_lambdas/data_model/compact_configuration_client.py` | `backend/compact-connect/lambdas/python/common/cc_common/data_model/compact_configuration_client.py` |
 
@@ -57,11 +57,11 @@ PsyPACT charges an application from `handlers/application_payment.py`. APIT is $
 
 | Where it runs | Source |
 | --- | --- |
-| `backend/common-python/lambdas/purchases/purchase_client.py` | `backend/compact-connect/lambdas/python/purchases/purchase_client.py` |
-| `backend/common-python/lambdas/purchases/handlers/credentials.py` | `backend/compact-connect/lambdas/python/purchases/handlers/credentials.py` |
-| `backend/common-python/lambdas/purchases/handlers/transaction_history.py` | `backend/compact-connect/lambdas/python/purchases/handlers/transaction_history.py` |
-| `backend/common-python/lambdas/purchases/handlers/transaction_reporting.py` | `backend/compact-connect/lambdas/python/purchases/handlers/transaction_reporting.py` |
-| `backend/common-python/lambdas/purchases/report_window.py` | `backend/compact-connect/lambdas/python/purchases/report_window.py` |
+| `backend/common-python/compact-connect/lambdas/purchases/purchase_client.py` | `backend/compact-connect/lambdas/python/purchases/purchase_client.py` |
+| `backend/common-python/compact-connect/lambdas/purchases/handlers/credentials.py` | `backend/compact-connect/lambdas/python/purchases/handlers/credentials.py` |
+| `backend/common-python/compact-connect/lambdas/purchases/handlers/transaction_history.py` | `backend/compact-connect/lambdas/python/purchases/handlers/transaction_history.py` |
+| `backend/common-python/compact-connect/lambdas/purchases/handlers/transaction_reporting.py` | `backend/compact-connect/lambdas/python/purchases/handlers/transaction_reporting.py` |
+| `backend/common-python/compact-connect/lambdas/purchases/report_window.py` | `backend/compact-connect/lambdas/python/purchases/report_window.py` |
 | `common_lambdas/data_model/transaction_client.py` | `backend/compact-connect/lambdas/python/common/cc_common/data_model/transaction_client.py` |
 | `common_lambdas/data_model/schema/purchase/` and `schema/transaction/` | `backend/compact-connect/lambdas/python/common/cc_common/data_model/schema/purchase/` and `schema/transaction/` |
 | `backend/psypact-app/lambdas/python/purchases/handlers/application_payment.py` | PsyPACT application payment. Not a copy. |
@@ -96,11 +96,11 @@ Copied from Cosmetology.
 
 | Feature | Where it runs | Source |
 | --- | --- | --- |
-| Staff user API | `lambdas/python/staff-users/handlers/users.py`. `me.py` is `backend/common-python/lambdas/staff-users/handlers/me.py` | `backend/cosmetology-app/lambdas/python/staff-users/handlers/` |
-| Staff token claims | `lambdas/python/staff-user-pre-token/user_data.py`. `main.py` is `backend/common-python/lambdas/staff-user-pre-token/main.py` | `backend/cosmetology-app/lambdas/python/staff-user-pre-token/` |
-| Staff provider search | `backend/common-python/lambdas/search/handlers/search.py` | `backend/cosmetology-app/lambdas/python/search/handlers/search.py` |
-| Public provider search | `backend/common-python/lambdas/search/handlers/public_search.py` | `backend/cosmetology-app/lambdas/python/search/handlers/public_search.py` |
-| Search index updates | `backend/common-python/lambdas/search/handlers/provider_update_ingest.py`, `populate_provider_documents.py`, `manage_opensearch_indices.py`, plus `utils.py` and `opensearch_client.py` | `backend/cosmetology-app/lambdas/python/search/` |
+| Staff user API | `lambdas/python/staff-users/handlers/users.py`. `me.py` is `backend/common-python/cosmetology-app/lambdas/staff-users/handlers/me.py` | `backend/cosmetology-app/lambdas/python/staff-users/handlers/` |
+| Staff token claims | `lambdas/python/staff-user-pre-token/user_data.py`. `main.py` is `backend/common-python/cosmetology-app/lambdas/staff-user-pre-token/main.py` | `backend/cosmetology-app/lambdas/python/staff-user-pre-token/` |
+| Staff provider search | `backend/common-python/cosmetology-app/lambdas/search/handlers/search.py` | `backend/cosmetology-app/lambdas/python/search/handlers/search.py` |
+| Public provider search | `backend/common-python/cosmetology-app/lambdas/search/handlers/public_search.py` | `backend/cosmetology-app/lambdas/python/search/handlers/public_search.py` |
+| Search index updates | `backend/common-python/cosmetology-app/lambdas/search/handlers/provider_update_ingest.py`, `populate_provider_documents.py`, `manage_opensearch_indices.py`, plus `utils.py` and `opensearch_client.py` | `backend/cosmetology-app/lambdas/python/search/` |
 
 ## Compact configuration, feature flags, and operations
 
@@ -110,10 +110,10 @@ Copied from Cosmetology, except the attestation handler listed above.
 | --- | --- | --- |
 | Compact and jurisdiction configuration | `lambdas/python/compact-configuration/handlers/compact_configuration.py` | `backend/cosmetology-app/lambdas/python/compact-configuration/handlers/compact_configuration.py` |
 | Configuration upload | `lambdas/python/custom-resources/handlers/compact_config_uploader.py` | `backend/cosmetology-app/lambdas/python/custom-resources/handlers/compact_config_uploader.py` |
-| SES identity verification | `backend/common-python/lambdas/custom-resources/handlers/ses_email_identity_verification_handler.py` | `backend/cosmetology-app/lambdas/python/custom-resources/handlers/ses_email_identity_verification_handler.py` |
-| Feature flags | `backend/common-python/lambdas/feature-flag/` | `backend/cosmetology-app/lambdas/python/feature-flag/` |
-| Cognito user backup | `backend/common-python/lambdas/cognito-backup/handlers/cognito_backup.py` | `backend/cosmetology-app/lambdas/python/cognito-backup/handlers/cognito_backup.py` |
-| Disaster-recovery copy and cleanup | `backend/common-python/lambdas/disaster-recovery/handlers/` | `backend/cosmetology-app/lambdas/python/disaster-recovery/handlers/` |
+| SES identity verification | `backend/common-python/cosmetology-app/lambdas/custom-resources/handlers/ses_email_identity_verification_handler.py` | `backend/cosmetology-app/lambdas/python/custom-resources/handlers/ses_email_identity_verification_handler.py` |
+| Feature flags | `backend/common-python/cosmetology-app/lambdas/feature-flag/` | `backend/cosmetology-app/lambdas/python/feature-flag/` |
+| Cognito user backup | `backend/common-python/cosmetology-app/lambdas/cognito-backup/handlers/cognito_backup.py` | `backend/cosmetology-app/lambdas/python/cognito-backup/handlers/cognito_backup.py` |
+| Disaster-recovery copy and cleanup | `backend/common-python/cosmetology-app/lambdas/disaster-recovery/handlers/` | `backend/cosmetology-app/lambdas/python/disaster-recovery/handlers/` |
 | Provider data-change events | `lambdas/python/data-events/handlers/data_events.py` | `backend/cosmetology-app/lambdas/python/data-events/handlers/data_events.py` |
 
 Shared Cosmetology modules used by those handlers include `common_lambdas/config.py`, `exceptions.py`, `utils.py`, `feature_flag_client.py`, `license_util.py`, `signature_auth.py`, and `event_batch_writer.py`.

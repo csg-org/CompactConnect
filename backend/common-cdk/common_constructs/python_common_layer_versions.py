@@ -35,7 +35,7 @@ class PythonCommonLayerVersions(Construct):
 
         self._python_layers = {}
         common_entry = os.path.join('lambdas', 'python', 'common')
-        # PsyPact currently opts in so backend/common-python/common_lambdas is copied into the
+        # PsyPact currently opts in so the assembled common_lambdas package is copied into the
         # layer entry for Docker bundling. The copy is gitignored; common-python is the source of truth.
         # Eventually this will extracted to a pypi package so this can be removed.
         if include_shared_python:

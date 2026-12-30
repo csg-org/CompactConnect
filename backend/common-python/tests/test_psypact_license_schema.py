@@ -11,11 +11,14 @@ from uuid import UUID
 from marshmallow import ValidationError
 
 _PSYPACT_COMMON = Path(__file__).resolve().parents[2] / 'psypact-app' / 'lambdas' / 'python' / 'common'
+_ASSEMBLED = Path(__file__).resolve().parents[1] / '.assembled'
 
 
 def _configure_common_lambdas_for_tests():
+    if str(_ASSEMBLED) not in sys.path:
+        sys.path.insert(0, str(_ASSEMBLED))
     if str(_PSYPACT_COMMON) not in sys.path:
-        # Keep backend/common-python ahead of this entry. A local synth copy of
+        # Keep the assembled runtime ahead of this entry. A local synth copy of
         # common_lambdas can sit beside cc_common and would otherwise shadow the source.
         sys.path.append(str(_PSYPACT_COMMON))
     os.environ.setdefault('AWS_DEFAULT_REGION', 'us-east-1')
@@ -400,7 +403,7 @@ class TestPsypactHomeJurisdictionValidation(unittest.TestCase):
         import sys
         from pathlib import Path
 
-        handler_dir = Path(__file__).resolve().parents[1] / 'lambdas' / 'provider-data-v1'
+        handler_dir = Path(__file__).resolve().parents[1] / '.assembled' / 'lambdas' / 'provider-data-v1'
         if str(handler_dir) not in sys.path:
             sys.path.insert(0, str(handler_dir))
 
@@ -427,7 +430,7 @@ class TestPsypactHomeJurisdictionValidation(unittest.TestCase):
         from pathlib import Path
         from unittest.mock import patch
 
-        handler_dir = Path(__file__).resolve().parents[1] / 'lambdas' / 'provider-data-v1'
+        handler_dir = Path(__file__).resolve().parents[1] / '.assembled' / 'lambdas' / 'provider-data-v1'
         if str(handler_dir) not in sys.path:
             sys.path.insert(0, str(handler_dir))
 

@@ -4,10 +4,26 @@ import shutil
 from pathlib import Path
 
 
+def _common_python_root() -> Path:
+    return Path(__file__).resolve().parents[2] / 'common-python'
+
+
+def assembled_runtime_root() -> Path:
+    """Return the gitignored assembled runtime tree, building it when needed."""
+    common_python = _common_python_root()
+    assembled = common_python / '.assembled'
+    assemble_script = common_python / 'bin' / 'assemble_runtime.py'
+    if assemble_script.is_file():
+        import subprocess
+        import sys
+
+        subprocess.run([sys.executable, str(assemble_script)], check=True)
+    return assembled
+
+
 def default_common_lambdas_source() -> Path:
-    """Return backend/common-python/common_lambdas, resolved from this file's location."""
-    # common_constructs/ -> common-cdk/ -> backend/common-python/common_lambdas
-    return Path(__file__).resolve().parents[2] / 'common-python' / 'common_lambdas'
+    """Return the assembled common_lambdas package used by PSYPACT synth."""
+    return assembled_runtime_root() / 'common_lambdas'
 
 ### NOTE - this will eventually go away once we extract common-python to a pypi package.
 def sync_common_lambdas_into_layer_entry(
@@ -54,7 +70,7 @@ _STAGE_IGNORE = shutil.ignore_patterns('tests', '__pycache__', '*.pyc', '.ruff_c
 def stage_shared_lambda_overlay(lambda_dir: str) -> str:
     """Build a gitignored Lambda zip root from common-python, then the app directory.
 
-    common-python/lambdas/<lambda_dir> is copied first. The app's lambdas/python/<lambda_dir>
+    assembled lambdas/<lambda_dir> is copied first. The app's lambdas/python/<lambda_dir>
     is copied over it, so an app file replaces the shared file at the same path. Tests are
     left out of the zip. The result is lambdas/python/.shared-stage/<lambda_dir>, which is gitignored.
     """
