@@ -30,6 +30,8 @@ exclude = [
     "compact-connect/lambdas",
     "cosmetology-app/lambdas",
     ".assembled",
+    "build",
+    "dist",
 ]
 
 line-length = 120

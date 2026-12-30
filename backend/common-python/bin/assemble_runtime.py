@@ -19,6 +19,7 @@ _UNCOPIED_FILES = (
     Path('common_lambdas/schema/license.py'),
     Path('common_smoke_test/__init__.py'),
 )
+_UNCOPIED_DIRS = (Path('common_lambdas_paths'),)
 
 
 def assembled_root() -> Path:
@@ -56,10 +57,34 @@ def _origin_runtime_files(origin_root: Path) -> dict[Path, Path]:
     return files
 
 
+def _origins_present() -> bool:
+    return all((COMMON_PYTHON_ROOT / origin_name).is_dir() for origin_name in ORIGIN_DIRS)
+
+
+def _assembled_packages_present() -> bool:
+    return (ASSEMBLED_ROOT / 'common_lambdas').is_dir() and (ASSEMBLED_ROOT / 'common_lambdas_paths').is_dir()
+
+
+def _copy_lambdas_into_paths_package() -> None:
+    lambdas_root = ASSEMBLED_ROOT / 'lambdas'
+    dest = ASSEMBLED_ROOT / 'common_lambdas_paths' / 'lambdas'
+    if dest.exists():
+        shutil.rmtree(dest)
+    if lambdas_root.is_dir():
+        shutil.copytree(lambdas_root, dest, ignore=_IGNORE)
+
+
 def assemble_runtime(*, force: bool = True) -> Path:
     """Write the merged runtime tree to ``.assembled/`` and return that path."""
     if ASSEMBLED_ROOT.exists() and not force:
         return ASSEMBLED_ROOT
+
+    if not _origins_present():
+        if _assembled_packages_present():
+            return ASSEMBLED_ROOT
+        raise RuntimeError(
+            'Cannot assemble the runtime tree: origin directories are missing and .assembled/ is incomplete.'
+        )
 
     cosmo_files = _origin_runtime_files(COMMON_PYTHON_ROOT / 'cosmetology-app')
     jcc_files = _origin_runtime_files(COMMON_PYTHON_ROOT / 'compact-connect')
@@ -77,11 +102,15 @@ def assemble_runtime(*, force: bool = True) -> Path:
         if source.is_file():
             _copy_file(source, ASSEMBLED_ROOT / relative)
 
+    for relative in _UNCOPIED_DIRS:
+        _copy_tree(COMMON_PYTHON_ROOT / relative, ASSEMBLED_ROOT / relative)
+
     for origin_name in ORIGIN_DIRS:
         origin_root = COMMON_PYTHON_ROOT / origin_name
         for prefix in RUNTIME_PREFIXES:
             _copy_tree(origin_root / prefix, ASSEMBLED_ROOT / prefix)
 
+    _copy_lambdas_into_paths_package()
     return ASSEMBLED_ROOT
 
 

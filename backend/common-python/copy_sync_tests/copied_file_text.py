@@ -26,6 +26,7 @@ _SKIP_DIR_NAMES = frozenset(
         '.assembled',
         'dist',
         'build',
+        'common_lambdas_paths',
     }
 )
 # Origin notes for fixture trees; not copied source files.
