@@ -2439,14 +2439,14 @@ class TestCuidGeneration(TstFunction):
         self.assertEqual(assigned_cuid, provider_put['Item']['publicCompactIdentifier']['S'])
         self.assertIsNone(provider_put.get('ConditionExpression'))
 
-    def test_cuid_preserved_when_competing_transaction_assigns_first_and_message_is_retried(self):
+    def test_cuid_preserved_when_competing_transaction_assigns_first_and_the_upload_is_retried(self):
         """
         A losing provider Put must not clobber the CUID the winning transaction assigned.
 
         Simulates the real race: the competing CUID lands *after* this handler's consistent read but
         *before* its transaction write, so the handler still believes it must assign one. Its
-        conditional Put is cancelled, SQS retries the message, and the retry re-reads, observes the
-        existing CUID, and leaves it untouched.
+        conditional Put is cancelled and the handler starts over: it re-reads, observes the existing
+        CUID, and leaves it untouched.
         """
         from common_test.test_constants import DEFAULT_PROVIDER_ID
 
@@ -2463,26 +2463,22 @@ class TestCuidGeneration(TstFunction):
             )
 
         # The handler read a provider record with no CUID, so it mints one and makes its Put
-        # conditional. The competing assignment lands first, cancelling this transaction.
-        losing_transaction_items = self._ingest_capturing_transaction_items(
+        # conditional. The competing assignment lands first, cancelling that transaction.
+        transaction_items = self._ingest_capturing_transaction_items(
             {'licenseScope': 'multi-state', 'licenseNumber': 'PAIRED-MS'},
             message_id='2',
-            expect_failure=True,
             before_write=assign_competing_cuid,
         )
+
+        provider_puts = [
+            item['Put']
+            for item in transaction_items
+            if 'Put' in item and item['Put']['Item'].get('sk', {}).get('S') == self._PROVIDER_SORT_KEY
+        ]
         self.assertEqual(
-            'attribute_not_exists(publicCompactIdentifier)',
-            self._get_provider_put(losing_transaction_items).get('ConditionExpression'),
+            ['attribute_not_exists(publicCompactIdentifier)', None],
+            [put.get('ConditionExpression') for put in provider_puts],
         )
-        self.assertEqual(competing_cuid, self._get_provider_record(DEFAULT_PROVIDER_ID)['publicCompactIdentifier'])
-
-        # SQS redelivers the same message; the retry sees the existing CUID and assigns nothing new.
-        retry_transaction_items = self._ingest_capturing_transaction_items(
-            {'licenseScope': 'multi-state', 'licenseNumber': 'PAIRED-MS'}, message_id='2'
-        )
-
-        provider_put = self._get_provider_put(retry_transaction_items)
-        self.assertIsNone(provider_put.get('ConditionExpression'))
         self.assertEqual(competing_cuid, self._get_provider_record(DEFAULT_PROVIDER_ID)['publicCompactIdentifier'])
 
     def _get_provider_update_records(self, provider_id: str) -> list:

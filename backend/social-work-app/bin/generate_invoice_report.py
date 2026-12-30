@@ -77,7 +77,7 @@ def invoke_invoice(function_name: str, billing_month: str, recipient_email: str)
         config=Config(
             connect_timeout=60,
             read_timeout=LAMBDA_READ_TIMEOUT_SECONDS,
-            retries={'max_attempts': 1},
+            retries={'total_max_attempts': 1},
         ),
     )
     resolved_name = find_function_name(lambda_client, function_name)

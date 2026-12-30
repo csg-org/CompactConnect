@@ -19,7 +19,6 @@ Ingest batches for up to 5 minutes at each of two queues, so this can take over 
 import io
 import json
 import time
-from datetime import UTC, datetime
 from zipfile import ZipFile
 
 import boto3
@@ -49,6 +48,7 @@ MOCK_SSN = '999-66-6666'
 GIVEN_NAME = 'Invoice'
 FAMILY_NAME = 'SmokeTest'
 MULTI_STATE_LICENSE_NUMBER = 'AZ-INVOICE-MS'
+INVOICE_MONTH_INDEX_NAME = 'invoiceMonthGSI'
 
 
 def _upload_license_pair(client_id: str, client_secret: str):
@@ -110,9 +110,26 @@ def test_license_pair_is_charged_once(provider_id: str) -> dict:
     return charge
 
 
-def test_manual_invoice_contains_the_charge(billing_month: str):
+def wait_for_charge_on_billing_month_index(charge: dict):
+    """The reporter reads the billing month index, which is updated shortly after the table."""
+    for _ in range(30):
+        items = get_provider_user_dynamodb_table().query(
+            IndexName=INVOICE_MONTH_INDEX_NAME,
+            KeyConditionExpression=Key('invoiceMonthGSIPK').eq(charge['invoiceMonthGSIPK'])
+            & Key('invoiceMonthGSISK').eq(charge['invoiceMonthGSISK']),
+        )['Items']
+        if items:
+            return
+        time.sleep(2)
+    raise SmokeTestFailureException('The invoice charge never appeared on the billing month index')
+
+
+def test_manual_invoice_contains_the_charge(charge: dict):
+    wait_for_charge_on_billing_month_index(charge)
+    # The month ingest recorded, which may not be the current one by now
+    billing_month = charge['invoiceMonthGSIPK'].rsplit('#', 1)[1]
     # Do not retry: a retry would send the invoice email again
-    lambda_client = boto3.client('lambda', config=Config(read_timeout=16 * 60, retries={'max_attempts': 1}))
+    lambda_client = boto3.client('lambda', config=Config(read_timeout=16 * 60, retries={'total_max_attempts': 1}))
     response = lambda_client.invoke(
         FunctionName=config.invoice_reporter_lambda_name,
         InvocationType='RequestResponse',
@@ -164,8 +181,8 @@ if __name__ == '__main__':
             staff_user_email=TEST_STAFF_USER_EMAIL,
             poll_interval_seconds=60,
         )
-        test_license_pair_is_charged_once(provider_id)
-        test_manual_invoice_contains_the_charge(datetime.now(tz=UTC).strftime('%Y-%m'))
+        charge = test_license_pair_is_charged_once(provider_id)
+        test_manual_invoice_contains_the_charge(charge)
         logger.info('Invoice smoke tests passed')
     finally:
         # Removes the charge along with the licenses. The SSN record cannot be deleted by developers.

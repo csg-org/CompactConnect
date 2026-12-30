@@ -1,8 +1,10 @@
 import json
 import secrets
+import time
 from copy import deepcopy
 
 from boto3.dynamodb.types import TypeSerializer
+from botocore.exceptions import ClientError
 from cc_common.config import config, logger
 from cc_common.data_model.invoice_billing import (
     RENEWAL,
@@ -29,6 +31,9 @@ from cc_common.event_batch_writer import EventBatchWriter
 from cc_common.exceptions import CCNotFoundException
 from cc_common.utils import sqs_handler
 from marshmallow.exceptions import SCHEMA
+
+# How many times to start over when other uploads for the same person keep finishing first
+MAX_SAVE_ATTEMPTS = 5
 
 license_schema = LicenseIngestSchema()
 license_update_schema = LicenseUpdateRecordSchema()
@@ -160,250 +165,317 @@ def ingest_license_message(message: dict):
         with logger.append_context_keys(provider_id=provider_id):
             logger.info('Ingesting license data')
 
-            # Start preparing our db transactions
-            data_events = []
-
-            license_record_schema = LicenseRecordSchema()
-            dumped_license = license_record_schema.dumps(license_ingest_message)
+            dumped_license = LicenseRecordSchema().dumps(license_ingest_message)
 
             del license_ingest_message
 
-            # We fully JSON serialize then load again so that we have a completely independent copy of the data
-            posted_license_record = license_record_schema.load(json.loads(dumped_license))
-
-            dynamo_transactions = []
-
-            try:
-                provider_user_records = config.data_client.get_provider_user_records(
-                    compact=compact,
-                    provider_id=provider_id,
-                    consistent_read=True,
-                )
-                existing_license_records = provider_user_records.get_license_records()
-                current_provider_record = provider_user_records.get_provider_record()
-            except CCNotFoundException:
-                provider_user_records = None
-                existing_license_records = []
-                current_provider_record = None
-
-            # Both validation checks below look up the posted license's paired single-state license via
-            # ProviderUserRecords, which works in terms of LicenseData, so build that view once and share it.
-            posted_license_data = LicenseData.create_new(deepcopy(posted_license_record))
-
-            # These two checks are mutually exclusive: the first only fires when the associated single-state
-            # license exists, the second only when it does not.
-            _check_for_multi_state_single_state_eligibility_validation_error(
-                posted_license_data=posted_license_data,
-                provider_user_records=provider_user_records,
-                data_events=data_events,
-            )
-            _check_for_missing_single_state_license_validation_error(
-                posted_license_data=posted_license_data,
-                provider_user_records=provider_user_records,
-                data_events=data_events,
-            )
-
-            # A license is uniquely identified for a provider by its jurisdiction, license type, and scope. This
-            # means a single-state and a multi-state license of the same type in the same jurisdiction are treated as
-            # two distinct records, rather than one overwriting the other.
-            def _matches_posted_license(license_record: LicenseData) -> bool:
-                return (
-                    license_record.jurisdiction == posted_license_record['jurisdiction']
-                    and license_record.licenseType == posted_license_record['licenseType']
-                    and license_record.licenseScope == posted_license_record['licenseScope']
-                )
-
-            # Set (or replace) the posted license for its jurisdiction, license type, and scope
-            existing_license_data = next(
-                (record for record in existing_license_records if _matches_posted_license(record)),
-                None,
-            )
-            if existing_license_data is not None:
-                existing_license = existing_license_data.to_dict()
-                # The write below replaces the whole license record, so any field the upload cannot carry
-                # would be dropped. Carry the system-owned fields (encumbrance / investigation status set
-                # by actions within CompactConnect, and the firstUploadDate behind the license upload date
-                # GSI) forward from the existing record. This happens before the update record is built, so
-                # the recorded history reflects what is actually written.
-                for field in SYSTEM_OWNED_LICENSE_FIELDS:
-                    if existing_license.get(field) is not None:
-                        posted_license_record[field] = existing_license[field]
-                # licenseStatus and compactEligibility were calculated when this record was loaded,
-                # before the encumbrance above was carried onto it. Round-trip through the schema so the
-                # derived values reflect it - find_best_license reads them when choosing which license
-                # represents the practitioner.
-                posted_license_record = license_record_schema.load(
-                    json.loads(license_record_schema.dumps(deepcopy(posted_license_record)))
-                )
-                _process_license_update(
-                    existing_license=existing_license,
-                    new_license=posted_license_record,
-                    dynamo_transactions=dynamo_transactions,
-                    data_events=data_events,
-                )
-            else:
-                logger.info('New license record detected')
-                # If this is the first time creating the license record,
-                # set the firstUploadDate to the current time for license upload date GSI tracking
-                posted_license_record['firstUploadDate'] = config.current_standard_datetime
-
-            # write the record to the table to reflect the latest values from the upload
-            license_data = LicenseData.create_new(deepcopy(posted_license_record))
-            dynamo_transactions.append(
-                {
-                    'Put': {
-                        'TableName': config.provider_table_name,
-                        'Item': TypeSerializer().serialize(license_data.serialize_to_database_record())['M'],
-                    }
-                }
-            )
-
-            # Build the full set of the provider's known licenses, with this upload applied (the matching existing
-            # record, if any, is replaced by the posted record), so we can determine the most recently
-            # issued/renewed license.
-            known_licenses = [
-                record.to_dict() for record in existing_license_records if not _matches_posted_license(record)
-            ]
-            known_licenses.append(posted_license_record)
-
-            # Determine whether this upload newly qualifies the provider for a Compact Unique Identifier (CUID).
-            # This must be resolved independently of the provider-record Put decision below: the license that
-            # completes a single-state/multi-state pairing frequently loses that decision (multi-state is always
-            # preferred), which would otherwise silently skip CUID assignment.
-            new_public_compact_identifier = _resolve_public_compact_identifier(
+            data_events = _save_license_retrying_on_conflict(
+                dumped_license=dumped_license,
                 compact=compact,
-                current_provider_record=current_provider_record,
-                known_licenses=known_licenses,
-            )
-
-            # Determine if this upload triggers a home jurisdiction change.
-            new_home_license = _get_license_triggering_home_jurisdiction_change(
-                current_provider_record=current_provider_record,
-                known_licenses=known_licenses,
-            )
-
-            if new_home_license is not None:
-                logger.info(
-                    'New home state license detected. Sending home state change notification.',
-                    previous_home_jurisdiction=current_provider_record.licenseJurisdiction,
-                    new_home_jurisdiction=new_home_license['jurisdiction'],
-                )
-
-                home_jurisdiction_change_event = config.event_bus_client.generate_home_jurisdiction_change_event(
-                    source='org.compactconnect.provider-data',
-                    compact=new_home_license['compact'],
-                    jurisdiction=new_home_license['jurisdiction'],
-                    provider_id=current_provider_record.providerId,
-                    license_type=new_home_license['licenseType'],
-                    former_home_jurisdiction=current_provider_record.licenseJurisdiction,
-                )
-                data_events.append(home_jurisdiction_change_event)
-
-            # Determine which license, if any, should populate the top-level provider record:
-            # - On a home jurisdiction change, use the new home multi-state license.
-            # - On the provider's first license upload, use the posted license.
-            # - Otherwise (no home change) only refresh provider data when the posted license is the best license
-            #   for the provider's current home jurisdiction.
-            # If none of the above conditions are met, do not update the provider record.
-            if new_home_license is not None:
-                license_record_for_provider_update = new_home_license
-            elif current_provider_record is None:
-                license_record_for_provider_update = posted_license_record
-            elif posted_license_record is _find_best_license_for_jurisdiction(
-                known_licenses, current_provider_record.licenseJurisdiction
-            ):
-                license_record_for_provider_update = posted_license_record
-            else:
-                license_record_for_provider_update = None
-
-            if license_record_for_provider_update is not None:
-                logger.info('Updating top level provider record')
-                provider_record = ProviderRecordUtility.populate_provider_record(
-                    current_provider_record=current_provider_record,
-                    license_record=license_record_for_provider_update,
-                    public_compact_identifier=new_public_compact_identifier,
-                )
-
-                provider_put = {
-                    'TableName': config.provider_table_name,
-                    'Item': TypeSerializer().serialize(provider_record.serialize_to_database_record())['M'],
-                }
-                if new_public_compact_identifier is not None:
-                    # Guard the CUID assignment against a competing transaction -- either another
-                    # provider Put, or the conditional Update path below -- assigning one between our
-                    # consistent read above and this write. DynamoDB cancels the losing transaction;
-                    # SQS redelivers it, and the retry's consistent read finds the existing CUID, so
-                    # _resolve_public_compact_identifier returns None and the retry writes without this
-                    # condition. The condition is only applied when we are actually assigning, so a
-                    # practitioner who already has a CUID is never blocked from ordinary updates.
-                    provider_put['ConditionExpression'] = 'attribute_not_exists(publicCompactIdentifier)'
-
-                dynamo_transactions.append({'Put': provider_put})
-
-                # If this is an update to an existing provider record (not a first-upload create), capture the
-                # delta as a providerUpdate history record so an upload-driven change (e.g. home jurisdiction)
-                # can be reverted by the disaster-recovery rollback flow.
-                if current_provider_record is not None:
-                    _process_provider_update(
-                        existing_provider=current_provider_record.to_dict(),
-                        new_provider=provider_record.to_dict(),
-                        dynamo_transactions=dynamo_transactions,
-                    )
-            elif new_public_compact_identifier is not None:
-                # No provider Put is part of this transaction,
-                # but the CUID must still be assigned. DynamoDB transactions reject two
-                # operations on the same item, so this Update is mutually exclusive with the Put case above.
-                logger.info('Assigning CUID via conditional update; no provider Put in this transaction')
-                dynamo_transactions.append(
-                    _generate_cuid_assignment_update_item(
-                        compact=compact,
-                        provider_id=provider_id,
-                        public_compact_identifier=new_public_compact_identifier,
-                    )
-                )
-
-                # The Update still changes the provider record, so it needs the same providerUpdate
-                # history record the Put path writes. current_provider_record is never None here: a
-                # provider with no existing record always takes the Put branch above.
-                _process_provider_update(
-                    existing_provider=current_provider_record.to_dict(),
-                    new_provider={
-                        **current_provider_record.to_dict(),
-                        'publicCompactIdentifier': new_public_compact_identifier,
-                    },
-                    dynamo_transactions=dynamo_transactions,
-                )
-
-            previous_license = existing_license_data.to_dict() if existing_license_data is not None else None
-            existing_charges = provider_user_records.get_invoice_charge_records() if provider_user_records else []
-            # Recorded with the license, so a failed write can never leave one without the other
-            for charge_record in _due_invoice_charges(
-                posted_license=posted_license_record,
-                previous_license=previous_license,
-                license_records=known_licenses,
-                existing_charges=existing_charges,
-            ):
-                dynamo_transactions.append(
-                    {
-                        'Put': {
-                            'TableName': config.provider_table_name,
-                            'Item': TypeSerializer().serialize(charge_record)['M'],
-                        }
-                    }
-                )
-
-            # Write the records together as a transaction that succeeds or fails as one, to ensure consistency
-            config.dynamodb_client.transact_write_items(TransactItems=dynamo_transactions)
-
-            _record_charges_missed_by_concurrent_ingest(
-                posted_license=posted_license_record,
-                previous_license=previous_license,
+                provider_id=provider_id,
             )
 
             # We'll save our events until after the transaction is written, to ensure consistency
             with EventBatchWriter(config.events_client) as event_writer:
                 for event in data_events:
                     event_writer.put_event(Entry=event)
+
+
+def _save_license_retrying_on_conflict(**kwargs) -> list:
+    """
+    Save the license, starting over if another upload for this person was saved first.
+
+    Retried here rather than left to the queue, which only delivers a message a few times.
+    """
+    attempt = 1
+    while True:
+        try:
+            return _save_license(**kwargs)
+        except ClientError as e:
+            if attempt >= MAX_SAVE_ATTEMPTS or not _lost_to_concurrent_write(e):
+                raise
+        logger.info('Another write for this provider finished first. Reading again.', attempt=attempt)
+        # A random pause so competing uploads do not collide again in step
+        time.sleep(secrets.randbelow(100) * attempt / 1000)
+        attempt += 1
+
+
+def _lost_to_concurrent_write(error: ClientError) -> bool:
+    if error.response['Error']['Code'] != 'TransactionCanceledException':
+        return False
+    return any(
+        reason.get('Code') in ('ConditionalCheckFailed', 'TransactionConflict')
+        for reason in error.response.get('CancellationReasons', [])
+    )
+
+
+def _save_license(*, dumped_license: str, compact: str, provider_id: str) -> list:
+    """
+    Read the person's records, then write the license and everything that follows from it in one transaction.
+
+    :return: the events to publish now that the transaction is written
+    """
+    data_events = []
+    license_record_schema = LicenseRecordSchema()
+    # We fully JSON serialize then load again so that we have a completely independent copy of the data
+    posted_license_record = license_record_schema.load(json.loads(dumped_license))
+
+    dynamo_transactions = []
+
+    try:
+        provider_user_records = config.data_client.get_provider_user_records(
+            compact=compact,
+            provider_id=provider_id,
+            consistent_read=True,
+        )
+        existing_license_records = provider_user_records.get_license_records()
+        current_provider_record = provider_user_records.get_provider_record()
+    except CCNotFoundException:
+        provider_user_records = None
+        existing_license_records = []
+        current_provider_record = None
+
+    # Both validation checks below look up the posted license's paired single-state license via
+    # ProviderUserRecords, which works in terms of LicenseData, so build that view once and share it.
+    posted_license_data = LicenseData.create_new(deepcopy(posted_license_record))
+
+    # These two checks are mutually exclusive: the first only fires when the associated single-state
+    # license exists, the second only when it does not.
+    _check_for_multi_state_single_state_eligibility_validation_error(
+        posted_license_data=posted_license_data,
+        provider_user_records=provider_user_records,
+        data_events=data_events,
+    )
+    _check_for_missing_single_state_license_validation_error(
+        posted_license_data=posted_license_data,
+        provider_user_records=provider_user_records,
+        data_events=data_events,
+    )
+
+    # A license is uniquely identified for a provider by its jurisdiction, license type, and scope. This
+    # means a single-state and a multi-state license of the same type in the same jurisdiction are treated as
+    # two distinct records, rather than one overwriting the other.
+    def _matches_posted_license(license_record: LicenseData) -> bool:
+        return (
+            license_record.jurisdiction == posted_license_record['jurisdiction']
+            and license_record.licenseType == posted_license_record['licenseType']
+            and license_record.licenseScope == posted_license_record['licenseScope']
+        )
+
+    # Set (or replace) the posted license for its jurisdiction, license type, and scope
+    existing_license_data = next(
+        (record for record in existing_license_records if _matches_posted_license(record)),
+        None,
+    )
+    if existing_license_data is not None:
+        existing_license = existing_license_data.to_dict()
+        # The write below replaces the whole license record, so any field the upload cannot carry
+        # would be dropped. Carry the system-owned fields (encumbrance / investigation status set
+        # by actions within CompactConnect, and the firstUploadDate behind the license upload date
+        # GSI) forward from the existing record. This happens before the update record is built, so
+        # the recorded history reflects what is actually written.
+        for field in SYSTEM_OWNED_LICENSE_FIELDS:
+            if existing_license.get(field) is not None:
+                posted_license_record[field] = existing_license[field]
+        # licenseStatus and compactEligibility were calculated when this record was loaded,
+        # before the encumbrance above was carried onto it. Round-trip through the schema so the
+        # derived values reflect it - find_best_license reads them when choosing which license
+        # represents the practitioner.
+        posted_license_record = license_record_schema.load(
+            json.loads(license_record_schema.dumps(deepcopy(posted_license_record)))
+        )
+        _process_license_update(
+            existing_license=existing_license,
+            new_license=posted_license_record,
+            dynamo_transactions=dynamo_transactions,
+            data_events=data_events,
+        )
+    else:
+        logger.info('New license record detected')
+        # If this is the first time creating the license record,
+        # set the firstUploadDate to the current time for license upload date GSI tracking
+        posted_license_record['firstUploadDate'] = config.current_standard_datetime
+
+    # write the record to the table to reflect the latest values from the upload
+    license_data = LicenseData.create_new(deepcopy(posted_license_record))
+    dynamo_transactions.append(
+        {
+            'Put': {
+                'TableName': config.provider_table_name,
+                'Item': TypeSerializer().serialize(license_data.serialize_to_database_record())['M'],
+            }
+        }
+    )
+
+    # Build the full set of the provider's known licenses, with this upload applied (the matching existing
+    # record, if any, is replaced by the posted record), so we can determine the most recently
+    # issued/renewed license.
+    known_licenses = [record.to_dict() for record in existing_license_records if not _matches_posted_license(record)]
+    known_licenses.append(posted_license_record)
+
+    # Determine whether this upload newly qualifies the provider for a Compact Unique Identifier (CUID).
+    # This must be resolved independently of the provider-record Put decision below: the license that
+    # completes a single-state/multi-state pairing frequently loses that decision (multi-state is always
+    # preferred), which would otherwise silently skip CUID assignment.
+    new_public_compact_identifier = _resolve_public_compact_identifier(
+        compact=compact,
+        current_provider_record=current_provider_record,
+        known_licenses=known_licenses,
+    )
+
+    # Determine if this upload triggers a home jurisdiction change.
+    new_home_license = _get_license_triggering_home_jurisdiction_change(
+        current_provider_record=current_provider_record,
+        known_licenses=known_licenses,
+    )
+
+    if new_home_license is not None:
+        logger.info(
+            'New home state license detected. Sending home state change notification.',
+            previous_home_jurisdiction=current_provider_record.licenseJurisdiction,
+            new_home_jurisdiction=new_home_license['jurisdiction'],
+        )
+
+        home_jurisdiction_change_event = config.event_bus_client.generate_home_jurisdiction_change_event(
+            source='org.compactconnect.provider-data',
+            compact=new_home_license['compact'],
+            jurisdiction=new_home_license['jurisdiction'],
+            provider_id=current_provider_record.providerId,
+            license_type=new_home_license['licenseType'],
+            former_home_jurisdiction=current_provider_record.licenseJurisdiction,
+        )
+        data_events.append(home_jurisdiction_change_event)
+
+    # Determine which license, if any, should populate the top-level provider record:
+    # - On a home jurisdiction change, use the new home multi-state license.
+    # - On the provider's first license upload, use the posted license.
+    # - Otherwise (no home change) only refresh provider data when the posted license is the best license
+    #   for the provider's current home jurisdiction.
+    # If none of the above conditions are met, do not update the provider record.
+    if new_home_license is not None:
+        license_record_for_provider_update = new_home_license
+    elif current_provider_record is None:
+        license_record_for_provider_update = posted_license_record
+    elif posted_license_record is _find_best_license_for_jurisdiction(
+        known_licenses, current_provider_record.licenseJurisdiction
+    ):
+        license_record_for_provider_update = posted_license_record
+    else:
+        license_record_for_provider_update = None
+
+    if license_record_for_provider_update is not None:
+        logger.info('Updating top level provider record')
+        provider_record = ProviderRecordUtility.populate_provider_record(
+            current_provider_record=current_provider_record,
+            license_record=license_record_for_provider_update,
+            public_compact_identifier=new_public_compact_identifier,
+        )
+
+        provider_put = {
+            'TableName': config.provider_table_name,
+            'Item': TypeSerializer().serialize(provider_record.serialize_to_database_record())['M'],
+        }
+        if new_public_compact_identifier is not None:
+            # Guard the CUID assignment against a competing transaction -- either another
+            # provider Put, or the conditional Update path below -- assigning one between our
+            # consistent read above and this write. DynamoDB cancels the losing transaction;
+            # it is retried, and the retry's consistent read finds the existing CUID, so
+            # _resolve_public_compact_identifier returns None and the retry writes without this
+            # condition. The condition is only applied when we are actually assigning, so a
+            # practitioner who already has a CUID is never blocked from ordinary updates.
+            provider_put['ConditionExpression'] = 'attribute_not_exists(publicCompactIdentifier)'
+
+        dynamo_transactions.append({'Put': provider_put})
+
+        # If this is an update to an existing provider record (not a first-upload create), capture the
+        # delta as a providerUpdate history record so an upload-driven change (e.g. home jurisdiction)
+        # can be reverted by the disaster-recovery rollback flow.
+        if current_provider_record is not None:
+            _process_provider_update(
+                existing_provider=current_provider_record.to_dict(),
+                new_provider=provider_record.to_dict(),
+                dynamo_transactions=dynamo_transactions,
+            )
+    elif new_public_compact_identifier is not None:
+        # No provider Put is part of this transaction,
+        # but the CUID must still be assigned. DynamoDB transactions reject two
+        # operations on the same item, so this Update is mutually exclusive with the Put case above.
+        logger.info('Assigning CUID via conditional update; no provider Put in this transaction')
+        dynamo_transactions.append(
+            _generate_cuid_assignment_update_item(
+                compact=compact,
+                provider_id=provider_id,
+                public_compact_identifier=new_public_compact_identifier,
+            )
+        )
+
+        # The Update still changes the provider record, so it needs the same providerUpdate
+        # history record the Put path writes. current_provider_record is never None here: a
+        # provider with no existing record always takes the Put branch above.
+        _process_provider_update(
+            existing_provider=current_provider_record.to_dict(),
+            new_provider={
+                **current_provider_record.to_dict(),
+                'publicCompactIdentifier': new_public_compact_identifier,
+            },
+            dynamo_transactions=dynamo_transactions,
+        )
+
+    previous_license = existing_license_data.to_dict() if existing_license_data is not None else None
+    existing_charges = provider_user_records.get_invoice_charge_records() if provider_user_records else []
+    # Recorded with the license, so a failed write can never leave one without the other
+    for charge_record in _due_invoice_charges(
+        posted_license=posted_license_record,
+        previous_license=previous_license,
+        license_records=known_licenses,
+        existing_charges=existing_charges,
+    ):
+        dynamo_transactions.append(
+            {
+                'Put': {
+                    'TableName': config.provider_table_name,
+                    'Item': TypeSerializer().serialize(charge_record)['M'],
+                }
+            }
+        )
+
+    read_version = provider_user_records.get_ingest_version() if provider_user_records else None
+    dynamo_transactions.append(_ingest_version_put(compact=compact, provider_id=provider_id, read_version=read_version))
+
+    # Write the records together as a transaction that succeeds or fails as one, to ensure consistency
+    config.dynamodb_client.transact_write_items(TransactItems=dynamo_transactions)
+
+    return data_events
+
+
+def _ingest_version_put(*, compact: str, provider_id: str, read_version: int | None) -> dict:
+    """
+    Make the transaction fail if another upload for this person was saved since their records were read.
+
+    What an upload is owed (an invoice charge, a CUID) depends on the person's other licenses, so it cannot
+    be decided from records that another upload has since changed.
+    """
+    put = {
+        'TableName': config.provider_table_name,
+        'Item': TypeSerializer().serialize(
+            {
+                'pk': provider_pk(compact, provider_id),
+                'sk': f'{compact}#PROVIDER#ingest-version#',
+                'type': ProviderRecordType.INGEST_VERSION.value,
+                'compact': compact,
+                'providerId': str(provider_id),
+                'version': (read_version or 0) + 1,
+                'dateOfUpdate': config.current_standard_datetime.isoformat(),
+            }
+        )['M'],
+    }
+    if read_version is None:
+        put['ConditionExpression'] = 'attribute_not_exists(pk)'
+    else:
+        put['ConditionExpression'] = '#version = :read'
+        put['ExpressionAttributeNames'] = {'#version': 'version'}
+        put['ExpressionAttributeValues'] = {':read': {'N': str(read_version)}}
+    return {'Put': put}
 
 
 def _due_invoice_charges(
@@ -453,38 +525,10 @@ def _due_invoice_charges(
                 trigger=trigger,
                 privilege_date=today,
                 billing_month=today.strftime('%Y-%m'),
+                upload_jurisdiction=posted_license['jurisdiction'],
             )
         )
     return records
-
-
-def _record_charges_missed_by_concurrent_ingest(*, posted_license: dict, previous_license: dict | None):
-    """
-    Check again now that the license is saved.
-
-    Two licenses of a pair ingested at the same moment each read the records without the other, so neither
-    records the charge with its own write. Whichever saves last sees both here.
-    """
-    as_of = config.expiration_resolution_date
-    if previous_license is not None and (
-        previous_license['dateOfExpiration'] == posted_license['dateOfExpiration']
-        and is_qualified(previous_license, as_of) == is_qualified(posted_license, as_of)
-    ):
-        # Nothing about this license that a charge depends on has changed
-        return
-
-    provider_user_records = config.data_client.get_provider_user_records(
-        compact=posted_license['compact'],
-        provider_id=posted_license['providerId'],
-        consistent_read=True,
-    )
-    for charge_record in _due_invoice_charges(
-        posted_license=posted_license,
-        previous_license=previous_license,
-        license_records=[record.to_dict() for record in provider_user_records.get_license_records()],
-        existing_charges=provider_user_records.get_invoice_charge_records(),
-    ):
-        config.provider_table.put_item(Item=charge_record)
 
 
 def _check_for_multi_state_single_state_eligibility_validation_error(

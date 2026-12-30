@@ -144,6 +144,7 @@ def build_charge_record(
     trigger: str,
     privilege_date: date,
     billing_month: str,
+    upload_jurisdiction: str,
 ) -> dict:
     """The DynamoDB item recording a charge. It carries everything the invoice line shows."""
     jurisdiction = charge['jurisdiction']
@@ -164,6 +165,8 @@ def build_charge_record(
         'licenseNumber': multi['licenseNumber'],
         'category': charge['category'],
         'trigger': trigger,
+        # The state whose upload made this due, so a rollback of its uploads can remove it
+        'uploadJurisdiction': upload_jurisdiction,
         'privilegeDate': privilege_date.isoformat(),
         'paidThrough': paid_through,
         'createDate': config.current_standard_datetime.isoformat(),

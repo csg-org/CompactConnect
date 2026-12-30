@@ -7,7 +7,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from cc_common.config import config, logger
-from cc_common.data_model.provider_record_util import ProviderRecordUtility, ProviderUserRecords
+from cc_common.data_model.provider_record_util import ProviderRecordType, ProviderRecordUtility, ProviderUserRecords
 from cc_common.data_model.schema.common import LICENSE_UPLOAD_UPDATE_CATEGORIES
 from cc_common.data_model.schema.license import LicenseData
 from cc_common.data_model.schema.provider import ProviderData
@@ -808,12 +808,14 @@ def _build_and_execute_revert_transactions(
         earliest_provider_update = eligible_provider_updates_in_window[0]
         provider_revert_target = ProviderData.create_new(earliest_provider_update.previous)
 
-    # Invoice charges recorded for this state since the window opened came from the licenses being
-    # rolled back. Later unrelated changes make the provider ineligible below, so none are removed then.
+    # Remove the invoice charges that the uploads being rolled back made due. That can be a charge in
+    # another state, when an upload changed which state is home.
     for charge in provider_records.get_invoice_charge_records():
         if (
-            charge['jurisdiction'] == jurisdiction
-            and datetime.fromisoformat(charge['createDate']) >= upload_window_start_datetime
+            charge['uploadJurisdiction'] == jurisdiction
+            and upload_window_start_datetime
+            <= datetime.fromisoformat(charge['createDate'])
+            <= upload_window_end_datetime
         ):
             add_delete(charge['pk'], charge['sk'], update_record=False)
 
@@ -882,7 +884,13 @@ def _build_and_execute_revert_transactions(
     except CCNotFoundException:
         # All licenses for the provider were removed as part of the rollback, meaning the provider
         # needs to be removed as well. We first check to make sure there are no other record types
-        if len(provider_records_after_rollback.provider_records) > 1:
+        # The ingest version counter and invoice charges only describe licenses, so they go with the provider
+        bookkeeping_records = [
+            record
+            for record in provider_records_after_rollback.provider_records
+            if record.get('type') in (ProviderRecordType.INGEST_VERSION, ProviderRecordType.INVOICE_CHARGE)
+        ]
+        if len(provider_records_after_rollback.provider_records) - len(bookkeeping_records) > 1:
             # We never expect this to happen, since license records should not have been removed if there were any
             # privilege or other non-upload records found for the provider. If we hit this case, we will end the
             # entire process to ensure we are not putting the system into a worse state.
@@ -896,6 +904,8 @@ def _build_and_execute_revert_transactions(
         logger.info('Only top level provider record found. Deleting record', provider_id=provider_id)
         serialized_provider_record = top_level_provider_record.serialize_to_database_record()
         add_delete(pk=serialized_provider_record['pk'], sk=serialized_provider_record['sk'], update_record=False)
+        for record in bookkeeping_records:
+            add_delete(pk=record['pk'], sk=record['sk'], update_record=False)
 
     _perform_transaction(primary_record_transaction_items, provider_id)
 

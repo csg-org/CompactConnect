@@ -16,6 +16,9 @@ LMSW = 'licensed master social worker'
 @mock_aws
 class TestIngestInvoiceCharges(TstFunction):
     def _upload(self, scope, *, on='2026-09-10', **overrides):
+        self.assertEqual({'batchItemFailures': []}, self._ingest(scope, on=on, **overrides))
+
+    def _ingest(self, scope, *, on='2026-09-10', **overrides):
         from handlers.ingest import ingest_license_message
 
         with open('../common/tests/resources/ingest/event-bridge-message.json') as f:
@@ -27,7 +30,7 @@ class TestIngestInvoiceCharges(TstFunction):
         with patch(
             'cc_common.config._Config.current_standard_datetime', datetime.fromisoformat(f'{on}T12:00:00+00:00')
         ):
-            self.assertEqual({'batchItemFailures': []}, ingest_license_message(event, self.mock_context))
+            return ingest_license_message(event, self.mock_context)
 
     def _charges(self):
         items = self._provider_table.query(
@@ -121,21 +124,68 @@ class TestIngestInvoiceCharges(TstFunction):
 
         self.assertEqual({'oh', 'ne'}, {charge['jurisdiction'] for charge in self._charges()})
 
-    def test_pair_ingested_at_the_same_moment_is_still_billed(self):
+    def _upload_after_stale_read(self, stale_result, scope, **overrides):
+        """Upload a license whose first read of the person's records is out of date."""
         from cc_common.data_model.data_client import DataClient
-        from cc_common.exceptions import CCNotFoundException
 
-        self._upload('single-state')
         read = DataClient.get_provider_user_records
         reads = []
 
-        def read_before_the_other_license_was_saved(client, **kwargs):
+        def stale_then_current(client, **kwargs):
             reads.append(kwargs)
             if len(reads) == 1:
-                raise CCNotFoundException('not saved yet')
+                return stale_result()
             return read(client, **kwargs)
 
-        with patch.object(DataClient, 'get_provider_user_records', read_before_the_other_license_was_saved):
-            self._upload('multi-state')
+        with patch.object(DataClient, 'get_provider_user_records', stale_then_current):
+            self._upload(scope, **overrides)
+        return len(reads)
+
+    def _current_records(self):
+        return self.config.data_client.get_provider_user_records(compact='socw', provider_id=PROVIDER_ID)
+
+    def test_pair_ingested_at_the_same_moment_is_billed_and_gets_a_cuid(self):
+        from cc_common.exceptions import CCNotFoundException
+
+        def not_saved_yet():
+            raise CCNotFoundException('not saved yet')
+
+        self._upload('single-state')
+
+        reads = self._upload_after_stale_read(not_saved_yet, 'multi-state')
+
+        self.assertEqual(2, reads)
+        self.assertEqual(1, len(self._charges()))
+        self.assertIsNotNone(self._current_records().get_provider_record().publicCompactIdentifier)
+
+    def test_two_license_types_qualifying_at_the_same_moment_are_billed_once(self):
+        self._upload('single-state')
+        self._upload('single-state', licenseType=LMSW)
+        # Read before the first license type was completed
+        before = self._current_records()
+        self._upload('multi-state')
+
+        self._upload_after_stale_read(lambda: before, 'multi-state', licenseType=LMSW)
 
         self.assertEqual(1, len(self._charges()))
+
+    def test_upload_that_keeps_losing_is_reported_as_failed_and_writes_nothing(self):
+        from cc_common.data_model.data_client import DataClient
+
+        self._upload('single-state')
+        before = self._current_records()
+        self._upload('single-state', licenseType=LMSW)
+
+        with patch.object(DataClient, 'get_provider_user_records', lambda *_args, **_kwargs: before):
+            with patch('handlers.ingest.time.sleep'):
+                result = self._ingest('multi-state')
+
+        self.assertEqual({'batchItemFailures': [{'itemIdentifier': '123'}]}, result)
+        self.assertEqual([], self._charges())
+
+    def test_charge_records_the_state_whose_upload_made_it_due(self):
+        self._upload('single-state')
+        self._upload('multi-state')
+
+        [charge] = self._charges()
+        self.assertEqual('oh', charge['uploadJurisdiction'])
