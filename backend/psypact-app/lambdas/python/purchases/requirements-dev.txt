@@ -70,8 +70,12 @@ markdown-it-py==4.2.0
     # via rich
 markupsafe==3.0.3
     # via werkzeug
-marshmallow==4.3.0
+common-lambdas==0.1.0
     # via -r requirements-dev.in
+marshmallow==4.3.0
+    # via
+    #   -r requirements-dev.in
+    #   common-lambdas
 mdurl==0.1.2
     # via markdown-it-py
 moto[dynamodb,s3]==5.2.2

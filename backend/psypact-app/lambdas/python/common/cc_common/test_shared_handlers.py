@@ -1,9 +1,9 @@
-"""Let PSYPACT tests import handler modules that now live only in common-python.
+"""Let PSYPACT tests import handler modules that now live only in the installed package.
 
-The Lambda zip is built by copying common-python and then the PSYPACT directory, so a
-deleted PSYPACT file is the common-python file at runtime. Unit tests run against the
+The Lambda zip is built by copying installed lambdas and then the PSYPACT directory, so a
+deleted PSYPACT file is the shared file at runtime. Unit tests run against the
 PSYPACT tree, where that file is absent. This finder supplies the missing module without
-putting the common-python lambda directory on sys.path, which would hide the PSYPACT
+putting the installed lambda directory on sys.path, which would hide the PSYPACT
 handlers package.
 """
 
@@ -13,7 +13,9 @@ from pathlib import Path
 
 
 def install_shared_handler_fallback(area_dir: Path) -> None:
-    shared = area_dir.parents[3] / 'common-python' / '.assembled' / 'lambdas' / area_dir.name
+    from common_lambdas_paths import lambdas_dir
+
+    shared = lambdas_dir() / area_dir.name
     local_handlers = area_dir / 'handlers'
     shared_handlers = shared / 'handlers'
     if not shared.is_dir():

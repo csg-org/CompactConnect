@@ -76,11 +76,14 @@ Once the virtualenv is activated, you can install the required dependencies.
 ## Installing Dependencies
 [Back to top](#compact-connect---backend-developer-documentation)
 
-Python requirements are pinned in [`requirements.txt`](requirements.txt). Install them using `pip`:
+Python requirements are pinned in [`requirements.txt`](requirements.txt), including `common-lambdas==0.1.0`. Build the local wheel, then install with `--find-links`:
 
 ```
-$ pip install -r requirements.txt
+$ bin/prepare_common_lambdas.sh
+$ pip install --find-links ../common-python/dist -r requirements.txt
 ```
+
+`bin/sync_deps.sh` builds that wheel and installs the pin with the other dependencies. When `common-lambdas` is published, stop the local wheel build and `--find-links`. The pin stays `common-lambdas==0.1.0`.
 
 Node.js requirements (for some selected Lambda runtimes) are defined in [`package.json`](./lambdas/nodejs). Install them using `yarn`.
 

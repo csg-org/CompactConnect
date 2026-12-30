@@ -1,7 +1,7 @@
 def manage_opensearch_indices(*args, **kwargs):
-    from cc_common.runtime import install
+    from cc_common.runtime import bind_psypact_schemas_and_config
 
-    install()
+    bind_psypact_schemas_and_config()
     from handlers.manage_opensearch_indices import on_event as shared
 
     return shared(*args, **kwargs)

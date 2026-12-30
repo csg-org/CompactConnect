@@ -1,7 +1,7 @@
 def verify_account_recovery(*args, **kwargs):
-    from cc_common.runtime import install
+    from cc_common.runtime import bind_psypact_schemas_and_config
 
-    install()
+    bind_psypact_schemas_and_config()
     from handlers.account_recovery import verify_account_recovery as shared
 
     return shared(*args, **kwargs)

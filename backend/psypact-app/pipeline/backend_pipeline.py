@@ -133,7 +133,8 @@ class BackendPipeline(BasePipeline):
                     f'cd {cdk_path}',
                     '../common-python/bin/run_copy_sync_tests.sh',
                     'npm install -g aws-cdk',
-                    'python -m pip install -r requirements.txt',
+                    'bin/prepare_common_lambdas.sh',
+                    'python -m pip install --find-links ../common-python/dist -r requirements.txt',
                     '( cd lambdas/nodejs; yarn install --frozen-lockfile )',
                     # Only synthesize the specific pipeline stack needed
                     f'cdk synth --context pipelineStack={pipeline_stack_name} --context action=pipelineSynth',

@@ -13,7 +13,6 @@ _LAMBDA_DIR = Path(__file__).resolve().parents[2]
 _PSYPACT_APP = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(_LAMBDA_DIR))
 for _entry in (
-    _PSYPACT_APP.parent / 'common-python' / '.assembled',
     _PSYPACT_APP / 'lambdas' / 'python' / 'common',
 ):
     if str(_entry) not in sys.path:

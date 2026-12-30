@@ -9,10 +9,10 @@ import sys
 from pathlib import Path
 
 _APP_ROOT = Path(__file__).resolve().parents[3]
-for _path in (_APP_ROOT.parent / 'common-python' / '.assembled', _APP_ROOT / 'lambdas' / 'python' / 'common'):
-    _text = str(_path)
-    if _path.is_dir() and _text not in sys.path:
-        sys.path.insert(0, _text)
+_COMMON = _APP_ROOT / 'lambdas' / 'python' / 'common'
+_COMMON_TEXT = str(_COMMON)
+if _COMMON.is_dir() and _COMMON_TEXT not in sys.path:
+    sys.path.insert(0, _COMMON_TEXT)
 
 os.environ.setdefault('COMPACTS', '["aslp", "octp", "coun", "psypact"]')
 os.environ.setdefault('JURISDICTIONS', '["oh"]')

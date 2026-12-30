@@ -42,13 +42,10 @@ TEST_DIRS = (
 
 
 def _suite_pythonpath(test_dir: str) -> str | None:
-    """PsyPACT common has to come before common-python so this app's cc_common wins."""
+    """Keep lambdas/python/common on sys.path so tests can import cc_common."""
     parts: list[str] = []
     if test_dir != 'lambdas/python/common' and 'python' in test_dir:
         parts.append(str(APP_DIR / 'lambdas/python/common'))
-    assembled = APP_DIR.parent / 'common-python' / '.assembled'
-    if assembled.is_dir():
-        parts.append(str(assembled))
     existing = os.environ.get('PYTHONPATH')
     if existing:
         parts.append(existing)
@@ -57,16 +54,9 @@ def _suite_pythonpath(test_dir: str) -> str | None:
     return os.pathsep.join(parts)
 
 
-def _assemble_common_python() -> None:
-    assemble = APP_DIR.parent / 'common-python' / 'bin' / 'assemble_runtime.py'
-    if assemble.is_file():
-        subprocess.run([sys.executable, str(assemble)], check=True)
-
-
 def run_tests(args):
     # Each directory gets its own interpreter. One pytest process keeps the
     # first suite's handlers package, so later directories import the wrong code.
-    _assemble_common_python()
     exit_code = 0
     pytest_args = ['tests', '--tb=short', '-W', 'ignore']
     if args.verbose > 0:

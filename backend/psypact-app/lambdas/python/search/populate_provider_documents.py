@@ -1,7 +1,7 @@
 def populate_provider_documents(*args, **kwargs):
-    from cc_common.runtime import install
+    from cc_common.runtime import bind_psypact_schemas_and_config
 
-    install()
+    bind_psypact_schemas_and_config()
     from handlers.populate_provider_documents import populate_provider_documents as shared
 
     return shared(*args, **kwargs)

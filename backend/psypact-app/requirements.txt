@@ -53,8 +53,12 @@ jsii==1.139.0
     #   aws-cdk-lib
     #   cdk-nag
     #   constructs
-marshmallow==4.3.1
+common-lambdas==0.1.0
     # via -r requirements.in
+marshmallow==4.3.1
+    # via
+    #   -r requirements.in
+    #   common-lambdas
 publication==0.0.3
     # via
     #   aws-cdk-asset-awscli-v1

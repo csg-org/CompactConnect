@@ -3,7 +3,11 @@
   yarn install
 )
 
+bin/prepare_common_lambdas.sh
+
 pip-sync \
+  --find-links ../common-python/dist \
+  --find-links lambdas/python/common \
   requirements-dev.txt \
   requirements.txt \
   lambdas/python/cognito-backup/requirements-dev.txt \

@@ -1,7 +1,7 @@
 def post_application_payment(*args, **kwargs):
-    from cc_common.runtime import install
+    from cc_common.runtime import bind_psypact_schemas_and_config
 
-    install()
+    bind_psypact_schemas_and_config()
     event = args[0] if args else kwargs.get('event') or {}
     resource = event.get('resource') or ''
     if event.get('httpMethod') == 'GET' and resource.endswith('/configuration'):

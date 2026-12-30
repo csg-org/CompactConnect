@@ -6,7 +6,10 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BACKEND / 'common-python'))
-sys.path.insert(0, str(BACKEND / 'common-python' / '.assembled'))
+sys.path.insert(0, str(BACKEND / 'common-python' / 'bin'))
+from assemble_runtime import assemble_runtime  # noqa: E402
+
+assemble_runtime()
 
 from copy_sync_tests.copied_file_text import (  # noqa: E402
     normalize_copied_body,

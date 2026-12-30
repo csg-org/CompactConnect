@@ -102,7 +102,9 @@ fi
 if [[ "$LANGUAGE" == 'python' || "$LANGUAGE" == 'all' ]]; then
   echo "Running Python tests..."
 
-  # Assemble origin directories, then fail fast if copies drifted from Cosmetology/JCC sources
+  # Build and install the local common-lambdas wheel, then fail fast if copies drifted
+  bin/prepare_common_lambdas.sh || exit "$?"
+  python3 -m pip install --find-links ../common-python/dist --find-links lambdas/python/common 'common-lambdas==0.1.0' || exit "$?"
   ../common-python/bin/run_copy_sync_tests.sh || exit "$?"
 
   # Build Python test arguments

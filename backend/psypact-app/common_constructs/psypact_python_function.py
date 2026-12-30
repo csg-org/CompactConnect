@@ -1,3 +1,4 @@
+from common_constructs.common_lambdas_sync import stage_shared_lambda_overlay
 from common_constructs.python_function import PythonFunction as SharedPythonFunction
 from constructs import Construct
 
@@ -13,4 +14,6 @@ class PythonFunction(SharedPythonFunction):
 
     def __init__(self, scope: Construct, construct_id: str, **kwargs):
         kwargs.setdefault('memory_size', 1024)
+        if kwargs.get('entry') is None:
+            kwargs['entry'] = stage_shared_lambda_overlay(kwargs['lambda_dir'])
         super().__init__(scope, construct_id, **kwargs)
